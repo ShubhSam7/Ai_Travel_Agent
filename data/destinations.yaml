@@ -1,0 +1,25 @@
+# Candidate destinations for "suggest somewhere". state must match a key in seasons.yaml regions.
+# tags use the canonical interest keys (trekking, water, beach, nature, sightseeing, culture, adventure, food).
+# tier: rough daily cost level 1 (cheap) - 3 (pricey). Extend freely.
+- {name: Manali, state: Himachal Pradesh, tags: [trekking, adventure, nature], tier: 2}
+- {name: Kasol, state: Himachal Pradesh, tags: [trekking, nature], tier: 1}
+- {name: Spiti Valley, place: Kaza, state: Himachal Pradesh, tags: [trekking, adventure, culture], tier: 2}
+- {name: Rishikesh, state: Uttarakhand, tags: [water, adventure, culture], tier: 1}
+- {name: Mussoorie, state: Uttarakhand, tags: [nature, sightseeing], tier: 2}
+- {name: Auli, place: Joshimath, state: Uttarakhand, tags: [trekking, adventure, nature], tier: 2}
+- {name: Leh, state: Ladakh, tags: [adventure, trekking, culture], tier: 3}
+- {name: Srinagar, state: Jammu and Kashmir, tags: [nature, sightseeing, culture], tier: 2}
+- {name: Goa, state: Goa, tags: [beach, water, food], tier: 2}
+- {name: Gokarna, state: Karnataka, tags: [beach, trekking], tier: 1}
+- {name: Coorg, place: Madikeri, state: Karnataka, tags: [nature, trekking, food], tier: 2}
+- {name: Munnar, state: Kerala, tags: [nature, trekking], tier: 2}
+- {name: Alleppey, place: Alappuzha, state: Kerala, tags: [water, nature, food], tier: 2}
+- {name: Varkala, state: Kerala, tags: [beach, water], tier: 2}
+- {name: Lonavala, state: Maharashtra, tags: [trekking, nature], tier: 1}
+- {name: Udaipur, state: Rajasthan, tags: [culture, sightseeing, food], tier: 2}
+- {name: Jaisalmer, state: Rajasthan, tags: [culture, adventure], tier: 2}
+- {name: Gangtok, state: Sikkim, tags: [nature, culture, trekking], tier: 2}
+- {name: Shillong, state: Meghalaya, tags: [nature, trekking, water], tier: 2}
+- {name: Havelock Island, place: Port Blair, state: Andaman and Nicobar, tags: [beach, water], tier: 3}
+- {name: Pondicherry, place: Puducherry, state: Tamil Nadu, tags: [beach, culture, food], tier: 2}
+- {name: Ooty, state: Tamil Nadu, tags: [nature, sightseeing], tier: 2}

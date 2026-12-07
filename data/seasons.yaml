@@ -1,0 +1,130 @@
+# Curated India season knowledge. Keyed by state/UT name as Open-Meteo geocoding returns it (admin1).
+# base: score 0-10 per month, Jan..Dec. notes: month numbers -> reasons shown to the user.
+# closed: interest -> months when that activity is typically shut or unsafe.
+# Sources to refine from: IMD monsoon onset/withdrawal maps, state tourism calendars, Wikivoyage "When to go".
+# These are starting heuristics — the Local-Insights agent should override with fresh evidence.
+
+defaults:
+  base: [7, 7, 6, 5, 4, 4, 4, 4, 5, 7, 8, 7]
+  notes: {}
+  closed: {}
+
+regions:
+  Goa:
+    base: [9, 9, 7, 6, 5, 2, 2, 2, 3, 6, 9, 10]
+    notes:
+      6: ["Southwest monsoon onset; heavy rain, rough seas"]
+      7: ["Peak monsoon; many beach shacks closed — great for waterfalls (Dudhsagar) and greenery"]
+      8: ["Monsoon continues; sea swimming unsafe"]
+      12: ["Peak season — book stays early, prices 1.5-2x"]
+    closed:
+      water: [6, 7, 8, 9]       # water sports banned during monsoon
+      beach: [6, 7, 8]
+  Kerala:
+    base: [9, 9, 7, 6, 5, 3, 4, 4, 5, 6, 8, 9]
+    notes:
+      6: ["Monsoon onset (~1 June); Ayurveda season, lush backwaters"]
+      7: ["Heavy rain; good for Ayurveda and off-season prices"]
+      10: ["Northeast monsoon showers in the south"]
+    closed:
+      trekking: [6, 7]
+  Karnataka:
+    base: [8, 8, 7, 6, 5, 4, 5, 5, 6, 7, 8, 8]
+    notes:
+      7: ["Coorg/Chikmagalur monsoon: beautiful but leeches and slippery trails"]
+  Maharashtra:
+    base: [8, 8, 6, 5, 4, 6, 7, 7, 7, 7, 8, 8]
+    notes:
+      6: ["Monsoon makes Sahyadri treks (Lonavala, Malshej, Bhandardara) spectacular"]
+      7: ["Peak Sahyadri monsoon trekking season — check forest dept. closures after heavy rain"]
+      4: ["Very hot in the plains"]
+      5: ["Very hot in the plains"]
+    closed:
+      water: [6, 7, 8]
+  Himachal Pradesh:
+    base: [5, 5, 7, 8, 9, 8, 3, 3, 7, 9, 7, 6]
+    notes:
+      7: ["Monsoon landslides on NH-3/NH-5; Spiti via Manali is the safer rain-shadow option"]
+      8: ["Landslide risk persists; keep buffer days"]
+      1: ["Snow — Rohtang/Kunzum closed; great for snow in Manali/Shimla"]
+    closed:
+      trekking: [1, 2, 7, 8]
+      high_pass: [11, 12, 1, 2, 3, 4]
+  Uttarakhand:
+    base: [5, 6, 7, 8, 8, 6, 2, 2, 6, 9, 8, 6]
+    notes:
+      7: ["Monsoon: frequent landslides, Char Dham roads disrupted; Valley of Flowers is in bloom"]
+      8: ["Monsoon peak; Valley of Flowers best now but roads risky"]
+      10: ["Post-monsoon: clearest Himalayan views"]
+    closed:
+      trekking: [1, 2, 7, 8]
+      water: [7, 8]   # Rishikesh rafting typically suspended Jul-Sep
+  Ladakh:
+    base: [1, 1, 2, 4, 7, 9, 10, 9, 8, 5, 2, 1]
+    notes:
+      7: ["Rain-shadow — best in monsoon; acclimatise 48h in Leh"]
+      1: ["Chadar trek season; -20°C nights; roads via Manali/Srinagar closed"]
+    closed:
+      high_pass: [11, 12, 1, 2, 3, 4]
+  Jammu and Kashmir:
+    base: [5, 5, 6, 8, 9, 8, 7, 7, 8, 8, 6, 5]
+  Rajasthan:
+    base: [9, 9, 7, 4, 2, 2, 4, 5, 6, 8, 9, 9]
+    notes:
+      5: ["Extreme heat (45°C+) — avoid daytime sightseeing"]
+      7: ["Monsoon makes Udaipur/Mount Abu pleasant"]
+  Sikkim:
+    base: [5, 6, 8, 9, 8, 4, 3, 3, 5, 9, 8, 6]
+    notes:
+      7: ["Monsoon landslides on NH-10"]
+  Meghalaya:
+    base: [8, 8, 8, 7, 6, 5, 6, 6, 6, 9, 9, 8]
+    notes:
+      7: ["Wettest place on Earth — waterfalls at full power, but treks slippery"]
+  Andaman and Nicobar:  # admin1 spelling used by Open-Meteo/GeoNames
+    base: [9, 9, 9, 8, 6, 3, 3, 3, 4, 6, 8, 9]
+    notes:
+      6: ["Monsoon; ferries and scuba frequently cancelled"]
+    closed:
+      water: [6, 7, 8]
+  Tamil Nadu:
+    base: [9, 8, 7, 5, 5, 6, 7, 7, 7, 5, 4, 7]
+    notes:
+      11: ["Northeast monsoon — heavy rain on the coast (Chennai, Pondicherry)"]
+  Delhi:
+    base: [7, 8, 8, 5, 3, 3, 5, 5, 6, 8, 7, 7]
+
+# Interest keywords the agents use -> canonical keys above
+interest_aliases:
+  trek: trekking
+  hiking: trekking
+  hike: trekking
+  water sports: water
+  scuba: water
+  rafting: water
+  kayaking: water
+  snorkelling: water
+  beaches: beach
+  road trip: high_pass
+
+# Geocoding disambiguation. Queries naming a state resolve to its anchor town;
+# famous destinations whose name also exists elsewhere resolve to the intended state.
+state_anchors:
+  Goa: Panjim  # GeoNames spelling
+  Kerala: Kochi
+  Ladakh: Leh
+  Sikkim: Gangtok
+  Meghalaya: Shillong
+  Rajasthan: Jaipur
+  Himachal Pradesh: Shimla
+  Uttarakhand: Dehradun
+  Andaman and Nicobar: Port Blair
+  Andaman: Port Blair
+  Kashmir: Srinagar
+known_places:
+  Manali: Himachal Pradesh
+  Kasol: Himachal Pradesh
+  Gokarna: Karnataka
+  Coorg: Karnataka
+  Lonavala: Maharashtra
+  Ooty: Tamil Nadu

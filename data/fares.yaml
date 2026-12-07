@@ -1,0 +1,45 @@
+# Approximate 2025-26 Indian price bands (INR) used to turn distances into cost ranges.
+# Estimates only — always show booking links for real prices. Tune these as you learn.
+
+rail:                       # per km, [low, high]; min = minimum fare
+  2S: {per_km: [0.25, 0.40], min: 60}     # second sitting
+  SL: {per_km: [0.50, 0.65], min: 150}    # sleeper
+  CC: {per_km: [1.30, 3.00], min: 300}    # chair car (Shatabdi/Vande Bharat incl. catering at high end)
+  3E: {per_km: [1.25, 1.45], min: 450}
+  3A: {per_km: [1.35, 1.65], min: 500}
+  2A: {per_km: [1.95, 2.40], min: 750}
+  1A: {per_km: [3.20, 4.00], min: 1300}
+  rail_km_factor: 1.25      # straight-line km × factor ≈ track km
+
+bus:
+  ordinary: {per_km: [1.2, 1.8], min: 50}      # state transport
+  ac_seater: {per_km: [1.8, 2.8], min: 200}
+  ac_sleeper: {per_km: [2.2, 4.0], min: 400}   # private Volvo/sleeper
+  speed_kmph: 40
+
+cab:                        # outstation, per km incl. driver allowance; one-way often billed as return
+  hatchback: {per_km: [11, 14], seats: 4}
+  sedan: {per_km: [13, 16], seats: 4}
+  suv: {per_km: [17, 22], seats: 6}
+  city_per_km: [15, 25]     # app cabs within a city
+  min_billable_km_per_day: 250
+
+flight:                     # economy, booked 2-4 weeks ahead
+  base: [1800, 3000]
+  per_km: [2.5, 5.5]
+
+stay_per_night:             # per room
+  hostel: [400, 1000]       # per dorm bed
+  guest_house: [800, 2000]
+  homestay: [1000, 2500]
+  hotel: [1500, 4000]       # ~3-star / unrated
+  hotel_4: [4000, 8000]
+  hotel_5: [8000, 20000]
+  apartment: [1500, 5000]   # Airbnb-style
+  camp: [800, 2500]
+  peak_multiplier: 1.4      # season score >= 9 (e.g. Goa in December)
+
+food_per_person_per_day:
+  budget: [400, 700]
+  moderate: [800, 1500]
+  premium: [2000, 4000]

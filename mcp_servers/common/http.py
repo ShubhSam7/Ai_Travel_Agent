@@ -1,0 +1,130 @@
+"""Polite HTTP for free public APIs: identifying User-Agent, SQLite response cache,
+per-host throttling, retries with exponential backoff, and mirror fallback.
+
+Free endpoints (Nominatim, Overpass, OSRM demo) ask automated clients to cache and go slow —
+this module is how we stay a good citizen and keep the app fast.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import os
+import sqlite3
+import time
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import httpx
+
+USER_AGENT = "ai-travel-agent/0.1 (personal learning project)"
+CACHE_PATH = Path(os.getenv("CACHE_PATH", Path(__file__).resolve().parents[2] / "data" / "cache.db"))
+DAY = 86_400
+
+# Minimum seconds between requests to the same host (public-instance usage policies).
+MIN_INTERVAL = {"nominatim.openstreetmap.org": 1.0, "overpass-api.de": 1.0, "router.project-osrm.org": 0.5}
+_last_call: dict[str, float] = {}
+_locks: dict[str, asyncio.Lock] = {}
+
+
+class PermanentError(RuntimeError):
+    """4xx from an API (bad key, out of credits, not found): fail fast instead of retrying."""
+
+    def __init__(self, status: int, body: str):
+        super().__init__(f"HTTP {status}: {body}")
+        self.status = status
+
+
+class Cache:
+    def __init__(self, path: Path = CACHE_PATH):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db.execute("CREATE TABLE IF NOT EXISTS http (key TEXT PRIMARY KEY, value TEXT, expires REAL)")
+
+    def get(self, key: str) -> Any | None:
+        row = self.db.execute("SELECT value, expires FROM http WHERE key=?", (key,)).fetchone()
+        if row and row[1] > time.time():
+            return json.loads(row[0])
+        return None
+
+    def set(self, key: str, value: Any, ttl: float) -> None:
+        self.db.execute("REPLACE INTO http VALUES (?,?,?)", (key, json.dumps(value), time.time() + ttl))
+        self.db.commit()
+
+
+_cache: Cache | None = None
+
+
+def cache() -> Cache:
+    global _cache
+    if _cache is None:
+        _cache = Cache()
+    return _cache
+
+
+def _key(method: str, url: str, params: Any, data: Any) -> str:
+    raw = json.dumps([method, url, params, data], sort_keys=True, default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+async def _throttle(host: str) -> None:
+    gap = MIN_INTERVAL.get(host, 0)
+    if not gap:
+        return
+    lock = _locks.setdefault(host, asyncio.Lock())
+    async with lock:
+        wait = _last_call.get(host, 0) + gap - time.monotonic()
+        if wait > 0:
+            await asyncio.sleep(wait)
+        _last_call[host] = time.monotonic()
+
+
+async def fetch_json(
+    url: str | list[str],
+    *,
+    method: str = "GET",
+    params: dict[str, Any] | None = None,
+    data: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+    ttl: float = DAY,
+    retries: int = 3,
+    timeout: float = 30.0,
+    client: httpx.AsyncClient | None = None,
+) -> Any:
+    """GET/POST returning parsed JSON. `url` may be a list of mirrors tried in order.
+    Results are cached for `ttl` seconds (0 disables caching). `headers` (e.g. API keys) are
+    deliberately NOT part of the cache key, so secrets never land in data/cache.db."""
+    urls = [url] if isinstance(url, str) else url
+    key = _key(method, "|".join(sorted(urls)), params, data)  # mirror order must not change the cache key
+    if ttl and (hit := cache().get(key)) is not None:
+        return hit
+
+    owns = client is None
+    client = client or httpx.AsyncClient(headers={"User-Agent": USER_AGENT}, timeout=timeout)
+    last_err: Exception | None = None
+    try:
+        for attempt in range(retries):
+            for u in urls:
+                await _throttle(urlparse(u).hostname or "")
+                try:
+                    r = await client.request(method, u, params=params, data=data, headers=headers)
+                    if r.status_code in (400, 401, 402, 403, 404):  # caller errors: retrying won't help
+                        raise PermanentError(r.status_code, r.text[:200])
+                    if r.status_code in (429, 502, 503, 504):
+                        raise httpx.HTTPStatusError(f"busy {r.status_code}", request=r.request, response=r)
+                    r.raise_for_status()
+                    value = r.json()
+                    if ttl:
+                        cache().set(key, value, ttl)
+                    return value
+                except PermanentError:
+                    raise
+                except (httpx.HTTPError, ValueError) as e:
+                    last_err = e
+            await asyncio.sleep(2**attempt)
+    finally:
+        if owns:
+            await client.aclose()
+    raise RuntimeError(f"All attempts failed for {urls[0]}: {last_err}")

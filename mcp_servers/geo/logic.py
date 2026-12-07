@@ -1,0 +1,253 @@
+"""Geo logic: road routing (OSRM), attractions (OSM Overpass), destination guides (Wikivoyage)."""
+
+from __future__ import annotations
+
+import asyncio
+import re
+from typing import Any
+
+from backend.app.models import Activity, CostBand, Leg, Mode
+from mcp_servers.common import fares
+from mcp_servers.common.geocode import Place, geocode, haversine_km
+from mcp_servers.common.http import fetch_json
+from mcp_servers.common.knowledge import load_yaml
+from mcp_servers.common.osm import overpass
+
+OSRM_URL = "https://router.project-osrm.org/route/v1/driving/{lon1},{lat1};{lon2},{lat2}"
+WIKIVOYAGE_API = "https://en.wikivoyage.org/w/api.php"
+
+# interest -> (category label, [(tag, allowed values or None=any, extra required tag or None)])
+INTEREST_TAGS: dict[str, tuple[str, list[tuple[str, list[str] | None, str | None]]]] = {
+    "sightseeing": ("sightseeing", [("tourism", ["attraction", "viewpoint"], None),
+                                    ("historic", ["fort", "castle", "monument", "palace", "ruins", "archaeological_site"], None)]),
+    "culture": ("culture", [("tourism", ["museum", "gallery"], None), ("amenity", ["place_of_worship"], "wikidata"),
+                            ("historic", ["memorial", "monastery", "temple"], None)]),
+    # Peaks/passes/glaciers: OSM hiking-route relations are mostly village-to-village paths and drown the list.
+    "trekking": ("trek", [("natural", ["peak", "saddle", "glacier", "ridge"], None), ("mountain_pass", ["yes"], None),
+                          ("route", ["hiking"], "wikidata")]),
+    "nature": ("nature", [("natural", ["waterfall", "cave_entrance", "hot_spring", "bay", "cape", "beach"], None),
+                          ("water", ["lake", "reservoir"], None), ("leisure", ["nature_reserve"], None),
+                          ("boundary", ["national_park", "protected_area"], None)]),
+    "water": ("water", [("natural", ["beach"], None), ("leisure", ["water_park", "marina"], None),
+                        ("shop", ["scuba_diving"], None), ("amenity", ["dive_centre"], None),
+                        ("sport", ["scuba_diving", "surfing", "canoe", "rafting", "kayaking", "water_ski", "kitesurfing", "swimming"], None)]),
+    "beach": ("water", [("natural", ["beach"], None)]),  # leisure=beach_resort is a hotel, not a beach
+    "adventure": ("adventure", [("sport", ["paragliding", "climbing", "free_flying", "rafting", "zip_line", "bungee", "skiing", "via_ferrata"], None),
+                                ("leisure", ["adventure_park"], None), ("aerialway", ["zip_line", "cable_car", "gondola"], None),
+                                ("free_flying:site", None, None)]),
+    "food": ("food", [("amenity", ["restaurant", "cafe"], "wikidata"), ("amenity", ["restaurant", "cafe"], "cuisine")]),
+}
+
+
+def selectors_for(interest: str) -> list[str]:
+    out = []
+    for tag, values, extra in INTEREST_TAGS[interest][1]:
+        sel = f'["{tag}"~"^({"|".join(values)})$"]' if values else f'["{tag}"]'
+        out.append(sel + (f'["{extra}"]' if extra else ""))
+    return out
+
+
+def category_for(tags: dict[str, str], requested: list[str]) -> str:
+    for interest in requested:
+        label, rules = INTEREST_TAGS[interest]
+        for tag, values, extra in rules:
+            if tag in tags and (values is None or tags[tag] in values) and (extra is None or extra in tags):
+                return label
+    return INTEREST_TAGS[requested[0]][0]
+
+
+DEFAULT_INTERESTS = ["sightseeing", "nature"]
+
+
+def canonical(interests: list[str]) -> list[str]:
+    aliases = load_yaml("seasons.yaml").get("interest_aliases", {})
+    out = []
+    for raw in interests or DEFAULT_INTERESTS:
+        key = aliases.get(raw.strip().lower(), raw.strip().lower())
+        if key in INTEREST_TAGS and key not in out:
+            out.append(key)
+    return out or DEFAULT_INTERESTS
+
+
+async def road_route(origin: Place, dest: Place) -> dict[str, Any]:
+    """Driving distance/time + cab and bus cost bands. Falls back to straight-line × 1.4 if OSRM is down."""
+    url = OSRM_URL.format(lon1=origin.lon, lat1=origin.lat, lon2=dest.lon, lat2=dest.lat)
+    try:
+        data = await fetch_json(url, params={"overview": "false"}, ttl=30 * 86_400)
+        route = data["routes"][0]
+        km, minutes, source = route["distance"] / 1000, route["duration"] / 60, "osrm"
+    except (RuntimeError, KeyError, IndexError):
+        km = haversine_km(origin.lat, origin.lon, dest.lat, dest.lon) * 1.4
+        minutes, source = km / 45 * 60, "estimate"
+    bus_cfg = load_yaml("fares.yaml")["bus"]
+    hill_states = ("Himachal", "Uttarakhand", "Sikkim", "Ladakh", "Jammu", "Meghalaya")
+    hill = any(s in (dest.state or "") or s in (origin.state or "") for s in hill_states)
+    if hill and source == "osrm" and km:
+        # OSRM assumes free-flowing roads; the mountain stretch (≈ last 40 km) runs ~1.6× slower.
+        minutes += minutes * (min(km, 40) / km) * 0.6
+    cab = [
+        Leg(mode=Mode.cab, from_place=origin.label, to_place=dest.label, duration_min=round(minutes),
+            cost=fares.cab_fare(car, km), operator=car, notes="Outstation one-way estimate")
+        for car in ("hatchback", "sedan", "suv")
+    ]
+    bus = [
+        Leg(mode=Mode.bus, from_place=origin.label, to_place=dest.label,
+            duration_min=round(km / bus_cfg["speed_kmph"] * 60 * (1.2 if hill else 1.0)),
+            cost=fares.bus_fare(kind, km), operator=kind,
+            booking_url=f"https://www.redbus.in/bus-tickets/{_slug(origin.name)}-to-{_slug(dest.name)}")
+        for kind in ("ordinary", "ac_sleeper")
+    ] if km > 30 else []
+    return {
+        "from": origin.label, "to": dest.label, "distance_km": round(km, 1),
+        "drive_hours": round(minutes / 60, 1), "source": source,
+        "cab_options": [l.model_dump() for l in cab],
+        "bus_options": [l.model_dump() for l in bus],
+        "notes": ["Hill roads: add 20-30% time buffer, avoid night driving"] if hill else [],
+    }
+
+
+def _slug(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+
+
+WIKI_API = "https://en.wikipedia.org/w/api.php"
+WIKI_KEEP = re.compile(r"\b(temple|church|mosque|basilica|shrine|monastery|gurudwara|beach|lake|falls|waterfall|fort|"
+                       r"palace|museum|cave|island|hill|peak|pass|sanctuary|national park|reserve|dam|monument|heritage|"
+                       r"garden|viewpoint|river|glacier|valley|tourist|attraction|park|ghat|lighthouse|bay)\b", re.I)
+WIKI_DROP = re.compile(r"\b(village|town|city|taluka|tehsil|district|constituency|railway station|school|college|"
+                       r"university|hospital|airport|company|bank|neighbourhood|suburb|panchayat|union territory|"
+                       r"census|mandal|block|hotel|road|highway|bridge)\b", re.I)
+WIKI_CATEGORY = [
+    (re.compile(r"beach|island|bay", re.I), "water"),
+    (re.compile(r"peak|pass|glacier|trek|hill\b|ridge", re.I), "trek"),
+    (re.compile(r"falls|waterfall|lake|river|sanctuary|national park|reserve|valley|garden|dam|cave", re.I), "nature"),
+    (re.compile(r"temple|church|mosque|basilica|shrine|monastery|gurudwara|ghat|museum", re.I), "culture"),
+]
+
+
+async def wiki_places(place: Place, radius_km: float = 10) -> list[Activity]:
+    """Notable places with Wikipedia articles near `place` (free, very reliable; max radius 10 km)."""
+    data = await fetch_json(WIKI_API, params={
+        "action": "query", "generator": "geosearch", "ggscoord": f"{place.lat}|{place.lon}",
+        "ggsradius": int(min(radius_km, 10) * 1000), "ggslimit": 100, "prop": "description|coordinates",
+        "colimit": "max", "format": "json",  # without colimit only the first 10 pages get coordinates
+    }, ttl=30 * 86_400)
+    out = []
+    for pg in ((data.get("query") or {}).get("pages") or {}).values():
+        desc, title = pg.get("description") or "", pg.get("title", "")
+        if not WIKI_KEEP.search(f"{title} {desc}") or WIKI_DROP.search(desc) or not pg.get("coordinates"):
+            continue
+        if title.split(",")[0].strip().lower() == place.name.lower():  # the destination's own article
+            continue
+        c = pg["coordinates"][0]
+        cat = next((label for rx, label in WIKI_CATEGORY if rx.search(f"{title} {desc}")), "sightseeing")
+        out.append(Activity(name=title, category=cat, lat=c["lat"], lon=c["lon"],
+                            distance_km=round(haversine_km(place.lat, place.lon, c["lat"], c["lon"]), 1),
+                            source_url=f"https://en.wikipedia.org/wiki/{title.replace(' ', '_')}"))
+    return out
+
+
+async def nearby_attractions(place: Place, radius_km: float, interests: list[str], limit: int = 40,
+                             per_interest: int = 10) -> list[Activity]:
+    """Search each selected interest separately (OSM tags + Wikipedia), notable places first, capped per
+    interest so one category can't crowd out the rest. Survives an Overpass outage via Wikipedia."""
+    requested = canonical(interests)
+    selectors = [sel for i in requested for sel in selectors_for(i)]
+    osm, wiki = await asyncio.gather(
+        overpass(selectors, place.lat, place.lon, int(radius_km * 1000), limit=400),
+        wiki_places(place, radius_km), return_exceptions=True)
+    candidates: list[tuple[int, float, Activity]] = []
+    for f in (osm if isinstance(osm, list) else []):
+        dist = haversine_km(place.lat, place.lon, f.lat, f.lon)
+        notable = 1 if ("wikidata" in f.tags or "wikipedia" in f.tags) else 0
+        candidates.append((notable, -dist, Activity(
+            name=f.name, category=category_for(f.tags, requested), lat=f.lat, lon=f.lon, distance_km=round(dist, 1),
+            cost=CostBand(low_inr=0, high_inr=0) if f.tags.get("fee") == "no" else None, source_url=f.url)))
+    wanted_labels = {INTEREST_TAGS[i][0] for i in requested}
+    wiki_list = wiki if isinstance(wiki, list) else []
+    matching = [a for a in wiki_list if a.category in wanted_labels or a.category == "sightseeing"]
+    # Few matches (small town, or OSM down)? Include the other notable sights too — better than an empty list.
+    for a in (matching if len(candidates) + len(matching) >= 8 else wiki_list):
+        candidates.append((1, -(a.distance_km or 0), a))
+    candidates.sort(key=lambda t: (t[0], t[1]), reverse=True)  # notable first, then nearest
+    seen: set[str] = set()
+    per_cat: dict[str, int] = {}
+    out: list[Activity] = []
+    for _, _, a in candidates:
+        key = re.sub(r"\W+", "", a.name.lower())
+        if key in seen or per_cat.get(a.category, 0) >= per_interest:
+            continue
+        seen.add(key)
+        per_cat[a.category] = per_cat.get(a.category, 0) + 1
+        out.append(a)
+        if len(out) >= limit:
+            break
+    return out
+
+
+SECTIONS = ("Understand", "Get in", "Get around", "See", "Do", "Eat", "Sleep", "Stay safe", "Go next")
+
+
+async def destination_guide(title: str, max_chars_per_section: int = 1200) -> dict[str, Any]:
+    data = await fetch_json(WIKIVOYAGE_API, params={
+        "action": "query", "prop": "extracts", "explaintext": 1, "redirects": 1,
+        "titles": title, "format": "json",
+    }, ttl=14 * 86_400)
+    page = next(iter(data["query"]["pages"].values()))
+    if "missing" in page:
+        raise ValueError(f"No Wikivoyage article for {title!r}")
+    text = page.get("extract", "")
+    sections = {"Intro": text.split("\n== ", 1)[0].strip()[:max_chars_per_section]}
+    for m in re.finditer(r"\n== (.+?) ==\n(.*?)(?=\n== |\Z)", text, re.S):
+        name = m.group(1).strip()
+        if name in SECTIONS:
+            sections[name] = m.group(2).strip()[:max_chars_per_section]
+    return {
+        "title": page["title"],
+        "url": f"https://en.wikivoyage.org/wiki/{page['title'].replace(' ', '_')}",
+        "license": "CC BY-SA 4.0 — Wikivoyage contributors",
+        "sections": sections,
+    }
+
+
+# ------------------------------------------------------------------ metro / urban rail
+
+METRO_ROUTES = ("subway", "light_rail", "monorail")
+
+
+async def metro_info(place: Place, radius_km: float = 20) -> "MetroInfo":
+    """Does this city have a metro? Lines and station count from OSM, curated list as fallback."""
+    from backend.app.models import MetroInfo  # local import keeps geo importable without backend models at top
+
+    city = place.name
+    known = load_yaml("metro.yaml")["systems"].get(city.lower(), [])
+    try:
+        feats = await overpass(
+            [f'[route~"^({"|".join(METRO_ROUTES)})$"]', f'[railway=station][station~"^({"|".join(METRO_ROUTES)})$"]'],
+            place.lat, place.lon, int(radius_km * 1000), limit=400, timeout=8, retries=1,  # detail only: fail fast
+        )
+    except RuntimeError:
+        feats = None
+    if feats is None:
+        return MetroInfo(city=city, has_metro=bool(known), systems=known, source="curated",
+                         note="Map data unavailable right now — based on the known list of Indian metro cities.")
+    lines, systems, stations = [], set(known), 0
+    for f in feats:
+        if f.tags.get("route") in METRO_ROUTES:
+            ref = f.tags.get("ref") or ""
+            label = f.tags.get("name:en") or f.tags.get("name") or ref
+            label = re.sub(r"\s*:\s*.*$", "", label)  # "Yellow Line: A → B" → "Yellow Line"
+            if label and label not in lines:
+                lines.append(label)
+            if net := f.tags.get("network:en") or f.tags.get("network"):
+                systems.add(net)
+        elif f.tags.get("railway") == "station":
+            stations += 1
+    has = bool(lines or stations >= 3 or known)
+    note = None
+    if has and stations:
+        note = f"{stations} metro stations within {radius_km:.0f} km — handy for reaching railway stations and the airport."
+    elif not has:
+        note = "No metro here — use autos, app cabs (Ola/Uber/Rapido) or local buses."
+    return MetroInfo(city=city, has_metro=has, systems=sorted(systems)[:4], lines=lines[:12], stations=stations,
+                     note=note, source="osm" if (lines or stations) else "curated")

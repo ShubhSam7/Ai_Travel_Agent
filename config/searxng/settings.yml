@@ -1,0 +1,7 @@
+# Minimal SearXNG config: enables the JSON API the research MCP server calls.
+use_default_settings: true
+server:
+  secret_key: "change-me-local-only"
+  limiter: false
+search:
+  formats: [html, json]

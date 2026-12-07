@@ -1,0 +1,208 @@
+// TypeScript mirror of backend/app/models.py — keep in sync when the Python models change.
+
+export type Pace = "relaxed" | "moderate" | "packed";
+export type Mode = "train" | "flight" | "bus" | "cab" | "ferry" | "walk";
+export type StayKind = "hotel" | "hostel" | "guest_house" | "homestay" | "apartment" | "camp";
+
+export interface StopRequest {
+  place: string;
+  nights?: number | null;
+}
+
+export interface TripRequest {
+  origin: string;
+  destination?: string | null;
+  stops?: StopRequest[];
+  start_date?: string | null;
+  return_date?: string | null;
+  days?: number | null;
+  budget_inr?: number | null;
+  travelers: number;
+  interests: string[];
+  pace: Pace;
+}
+
+export interface CostBand {
+  low_inr: number;
+  high_inr: number;
+}
+
+export interface Leg {
+  mode: Mode;
+  from_place: string;
+  to_place: string;
+  depart?: string | null;
+  duration_min?: number | null;
+  cost: CostBand;
+  operator?: string | null;
+  booking_url?: string | null;
+  notes?: string | null;
+}
+
+export interface RouteOption {
+  label: string;
+  legs: Leg[];
+  group_cost?: CostBand | null;
+}
+
+export interface Activity {
+  name: string;
+  category: string;
+  lat?: number | null;
+  lon?: number | null;
+  distance_km?: number | null;
+  cost?: CostBand | null;
+  season_ok: boolean;
+  season_note?: string | null;
+  source_url?: string | null;
+}
+
+export interface Stay {
+  name: string;
+  kind: StayKind;
+  lat?: number | null;
+  lon?: number | null;
+  price_per_night?: CostBand | null;
+  booking_url?: string | null;
+  source: string;
+}
+
+export interface Insight {
+  type: "tip" | "warning" | "scam" | "hidden_gem" | "food" | "budget";
+  place?: string | null;
+  text: string;
+  season?: string | null;
+  source_url?: string | null;
+  source?: "instagram" | "x" | "reddit" | "wikivoyage" | "web" | null;
+  author?: string | null;
+  engagement?: number | null;
+  posted?: string | null;
+}
+
+export interface GroupTrip {
+  title: string;
+  operator: string;
+  url: string;
+  price_from_inr?: number | null;
+  duration?: string | null;
+  departs_from?: string | null;
+  schedule?: string | null;
+  fits_budget?: boolean | null;
+  snippet?: string | null;
+}
+
+export interface MetroInfo {
+  city: string;
+  has_metro: boolean;
+  systems: string[];
+  lines: string[];
+  stations: number;
+  note?: string | null;
+  source: string;
+}
+
+export interface WebFind {
+  interest: string;
+  title: string;
+  url: string;
+  snippet?: string | null;
+  price_from_inr?: number | null;
+}
+
+export interface StopPlan {
+  name: string;
+  lat: number;
+  lon: number;
+  nights: number;
+  arrive?: string | null;
+  season?: SeasonVerdict | null;
+  activities: Activity[];
+  stays: Stay[];
+  stay_pick?: string | null;
+  insights: Insight[];
+  web_finds: WebFind[];
+  metro?: MetroInfo | null;
+  guide_url?: string | null;
+  booking_links: Record<string, string>;
+}
+
+export interface TravelLeg {
+  from_name: string;
+  to_name: string;
+  date?: string | null;
+  options: RouteOption[];
+}
+
+export interface SeasonVerdict {
+  place: string;
+  month: number;
+  score: number;
+  label: "Ideal" | "Good" | "Mixed" | "Avoid";
+  reasons: string[];
+  avg_max_c?: number | null;
+  avg_min_c?: number | null;
+  avg_rain_mm?: number | null;
+}
+
+export interface DayPlan {
+  day: number;
+  date?: string | null;
+  title: string;
+  items: string[];
+  stay?: string | null;
+  est_cost_inr: number;
+}
+
+export interface TripPlan {
+  request: TripRequest;
+  destination: string;
+  season?: SeasonVerdict | null;
+  outbound: RouteOption[];
+  inbound: RouteOption[];
+  activities: Activity[];
+  stays: Stay[];
+  insights: Insight[];
+  days: DayPlan[];
+  total_cost?: CostBand | null;
+  cost_breakdown: Record<string, CostBand>;
+  warnings: string[];
+  stops: StopPlan[];
+  legs: TravelLeg[];
+  group_trips: GroupTrip[];
+  origin_metro?: MetroInfo | null;
+}
+
+export interface PlaceRef {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+export interface PlanExtras {
+  origin?: PlaceRef;
+  dest?: PlaceRef;
+  booking_links?: Record<string, string>;
+  credits_remaining?: number | null;
+  guide?: { title: string; url: string; license: string; sections: Record<string, string> } | null;
+}
+
+export type StepStatus = "running" | "done" | "warn" | "error";
+
+export interface ProgressEvent {
+  i: number;
+  step: string;
+  status: StepStatus;
+  message: string;
+  label?: string;
+  t: number;
+}
+
+export interface PlanRecord {
+  slug: string;
+  status: "running" | "done" | "failed";
+  error?: string | null;
+  request: TripRequest;
+  plan: TripPlan | null;
+  extras: PlanExtras | null;
+  events: ProgressEvent[];
+}
