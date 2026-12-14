@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 
 import { Icon, type IconName } from "./Icon";
 import { Logo } from "./Logo";
+import { ServerWake } from "./ServerWake";
 
 /** Sidebar on a plan page: jumps to its sections. Elsewhere only the screens that exist. */
 const PLAN_SIDE: { label: string; icon: IconName; anchor: string }[] = [
@@ -75,6 +76,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </nav>
 
       <main className="workspace">
+        <ServerWake />
         {children}
         <footer className="footer">
           Data: Ola Maps, OpenStreetMap, Open-Meteo, Wikivoyage, RailRadar, datameet railways. Prices are estimates — confirm before booking.
