@@ -48,10 +48,17 @@ docker run -p 8791:8791 --env-file .env -v travel-state:/app/state travel-api
 - Set your keys from `.env` in the host's settings, plus `CORS_ORIGINS=https://<your-site>.vercel.app`. To allow Vercel preview links too, set `CORS_ORIGIN_REGEX=https://<project>-[\w-]+\.vercel\.app`.
 - The host's `PORT` variable is used if set. The default is 8791.
 
+**On Railway** (the setup this project uses). Railway builds the root `Dockerfile` by itself; set the rest in the dashboard:
+1. **New Project → Deploy from GitHub repo →** this repo. In the service's **Settings**, pick the branch to deploy.
+2. **Add a volume** (right-click the service, or Cmd+K → Volume) with mount path **`/app/state`**. Saved plans, the cache and map tiles live there, so share links survive redeploys.
+3. **Variables → Raw Editor:** paste the keys from your `.env` (`GROQ_API_KEY`, `GEMINI_API_KEY`, `RAILRADAR_API_KEY`, `OLA_MAPS_API_KEY`, `GEOAPIFY_API_KEY`, `SERPAPI_API_KEY`, `SCRAPECREATORS_API_KEY`, `YOUTUBE_API_KEY`, and the rest you use), then add `PORT=8791`, plus the two CORS settings above once the Vercel address is known.
+4. **Settings → Networking → Generate Domain**, target port **8791**. That `https://….up.railway.app` address is the web app's `NEXT_PUBLIC_API_URL`.
+5. **Settings → Deploy → Healthcheck Path** `/health`. The first build takes a few minutes: it installs the Python packages and builds the rail timetable.
+
 **Web app on Vercel.** Import the repo as a single project with root directory `web`; [web/vercel.json](web/vercel.json) sets the build. Add `NEXT_PUBLIC_API_URL=https://<your-api-host>`, then redeploy whenever that address changes, because it's built into the page.
 
 ## AI layer
-LLMs go through one role-based router, [backend/app/llm.py](backend/app/llm.py): Groq Llama 3.3 70B first, Gemini Flash as fallback. All prompts live in [backend/app/prompts.py](backend/app/prompts.py). Every agent replies in the user's own style (English, Hindi or Hinglish), and is told to use only facts from the plan or the tools.
+LLMs go through one role-based router, [backend/app/llm.py](backend/app/llm.py): Groq `gpt-oss-120b` first, Gemini Flash as fallback. All prompts live in [backend/app/prompts.py](backend/app/prompts.py). Every agent replies in the user's own style (English, Hindi or Hinglish), and is told to use only facts from the plan or the tools.
 
 | Agent | Where | What it does |
 |---|---|---|
