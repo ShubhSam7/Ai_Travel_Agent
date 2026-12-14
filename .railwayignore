@@ -1,0 +1,14 @@
+# Never upload secrets or local data with `railway up` (keys are set as Railway variables).
+.env
+.env.*
+!.env.example
+.venv/
+data/*.db
+data/raw/*
+data/tiles/
+web/
+docs/
+.claude/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
