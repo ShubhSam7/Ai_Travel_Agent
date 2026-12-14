@@ -1,8 +1,7 @@
-"""Rule-based trip planner — the interim "brain" behind the UI.
+"""Planning helpers: transport options, night allocation, visiting order, stay choice, budget and day-by-day.
 
-It calls the same code the MCP servers expose (in-process, for speed) and composes a TripPlan.
-Phase 3 replaces this module with LangGraph agents that call the MCP servers and reason with an LLM;
-the API and UI stay the same because both speak TripRequest -> progress events -> TripPlan.
+The LangGraph planning graph (backend/app/graph) calls these deterministic helpers for the facts and numbers, and the
+LLM agents (narrator, intake, chat, refine) reason on top. `plan_trip` is the entry point the API uses.
 """
 
 from __future__ import annotations
@@ -10,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import math
+import logging
 import re
 from collections import Counter
 from collections.abc import Awaitable, Callable
@@ -23,10 +23,13 @@ from backend.app.models import (
 from mcp_servers.common.geocode import Place, geocode, haversine_km
 from mcp_servers.common.knowledge import load_yaml
 from mcp_servers.geo import logic as geo
+from mcp_servers.rail import railradar
 from mcp_servers.rail import server as rail
 from mcp_servers.research import logic as research
 from mcp_servers.stays import logic as stays
 from mcp_servers.weather import logic as weather
+
+log = logging.getLogger("planner")
 
 # (step key, status: running|done|warn|error, message, label shown in the UI)
 Emit = Callable[..., Awaitable[None]]
@@ -85,44 +88,78 @@ def total_minutes(opt: RouteOption) -> int:
     return sum(l.duration_min or 0 for l in opt.legs)
 
 
-async def _last_mile(station_code: str | None, dest: Place, reverse: bool = False) -> Leg | None:
-    st = rail.src().get(station_code) if station_code else None
-    if not st or st.lat is None or haversine_km(st.lat, st.lon, dest.lat, dest.lon) < 8:
+class _NoStation(Exception):
+    """A train ends at a station we can't place on the map (e.g. renamed since 2016)."""
+
+
+async def _last_mile(station_code: str | None, dest: Place, reverse: bool = False,
+                     fallback_code: str | None = None) -> Leg | None:
+    """Road leg between a station and the place (station → place, or place → station when `reverse`).
+    None when the station is within walking distance. A station renamed since the 2016 list
+    (Kathua → MSKT) is placed at `fallback_code`, the station we searched from; with neither known,
+    raises _NoStation so the option is dropped rather than shown without its road leg."""
+    st = (rail.src().get(station_code) if station_code else None) or (
+        rail.src().get(fallback_code) if fallback_code else None)
+    if not st or st.lat is None:
+        raise _NoStation(station_code)
+    if haversine_km(st.lat, st.lon, dest.lat, dest.lon) < 3:
         return None
     st_place = Place(st.name, st.lat, st.lon, st.state, "IN")
     a, b = (dest, st_place) if reverse else (st_place, dest)
     r = await geo.road_route(a, b)
     km = r["distance_km"]
     use_bus = km > 60 and r["bus_options"]
-    leg = _leg(r["bus_options"][-1] if use_bus else r["cab_options"][1])
+    leg = _leg(r["bus_options"][0] if use_bus else r["cab_options"][1])  # [0]: ordinary state bus
     leg.notes = (f"{'Bus' if use_bus else 'Cab'} {km:.0f} km, ~{r['drive_hours']} h"
                  + (" · hill road, keep buffer" if r["notes"] else ""))
     return leg
 
 
-async def transport_options(origin: str, origin_p: Place, dest: str, dest_p: Place, travelers: int, reverse: bool = False) -> list[RouteOption]:
-    """Candidate routes from `origin` to `dest`, labelled Cheapest / Fastest / Comfort."""
+def _late_arrival(train: Leg, onward: Leg | None) -> None:
+    """Warn when a train gets in late at night and a long road stretch still follows."""
+    m = re.match(r"Arrives (\d\d):", train.notes or "")
+    if onward and m and (int(m.group(1)) >= 21 or int(m.group(1)) < 5) and (onward.duration_min or 0) > 60:
+        onward.notes = f"{onward.notes} · ⚠ train arrives late: stay near the station, go on in the morning"
+
+
+def _station(label: str) -> str | None:
+    return _code(label) if label else None
+
+
+async def transport_options(origin: str, origin_p: Place, dest: str, dest_p: Place, travelers: int, reverse: bool = False,
+                            on: dt.date | None = None) -> list[RouteOption]:
+    """Candidate routes from `origin` to `dest`, labelled Cheapest / Fastest / Comfort.
+    `on` (travel date) lets the RailRadar check flag trains that don't run that day."""
     candidates: list[RouteOption] = []
 
-    rail_res = await rail.trains_between(origin, dest, limit=6)
+    rail_res = await rail.trains_between(origin, dest, limit=6, date=on.isoformat() if on else None)
+    searched_from = _station((rail_res.get("origin_stations") or [""])[0])
+    searched_to = _station((rail_res.get("destination_stations") or [""])[0])
+
+    async def train_option(t: dict, to_fallback: str | None, from_fallback: str | None) -> RouteOption | None:
+        train = _leg(t)
+        try:
+            lm = await _last_mile(_code(t["to_place"]), dest_p, fallback_code=to_fallback)
+            fm = await _last_mile(_code(t["from_place"]), origin_p, reverse=True, fallback_code=from_fallback)
+        except _NoStation as e:
+            log.info("dropping train %s: can't place station %s", train.operator, e)
+            return None
+        _late_arrival(train, lm)
+        return RouteOption(label="train", legs=[x for x in (fm, train, lm) if x])
+
     for t in rail_res["trains"][:4]:
-        legs = [_leg(t)]
-        if lm := await _last_mile(_code(t["to_place"]), dest_p):
-            legs.append(lm)
-        if fm := await _last_mile(_code(t["from_place"]), origin_p, reverse=True):
-            legs.insert(0, fm)
-        candidates.append(RouteOption(label="train", legs=legs))
+        if opt := await train_option(t, searched_to, searched_from):
+            candidates.append(opt)
     for v in rail_res.get("via_railheads", [])[:2]:
-        t = v["trains"][0]
-        legs = [_leg(t)]
-        if lm := await _last_mile(_code(t["to_place"]), dest_p):
-            legs.append(lm)
-        candidates.append(RouteOption(label="train", legs=legs))
+        if opt := await train_option(v["trains"][0], _station(v["railhead"]), searched_from):
+            candidates.append(opt)
 
     road = await geo.road_route(origin_p, dest_p)
     if road["bus_options"] and road["distance_km"] < 1200:
-        bus = _leg(road["bus_options"][-1])
-        bus.notes = f"Overnight AC sleeper likely · {road['distance_km']:.0f} km"
+        overnight = road["distance_km"] > 350
+        bus = _leg(road["bus_options"][-1 if overnight else 0])
+        bus.notes = (f"Overnight AC sleeper likely · {road['distance_km']:.0f} km" if overnight
+                     else f"State or private bus, daytime · {road['distance_km']:.0f} km, ~{road['drive_hours']} h")
         candidates.append(RouteOption(label="bus", legs=[bus]))
     if road["distance_km"] < 700:
         cab = _leg(road["cab_options"][1])
@@ -131,14 +168,23 @@ async def transport_options(origin: str, origin_p: Place, dest: str, dest_p: Pla
 
     if not candidates:
         return []
+    try:  # live check of 2016-snapshot trains (times, running days); skipped quietly without a key or quota
+        await railradar.verify_options(candidates, on)
+    except Exception as e:
+        log.warning("RailRadar check failed: %s", e)
+    # Trains RailRadar says are gone (or no longer serve these stations) only show if nothing else exists.
+    gone = ("not in RailRadar's current timetable", "no longer runs between these stations")
+    current = [o for o in candidates if not any(g in (l.notes or "") for l in o.legs for g in gone)]
+    candidates = current or candidates
     picked: dict[str, RouteOption] = {}
     cheapest = min(candidates, key=lambda o: group_cost(o, travelers).mid)
     picked["Cheapest"] = cheapest
     fastest = min(candidates, key=total_minutes)
     if fastest is not cheapest:
         picked["Fastest"] = fastest
-    comfort = next((o for o in candidates if o is not cheapest and o is not fastest
-                    and (o.label == "cab" or any("2A" in (l.notes or "") or "3A" in (l.notes or "") for l in o.legs))), None)
+    comfort = min((o for o in candidates if o is not cheapest and o is not fastest
+                   and (o.label == "cab" or any("2A" in (l.notes or "") or "3A" in (l.notes or "") for l in o.legs))),
+                  key=total_minutes, default=None)
     if comfort:
         picked["Comfort"] = comfort
     return [RouteOption(label=k, legs=v.legs, group_cost=group_cost(v, travelers)) for k, v in picked.items()]
@@ -377,130 +423,15 @@ def compose(req: TripRequest, stops: list[StopPlan], legs: list[TravelLeg], grou
     )
 
 
-async def plan_trip(req: TripRequest, emit: Emit) -> tuple[TripPlan, dict[str, Any]]:
-    """Plan a (multi-stop) trip. Emits progress per step; one failing source never sinks the plan."""
-    settings = get_settings()
-    month = _month(req)
-    stop_reqs = req.stop_list()
+async def plan_trip(req: TripRequest, emit: Emit, *, prev_results: dict[str, Any] | None = None, parent: str | None = None,
+                    day_overrides: list | None = None) -> tuple[TripPlan, dict[str, Any]]:
+    """Plan a (multi-stop) trip with the LangGraph planning graph (backend/app/graph).
 
-    await emit("destination", "running", "Choosing destination", "Choosing destination")
-    if not stop_reqs:
-        per_pp = req.budget_inr // req.travelers // (req.days or 3) if req.budget_inr else None
-        top = suggest_destinations(month, req.interests, per_pp, top=1)[0]
-        stop_reqs = [StopRequest(place=f"{top['place']}, {top['state']}")]
-        suggestion = f"Suggested {top['name']} — {'; '.join(top['reasons'][:2])}"
-    else:
-        suggestion = None
-    nights = allocate_nights(stop_reqs, req.days)
-    origin_p, *stop_ps = await asyncio.gather(geocode(req.origin), *(geocode(s.place) for s in stop_reqs))
-    await emit("destination", "done", suggestion or (f"{origin_p.label} → " + " → ".join(p.label for p in stop_ps)
-                                                       + f" · {sum(nights)} nights"), "Choosing destination")
+    Emits progress per step; one failing source never sinks the plan. `extras["results"]` carries the raw tool
+    results so a refined plan can reuse them (`prev_results`)."""
+    from backend.app.graph.graph import run_plan  # the graph imports this module's helpers
 
-    async def step(key: str, label: str, coro, summarize):
-        await emit(key, "running", label, label)
-        try:
-            result = await coro
-            await emit(key, "done", summarize(result), label)
-            return result
-        except Exception as e:  # one failing source must not sink the plan
-            await emit(key, "error", f"Couldn't finish: {e}"[:200], label)
-            return None
-
-    def fmt_routes(opts):
-        if not opts:
-            return "No route found"
-        return " · ".join(f"{o.label}: {'+'.join(l.mode.value for l in o.legs)}" for o in opts)
-
-    async def season_task(p: Place):
-        try:
-            normals = await weather.month_normals(p, month)
-        except Exception:
-            normals = None
-        return weather.score_season(p, month, normals, req.interests)
-
-    hills = ("Himachal", "Uttarakhand", "Ladakh", "Sikkim", "Kashmir", "Meghalaya")
-
-    async def acts_task(p: Place):
-        radius = 35 if any(h in (p.state or "") for h in hills) else 20
-        acts = await geo.nearby_attractions(p, radius, req.interests, limit=40, per_interest=10)
-        _mark_season(acts, p.state, month)
-        return acts
-
-    budget_pp = req.budget_inr // req.travelers if req.budget_inr else None
-    chain = [(req.origin, origin_p), *[(s.place, p) for s, p in zip(stop_reqs, stop_ps)], (req.origin, origin_p)]
-    multi = len(stop_ps) > 1
-
-    jobs: dict[str, Any] = {}
-    for i in range(len(chain) - 1):
-        (an, ap), (bn, bp) = chain[i], chain[i + 1]
-        label = (f"Routes {ap.name} → {bp.name}" if multi else ("Finding routes there" if i == 0 else "Finding routes back"))
-        jobs[f"leg{i}"] = step(f"leg{i}", label, transport_options(an, ap, bn, bp, req.travelers), fmt_routes)
-    for i, p in enumerate(stop_ps):
-        sfx = f" · {p.name}" if multi else ""
-        jobs[f"season{i}"] = step(f"season{i}", "Season & weather" + sfx, season_task(p),
-                                  lambda v: f"{v.label} ({v.score}/10)" + (f" — {v.reasons[0]}" if v.reasons else ""))
-        jobs[f"acts{i}"] = step(f"acts{i}", "Places & activities" + sfx, acts_task(p),
-                                lambda a: f"{len(a)} places: " + ", ".join(
-                                    f"{n} {c}" for c, n in sorted(Counter(x.category for x in a).items(), key=lambda t: -t[1])))
-        jobs[f"web{i}"] = step(f"web{i}", "Web search per interest" + sfx, research.activity_web(p.name, req.interests or ["sightseeing"]),
-                               lambda w: f"{len(w)} guides & operators")
-        jobs[f"stays{i}"] = step(f"stays{i}", "Places to stay" + sfx, stays.find_stays(p, 5, None, False, 12),
-                                 lambda s: f"{len(s)} stays: " + ", ".join(sorted({x.kind.value.replace('_', ' ') for x in s})))
-        jobs[f"guide{i}"] = step(f"guide{i}", "Travel guide" + sfx, geo.destination_guide(p.name), lambda g: f"Wikivoyage: {g['title']}")
-        jobs[f"metro{i}"] = step(f"metro{i}", "Metro check" + sfx, geo.metro_info(p), _metro_msg)
-        if i < settings.social_max_stops:
-            jobs[f"social{i}"] = step(f"social{i}", "Reddit, Instagram & X" + sfx, research.social_insights(p.label),
-                                      lambda r: " · ".join(f"{len(v)} {k}" for k, v in r.items()))
-    jobs["metro_origin"] = step("metro_origin", f"Metro check · {origin_p.name}", geo.metro_info(origin_p), _metro_msg)
-    # Use the user's own words ("Goa", not the geocoded "Panjim") — that's what operators name their trips.
-    by_nights = sorted(range(len(stop_reqs)), key=lambda i: -nights[i])[:2]
-    jobs["groups"] = step("groups", "Group trips you can join", _group_trips(
-        [stop_reqs[i].place.split(",")[0].strip() for i in by_nights], origin_p.name, month, budget_pp),
-        lambda g: f"{len(g)} group trips" + (f", {sum(1 for t in g if t.fits_budget)} within budget" if budget_pp else ""))
-
-    await emit("__meta__", "running", str(len(jobs) + 2), "meta")  # total steps (+destination, +budget)
-    results = dict(zip(jobs, await asyncio.gather(*jobs.values())))
-
-    await emit("budget", "running", "Building itinerary & budget", "Building itinerary & budget")
-    stop_plans: list[StopPlan] = []
-    for i, p in enumerate(stop_ps):
-        season = results.get(f"season{i}")
-        st_list = results.get(f"stays{i}") or []
-        if season and season.score >= 9:  # peak season → stays cost more
-            m = load_yaml("fares.yaml")["stay_per_night"]["peak_multiplier"]
-            for s in st_list:
-                if s.price_per_night:
-                    s.price_per_night = CostBand(low_inr=round(s.price_per_night.low_inr * m, -1),
-                                                 high_inr=round(s.price_per_night.high_inr * m, -1))
-        social = results.get(f"social{i}") or {}
-        guide = results.get(f"guide{i}")
-        arrive_idx = sum(nights[:i])
-        links = {}
-        if req.start_date and nights[i]:
-            ci = req.start_date + dt.timedelta(days=arrive_idx)
-            links = stays.booking_links(p.name, ci, ci + dt.timedelta(days=nights[i]), min(req.travelers, 16))
-        stop_plans.append(StopPlan(
-            name=p.label, lat=p.lat, lon=p.lon, nights=nights[i], season=season,
-            activities=results.get(f"acts{i}") or [], stays=st_list,
-            insights=guide_tips(guide) + [x for k in ("reddit", "instagram", "x") for x in social.get(k, [])],
-            web_finds=results.get(f"web{i}") or [], metro=results.get(f"metro{i}"),
-            guide_url=guide["url"] if guide else None, booking_links=links,
-        ))
-    legs = [TravelLeg(from_name=chain[i][1].label, to_name=chain[i + 1][1].label,
-                      date=(req.start_date + dt.timedelta(days=sum(nights[:i]))) if req.start_date else None,
-                      options=results.get(f"leg{i}") or []) for i in range(len(chain) - 1)]
-    plan = compose(req, stop_plans, legs, results.get("groups") or [], results.get("metro_origin"))
-    await emit("budget", "done", f"Estimated ₹{plan.total_cost.low_inr:,}–{plan.total_cost.high_inr:,} for {req.travelers}",
-               "Building itinerary & budget")
-
-    extras = {"origin": {"name": origin_p.label, "lat": origin_p.lat, "lon": origin_p.lon},
-              "dest": {"name": stop_ps[0].label, "lat": stop_ps[0].lat, "lon": stop_ps[0].lon},
-              "credits_remaining": research._credits["remaining"]}
-    if stop_plans and stop_plans[0].booking_links:
-        extras["booking_links"] = stop_plans[0].booking_links
-    if g := results.get("guide0"):
-        extras["guide"] = g
-    return plan, extras
+    return await run_plan(req, emit, prev_results=prev_results, parent=parent, day_overrides=day_overrides)
 
 
 async def _group_trips(places: list[str], origin: str, month: int, budget_pp: int | None) -> list[GroupTrip]:

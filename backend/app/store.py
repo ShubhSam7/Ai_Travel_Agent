@@ -21,14 +21,21 @@ class PlanStore:
         self.db.execute("""CREATE TABLE IF NOT EXISTS plans (
             slug TEXT PRIMARY KEY, status TEXT, request TEXT, plan TEXT, extras TEXT,
             events TEXT DEFAULT '[]', error TEXT, created REAL)""")
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(plans)")}
+        for col in ("results", "parent"):  # added with the LLM layer; older databases get them here
+            if col not in cols:
+                self.db.execute(f"ALTER TABLE plans ADD COLUMN {col} TEXT")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS chats (
+            slug TEXT, i INTEGER, role TEXT, content TEXT, meta TEXT, created REAL, PRIMARY KEY (slug, i))""")
+        self.db.commit()
         self._subs: dict[str, list[asyncio.Queue]] = {}
 
-    def create(self, request: dict[str, Any]) -> str:
+    def create(self, request: dict[str, Any], parent: str | None = None) -> str:
         while True:
             slug = "".join(secrets.choice(ALPHABET) for _ in range(6))
             try:
-                self.db.execute("INSERT INTO plans (slug, status, request, created) VALUES (?,?,?,?)",
-                                (slug, "running", json.dumps(request, default=str), time.time()))
+                self.db.execute("INSERT INTO plans (slug, status, request, created, parent) VALUES (?,?,?,?,?)",
+                                (slug, "running", json.dumps(request, default=str), time.time(), parent))
                 self.db.commit()
                 return slug
             except sqlite3.IntegrityError:
@@ -44,7 +51,25 @@ class PlanStore:
             "plan": json.loads(r["plan"]) if r["plan"] else None,
             "extras": json.loads(r["extras"]) if r["extras"] else None,
             "events": json.loads(r["events"] or "[]"),
+            "parent": r["parent"],
         }
+
+    def results(self, slug: str) -> str | None:
+        """Raw tool results of a finished plan (JSON), for a refined plan to reuse."""
+        r = self.db.execute("SELECT results FROM plans WHERE slug=?", (slug,)).fetchone()
+        return r[0] if r else None
+
+    # ---- chat history (per plan, so a shared link shows the conversation)
+
+    def chat(self, slug: str) -> list[dict[str, Any]]:
+        rows = self.db.execute("SELECT role, content, meta FROM chats WHERE slug=? ORDER BY i", (slug,)).fetchall()
+        return [{"role": r["role"], "content": r["content"], **(json.loads(r["meta"]) if r["meta"] else {})} for r in rows]
+
+    def add_chat(self, slug: str, role: str, content: str, meta: dict[str, Any] | None = None) -> None:
+        n = self.db.execute("SELECT COUNT(*) FROM chats WHERE slug=?", (slug,)).fetchone()[0]
+        self.db.execute("INSERT INTO chats (slug, i, role, content, meta, created) VALUES (?,?,?,?,?,?)",
+                        (slug, n, role, content, json.dumps(meta, default=str) if meta else None, time.time()))
+        self.db.commit()
 
     async def add_event(self, slug: str, event: dict[str, Any]) -> None:
         events = json.loads(self.db.execute("SELECT events FROM plans WHERE slug=?", (slug,)).fetchone()[0] or "[]")
@@ -56,9 +81,11 @@ class PlanStore:
 
     async def finish(self, slug: str, plan: dict | None, extras: dict | None, error: str | None = None) -> None:
         status = "failed" if error else "done"
-        self.db.execute("UPDATE plans SET status=?, plan=?, extras=?, error=? WHERE slug=?",
+        extras = dict(extras) if extras else None
+        results = extras.pop("results", None) if extras else None  # big; kept apart from what the UI loads
+        self.db.execute("UPDATE plans SET status=?, plan=?, extras=?, error=?, results=? WHERE slug=?",
                         (status, json.dumps(plan, default=str) if plan else None,
-                         json.dumps(extras, default=str) if extras else None, error, slug))
+                         json.dumps(extras, default=str) if extras else None, error, results, slug))
         self.db.commit()
         await self._publish(slug, {"type": status, "error": error})
 

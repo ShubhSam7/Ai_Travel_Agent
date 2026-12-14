@@ -1,0 +1,125 @@
+"""Plan-page chat: answers questions about the plan, looks things up with the same tools the planner uses,
+and turns change requests into a proposal (RefinePatch) the user can apply.
+
+`chat_turn` is an async generator of events:
+  {"type": "tool", "name", "label"}            a tool is running ("Checking trains…")
+  {"type": "token", "text"}                     streamed answer text
+  {"type": "proposal", "patch": RefinePatch}    a change ready to apply
+  {"type": "done", "content", "proposal"?}      the final answer
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import AsyncIterator
+from typing import Any
+
+from backend.app import llm, prompts
+from backend.app.digest import plan_digest, section
+from backend.app.models import TripPlan
+from mcp_servers.common.geocode import geocode
+from mcp_servers.geo import logic as geo
+from mcp_servers.rail import server as rail
+from mcp_servers.research import logic as research
+from mcp_servers.stays import logic as stays
+from mcp_servers.weather import logic as weather
+
+from .refine import make_patch
+
+log = logging.getLogger("travel.chat")
+MAX_ROUNDS = 4
+TOOL_RESULT_CHARS = 3000
+
+
+def _fn(name: str, description: str, props: dict[str, Any], required: list[str]) -> dict:
+    return {"type": "function", "function": {"name": name, "description": description,
+                                              "parameters": {"type": "object", "properties": props, "required": required}}}
+
+
+S = {"type": "string"}
+TOOLS = [
+    _fn("plan_section", "Full detail of one part of this plan: 'day 3', 'costs', 'transport', 'group trips', or a stop name.",
+        {"name": S}, ["name"]),
+    _fn("weather_forecast", "Daily forecast for a place (only the next ~14 days; for later dates use the plan's season data).",
+        {"place": S, "days": {"type": "integer"}}, ["place"]),
+    _fn("nearby_places", "Sights/activities near a place for an interest (trekking, water, beach, nature, sightseeing, culture, adventure, food).",
+        {"place": S, "interest": S}, ["place", "interest"]),
+    _fn("find_stays", "Places to stay near a place, optionally of one kind (hotel, hostel, homestay, guest_house, apartment, camp).",
+        {"place": S, "kind": S}, ["place"]),
+    _fn("trains_between", "Direct trains between two Indian cities with class-wise fares (2016 timetable snapshot).",
+        {"origin": S, "destination": S}, ["origin", "destination"]),
+    _fn("web_search", "Search the web (operators, opening hours, permits, events, prices).", {"query": S}, ["query"]),
+    _fn("propose_change", "The user wants to change the plan. Pass their request as one clear instruction.",
+        {"instruction": S}, ["instruction"]),
+]
+LABELS = {"plan_section": "Reading the plan", "weather_forecast": "Checking the forecast", "nearby_places": "Looking for places",
+          "find_stays": "Looking for stays", "trains_between": "Checking trains", "web_search": "Searching the web",
+          "propose_change": "Preparing the change"}
+
+
+async def run_tool(plan: TripPlan, name: str, args: dict[str, Any]) -> str:
+    if name == "plan_section":
+        return section(plan, str(args.get("name", "")))
+    if name == "weather_forecast":
+        days = await weather.forecast(await geocode(args["place"]), min(int(args.get("days") or 7), 14))
+        return json.dumps(days, default=str)
+    if name == "nearby_places":
+        acts = await geo.nearby_attractions(await geocode(args["place"]), 25, [args["interest"]], limit=12, per_interest=12)
+        return "\n".join(f"{a.name} ({a.category}, {a.distance_km} km)" + (f" <{a.source_url}>" if a.source_url else "") for a in acts) or "Nothing found."
+    if name == "find_stays":
+        kinds = [args["kind"]] if args.get("kind") else None
+        found = await stays.find_stays(await geocode(args["place"]), 5, kinds, False, 10)
+        return "\n".join(f"{s.name} ({s.kind.value}" + (f", ₹{s.price_per_night.low_inr:,}–{s.price_per_night.high_inr:,}/night est." if s.price_per_night else "")
+                         + ")" for s in found) or "No stays found."
+    if name == "trains_between":
+        res = await rail.trains_between(args["origin"], args["destination"], limit=6)
+        return json.dumps({k: res.get(k) for k in ("trains", "note", "via_railheads") if k in res}, default=str)
+    if name == "web_search":
+        hits = await research.web_search(args["query"], n=6)
+        return "\n".join(f"{h.get('title')} <{h.get('href') or h.get('url')}>: {(h.get('body') or h.get('snippet') or '')[:300]}"
+                         for h in hits) or "No results."
+    return f"Unknown tool {name}"
+
+
+async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str) -> AsyncIterator[dict[str, Any]]:
+    messages: list[dict[str, Any]] = [{"role": "system", "content": prompts.CHAT.format(digest=plan_digest(plan))}]
+    messages += [{"role": m["role"], "content": m["content"]} for m in history[-10:]]
+    messages.append({"role": "user", "content": user})
+    proposal = None
+    for rnd in range(MAX_ROUNDS):
+        final_round = rnd == MAX_ROUNDS - 1 or proposal is not None
+        message: dict[str, Any] = {}
+        calls: list[dict] = []
+        async for ev in llm.stream("chat", messages, tools=None if final_round else TOOLS, temperature=0.4, max_tokens=900):
+            if ev["type"] == "token":
+                yield ev
+            else:
+                message, calls = ev["message"], ev["tool_calls"]
+        if not calls:
+            done = {"type": "done", "content": message.get("content", "")}
+            if proposal:
+                done["proposal"] = proposal
+            yield done
+            return
+        messages.append(message)
+        for call in calls:
+            name = call["function"]["name"]
+            try:
+                args = json.loads(call["function"]["arguments"] or "{}")
+            except json.JSONDecodeError:
+                args = {}
+            yield {"type": "tool", "name": name, "label": LABELS.get(name, name)}
+            try:
+                if name == "propose_change":
+                    patch = await make_patch(plan, str(args.get("instruction") or user), said=user)
+                    proposal = patch.model_dump(mode="json")
+                    yield {"type": "proposal", "patch": proposal}
+                    result = (f"Proposal shown to the user with an Apply button: {patch.summary}. "
+                              "Tell them briefly what will change and that they can press Apply. Don't repeat the whole plan.")
+                else:
+                    result = await run_tool(plan, name, args)
+            except Exception as e:
+                log.warning("chat tool %s failed: %s", name, e)
+                result = f"Tool failed: {str(e)[:200]}"
+            messages.append({"role": "tool", "tool_call_id": call["id"], "content": result[:TOOL_RESULT_CHARS]})

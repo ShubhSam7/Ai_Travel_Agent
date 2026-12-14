@@ -1,19 +1,35 @@
 """One place to call LLMs. Agents ask for a *role*, not a provider.
 
 Roles:
-  - "reasoner":  big tool-calling model (Groq Llama 3.3 70B → Gemini Flash fallback)
+  - "reasoner":  big tool-calling model (Groq gpt-oss-120b → Gemini Flash fallback)
+  - "chat":      plan-page chat; CHAT_MODEL if set (falls back to the reasoner), else the reasoner itself
   - "extractor": small fine-tuned model for TripRequest/Insight JSON (HF Space → reasoner fallback)
+
+Helpers:
+  - complete()       → plain text
+  - complete_json()  → a validated Pydantic object (JSON mode, one repair retry)
+  - stream()         → async events: {"type": "token", "text"} … then {"type": "message", "message", "tool_calls"}
 """
 
 from __future__ import annotations
 
-from typing import Any, Literal
+import json
+import re
+from collections.abc import AsyncIterator
+from typing import Any, Literal, TypeVar
 
+import litellm
 from litellm import Router
+from pydantic import BaseModel, ValidationError
 
 from .config import Settings, get_settings
 
-Role = Literal["reasoner", "extractor"]
+Role = Literal["reasoner", "chat", "extractor"]
+M = TypeVar("M", bound=BaseModel)
+
+
+class LLMUnavailable(RuntimeError):
+    """No provider is configured, so AI features are switched off (the rule-based plan still works)."""
 
 
 def build_router(settings: Settings | None = None) -> Router:
@@ -21,27 +37,38 @@ def build_router(settings: Settings | None = None) -> Router:
     models: list[dict[str, Any]] = []
     fallbacks: list[dict[str, list[str]]] = []
 
+    def add(name: str, params: dict[str, Any]) -> None:
+        models.append({"model_name": name, "litellm_params": {"drop_params": True, **params}})
+
     if s.groq_api_key:
-        models.append({"model_name": "reasoner", "litellm_params": {"model": s.groq_model, "api_key": s.groq_api_key}})
+        add("reasoner", {"model": s.groq_model, "api_key": s.groq_api_key})
     if s.gemini_api_key:
         name = "reasoner" if not s.groq_api_key else "reasoner-fallback"
-        models.append({"model_name": name, "litellm_params": {"model": s.gemini_model, "api_key": s.gemini_api_key}})
+        add(name, {"model": s.gemini_model, "api_key": s.gemini_api_key})
         if name == "reasoner-fallback":
             fallbacks.append({"reasoner": ["reasoner-fallback"]})
 
-    if s.extractor_base_url:
-        models.append({
-            "model_name": "extractor",
-            "litellm_params": {"model": s.extractor_model, "api_base": s.extractor_base_url, "api_key": "none"},
-        })
-        fallbacks.append({"extractor": ["reasoner"]})
-    elif models:
-        # Until the fine-tuned model exists, the extractor role is served by the reasoner's provider.
-        first = models[0]["litellm_params"]
-        models.append({"model_name": "extractor", "litellm_params": dict(first)})
-
     if not models:
-        raise RuntimeError("No LLM configured: set GROQ_API_KEY and/or GEMINI_API_KEY in .env")
+        raise LLMUnavailable("No LLM configured: set GROQ_API_KEY and/or GEMINI_API_KEY in .env")
+    reasoner = dict(models[0]["litellm_params"])
+
+    if s.chat_model:
+        key = s.groq_api_key if s.chat_model.startswith("groq/") else s.gemini_api_key
+        add("chat", {"model": s.chat_model, "api_key": key})
+        fallbacks.append({"chat": ["reasoner"]})
+    else:
+        add("chat", reasoner)
+        if s.groq_api_key and s.gemini_api_key:
+            fallbacks.append({"chat": ["reasoner-fallback"]})
+
+    if s.extractor_base_url:
+        add("extractor", {"model": s.extractor_model, "api_base": s.extractor_base_url, "api_key": "none"})
+        fallbacks.append({"extractor": ["reasoner"]})
+    else:
+        # Until the fine-tuned model exists, the extractor role is served by the reasoner's provider.
+        add("extractor", reasoner)
+        if s.groq_api_key and s.gemini_api_key:
+            fallbacks.append({"extractor": ["reasoner-fallback"]})
 
     return Router(model_list=models, fallbacks=fallbacks, num_retries=2, retry_after=2)
 
@@ -56,6 +83,66 @@ def router() -> Router:
     return _router
 
 
+def available() -> bool:
+    s = get_settings()
+    return s.ai_enabled and bool(s.groq_api_key or s.gemini_api_key)
+
+
 async def complete(role: Role, messages: list[dict[str, Any]], **kwargs: Any) -> str:
     resp = await router().acompletion(model=role, messages=messages, **kwargs)
     return resp.choices[0].message.content or ""
+
+
+def parse_json(text: str) -> Any:
+    """JSON from a model reply, tolerating ```json fences and prose around the object."""
+    text = text.strip()
+    fence = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)
+    if fence:
+        text = fence.group(1).strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find("{"), text.rfind("}")
+        if start != -1 and end > start:
+            return json.loads(text[start:end + 1])
+        raise
+
+
+async def complete_json(role: Role, messages: list[dict[str, Any]], model: type[M], **kwargs: Any) -> M:
+    """Ask for JSON matching `model`; if it doesn't validate, show the model its error once and retry."""
+    msgs = list(messages)
+    last: Exception | None = None
+    for _ in range(2):
+        text = await complete(role, msgs, response_format={"type": "json_object"}, **kwargs)
+        try:
+            return model.model_validate(parse_json(text))
+        except (json.JSONDecodeError, ValidationError) as e:
+            last = e
+            msgs = [*msgs, {"role": "assistant", "content": text},
+                    {"role": "user", "content": f"That JSON was invalid: {str(e)[:800]}\nReply again with only the corrected JSON object."}]
+    raise ValueError(f"LLM returned invalid JSON for {model.__name__}: {last}")
+
+
+async def stream(role: Role, messages: list[dict[str, Any]], tools: list[dict] | None = None,
+                 **kwargs: Any) -> AsyncIterator[dict[str, Any]]:
+    """Stream one assistant turn. Yields token events as they arrive, then one final "message" event
+    carrying the full assistant message (OpenAI format) and any tool calls."""
+    params: dict[str, Any] = {"model": role, "messages": messages, "stream": True, **kwargs}
+    if tools:
+        params["tools"] = tools
+        params["tool_choice"] = "auto"
+    chunks = []
+    response = await router().acompletion(**params)
+    async for chunk in response:
+        chunks.append(chunk)
+        delta = chunk.choices[0].delta if chunk.choices else None
+        if delta is not None and delta.content:
+            yield {"type": "token", "text": delta.content}
+    full = litellm.stream_chunk_builder(chunks, messages=messages)
+    msg = full.choices[0].message
+    calls = [{"id": c.id, "type": "function", "function": {"name": c.function.name, "arguments": c.function.arguments or "{}"}}
+             for c in (msg.tool_calls or [])]
+    message: dict[str, Any] = {"role": "assistant", "content": msg.content or ""}
+    if calls:
+        message["tool_calls"] = calls
+    yield {"type": "message", "message": message, "tool_calls": calls}

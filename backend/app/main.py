@@ -4,30 +4,43 @@ import asyncio
 import json
 import logging
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from mcp_servers.common import ola
 from mcp_servers.common.geocode import geocode, haversine_km
 from mcp_servers.research import logic as research
 
-from . import planner
+from . import llm, planner, tiles
 from .config import get_settings
-from .models import TripRequest
+from .graph.agents import chat as chat_agent
+from .graph.agents import intake as intake_agent
+from .graph.agents import refine as refine_agent
+from .graph.agents.research import load_results
+from .models import ChatMessage, RefinePatch, TripPlan, TripRequest, TripRequestDraft
 from .store import PlanStore
 
 log = logging.getLogger("travel")
 app = FastAPI(title="AI Travel Agent", version="0.2.0")
+_s = get_settings()
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",  # any local dev port
+    allow_origins=[o.strip().rstrip("/") for o in _s.cors_origins.split(",") if o.strip()],
+    # any local dev port, plus CORS_ORIGIN_REGEX (e.g. Vercel preview links) when set
+    allow_origin_regex="|".join(f"(?:{p})" for p in
+                                (r"http://(localhost|127\.0\.0\.1):\d+", _s.cors_origin_regex) if p),
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-store = PlanStore(Path(__file__).resolve().parents[2] / "data" / "app.db")
+app.include_router(tiles.router)
+
+store = PlanStore(Path(_s.app_db_path) if _s.app_db_path
+                  else Path(__file__).resolve().parents[2] / "data" / "app.db")
 _tasks: set[asyncio.Task] = set()  # keep references so background tasks aren't garbage-collected
 
 
@@ -36,10 +49,11 @@ async def health() -> dict:
     s = get_settings()
     return {
         "status": "ok",
-        "planner": "rule-based (LLM agents arrive in phase 3)",
-        "llm": {"groq": bool(s.groq_api_key), "gemini": bool(s.gemini_api_key), "extractor": bool(s.extractor_base_url)},
+        "planner": "langgraph" + (" + llm" if llm.available() else " (no LLM key: AI summary, intake and chat are off)"),
+        "llm": {"enabled": llm.available(), "groq": bool(s.groq_api_key), "gemini": bool(s.gemini_api_key),
+                "chat_model": s.chat_model or "reasoner", "extractor": bool(s.extractor_base_url)},
         "social": {"scrapecreators": bool(s.scrapecreators_api_key), "credits_remaining": await research.credits(),
-                   "reddit_official_api": bool(s.reddit_client_id and s.reddit_client_secret)},
+                   "reddit_search": "serpapi" if s.serpapi_api_key else "duckduckgo"},
     }
 
 
@@ -74,25 +88,159 @@ async def suggest(month: int = Query(ge=1, le=12), interests: str = "", budget_p
     return planner.suggest_destinations(month, wanted, budget_per_day, top=6)
 
 
-async def _run(slug: str, req: TripRequest) -> None:
+async def _run(slug: str, req: TripRequest, **refine: Any) -> None:
     async def emit(step: str, status: str, message: str, label: str | None = None) -> None:
         await store.add_event(slug, {"step": step, "status": status, "message": message, "label": label or step})
 
     try:
-        plan, extras = await planner.plan_trip(req, emit)
+        plan, extras = await planner.plan_trip(req, emit, **refine)
         await store.finish(slug, plan.model_dump(mode="json"), extras)
     except Exception as e:
         log.exception("plan %s failed", slug)
         await store.finish(slug, None, None, error=str(e)[:300])
 
 
-@app.post("/api/plans")
-async def create_plan(req: TripRequest) -> dict:
-    slug = store.create(req.model_dump(mode="json"))
-    task = asyncio.create_task(_run(slug, req))
+def _start(slug: str, req: TripRequest, **refine: Any) -> None:
+    task = asyncio.create_task(_run(slug, req, **refine))
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
+
+
+@app.get("/api/places/resolve")
+async def resolve_place(q: str = Query(min_length=2, max_length=120)) -> dict:
+    """Where a typed place is, for the planner's live route preview and inline checks as you type.
+    404 with "did you mean" suggestions when it can't be found."""
+    try:
+        p = await geocode(q)
+    except ValueError:
+        raise HTTPException(404, {"message": f"We couldn't find '{q}' on the map.",
+                                  "suggestions": await ola.suggestions(q)}) from None
+    return {"query": q, "name": p.name, "state": p.state, "lat": p.lat, "lon": p.lon}
+
+
+async def _check_places(req: TripRequest) -> None:
+    """Find every place before planning starts, so a name we can't place is caught on the form
+    (with "did you mean" suggestions) instead of failing a plan halfway. Lookups are cached, so the
+    planner then gets them for free."""
+    names = [("origin", None, req.origin), *(("stop", i, s.place) for i, s in enumerate(req.stop_list()))]
+
+    async def check(kind: str, index: int | None, name: str) -> dict | None:
+        try:
+            await geocode(name)
+            return None
+        except ValueError:
+            return {"field": kind, "index": index, "place": name, "suggestions": await ola.suggestions(name)}
+
+    unknown = [u for u in await asyncio.gather(*(check(*n) for n in names)) if u]
+    if unknown:
+        listed = ", ".join(f"'{u['place']}'" for u in unknown)
+        raise HTTPException(422, {"message": f"We couldn't find {listed} on the map. Pick a suggestion or fix the spelling.",
+                                  "unknown": unknown})
+
+
+@app.post("/api/plans")
+async def create_plan(req: TripRequest) -> dict:
+    await _check_places(req)
+    slug = store.create(req.model_dump(mode="json"))
+    _start(slug, req)
     return {"slug": slug}
+
+
+# ---------------------------------------------------------------- LLM: intake, chat, refine
+
+def _need_llm() -> None:
+    if not llm.available():
+        raise HTTPException(503, "AI is switched off on this server (no GROQ_API_KEY / GEMINI_API_KEY). Use the form instead.")
+
+
+class IntakeBody(BaseModel):
+    messages: list[ChatMessage] = Field(min_length=1, max_length=30)
+    draft: TripRequestDraft | None = None
+
+
+@app.post("/api/intake")
+async def intake(body: IntakeBody) -> dict:
+    """Free text (English / Hindi / Hinglish) → trip draft + follow-up questions. Stateless: send the whole conversation."""
+    _need_llm()
+    try:
+        res = await intake_agent.intake(body.messages, body.draft)
+    except Exception as e:
+        log.exception("intake failed")
+        raise HTTPException(502, f"The AI couldn't read that just now ({str(e)[:120]}). Try again or use the form.") from e
+    return res.model_dump(mode="json")
+
+
+def _done_plan(slug: str) -> TripPlan:
+    rec = store.get(slug)
+    if not rec:
+        raise HTTPException(404, "Plan not found")
+    if rec["status"] != "done" or not rec["plan"]:
+        raise HTTPException(409, "This plan isn't finished yet")
+    return TripPlan.model_validate(rec["plan"])
+
+
+@app.get("/api/plans/{slug}/chat")
+async def chat_history(slug: str) -> list[dict]:
+    if not store.get(slug):
+        raise HTTPException(404, "Plan not found")
+    return store.chat(slug)
+
+
+class ChatBody(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+
+
+@app.post("/api/plans/{slug}/chat")
+async def chat(slug: str, body: ChatBody) -> StreamingResponse:
+    """One chat turn as server-sent events: tool, token, proposal, then done (or error)."""
+    _need_llm()
+    plan = _done_plan(slug)
+    history = store.chat(slug)
+
+    def sse(event: str, data: dict) -> str:
+        return f"event: {event}\ndata: {json.dumps(data, default=str, ensure_ascii=False)}\n\n"
+
+    async def stream():
+        store.add_chat(slug, "user", body.message)
+        try:
+            async for ev in chat_agent.chat_turn(plan, history, body.message):
+                yield sse(ev["type"], ev)
+                if ev["type"] == "done":
+                    store.add_chat(slug, "assistant", ev["content"],
+                                   {"proposal": ev["proposal"]} if ev.get("proposal") else None)
+        except Exception as e:
+            log.exception("chat failed for %s", slug)
+            yield sse("error", {"error": f"The AI couldn't answer just now ({str(e)[:120]}). Try again in a minute."})
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+class RefineBody(BaseModel):
+    instruction: str | None = Field(None, max_length=500)
+    patch: RefinePatch | None = None  # a proposal from the chat; else the instruction is turned into one
+
+
+@app.post("/api/plans/{slug}/refine")
+async def refine(slug: str, body: RefineBody) -> dict:
+    """A new version of the plan with the change applied. Unchanged tool results are reused, so it's fast."""
+    plan = _done_plan(slug)
+    if body.patch is None:
+        if not body.instruction:
+            raise HTTPException(422, "Give an instruction or a patch")
+        _need_llm()
+        try:
+            body.patch = await refine_agent.make_patch(plan, body.instruction)
+        except Exception as e:
+            raise HTTPException(502, f"The AI couldn't work out that change ({str(e)[:120]})") from e
+    try:
+        new_req = refine_agent.apply_patch(plan.request, body.patch)
+    except ValueError as e:
+        raise HTTPException(422, f"That change doesn't make a valid trip: {str(e)[:200]}") from e
+    new_slug = store.create(new_req.model_dump(mode="json"), parent=slug)
+    _start(new_slug, new_req, prev_results=load_results(store.results(slug)), parent=slug,
+           day_overrides=body.patch.day_overrides)
+    return {"slug": new_slug, "summary": body.patch.summary}
 
 
 @app.get("/api/plans/{slug}")

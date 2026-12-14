@@ -1,0 +1,51 @@
+"""Refine agent: "make it cheaper", "add Hampi", "swap day 3 for scuba" → a RefinePatch → a new TripRequest.
+
+The re-plan itself reuses the parent's tool results by cache key (see research.py), so only steps whose inputs
+changed run again: a budget change re-runs almost nothing, a new stop runs that stop and the legs touching it.
+"""
+
+from __future__ import annotations
+
+import json
+
+from backend.app import llm, prompts
+from backend.app.digest import plan_digest
+from backend.app.models import RefinePatch, TripPlan, TripRequest
+
+
+async def make_patch(plan: TripPlan, instruction: str, said: str | None = None) -> RefinePatch:
+    """`said` is the user's own message (the chat model may have rephrased it in English), for the summary's language."""
+    req = plan.request
+    system = prompts.REFINE.format(
+        request=json.dumps(req.model_dump(mode="json", exclude={"description"}), ensure_ascii=False),
+        digest=plan_digest(plan, max_chars=4000), instruction=instruction.replace('"', "'")[:500],
+        said=(said or instruction).replace('"', "'")[:500])
+    return await llm.complete_json("reasoner", [{"role": "system", "content": system},
+                                                {"role": "user", "content": instruction[:500]}],
+                                   RefinePatch, temperature=0.1, max_tokens=900)
+
+
+def _same_place(a: str, b: str) -> bool:
+    return a.split(",")[0].strip().lower() == b.split(",")[0].strip().lower()
+
+
+def apply_patch(req: TripRequest, patch: RefinePatch) -> TripRequest:
+    base = req.model_dump(mode="json")
+    # Work on the explicit stop list, whichever way the original request named its destination.
+    base["stops"] = [s.model_dump(mode="json") for s in req.stop_list()]
+    base["destination"] = None
+    changes = patch.request_changes
+    if changes.start_date or changes.days:
+        base["return_date"] = None  # it would contradict the new dates
+    merged = changes.merged_into(base)
+    if patch.remove_stops:
+        merged["stops"] = [s for s in merged["stops"] if not any(_same_place(s["place"], r) for r in patch.remove_stops)]
+    added = len(merged["stops"]) - len(base["stops"])
+    if added > 0 and not changes.days and not changes.return_date:
+        # "Add Hampi" means a longer trip, not squeezing the old stops: ~2 nights per new stop.
+        nights = [s.nights for s in req.stop_list()]
+        old_days = req.days or (sum(nights) + 1 if nights and all(n is not None for n in nights) else None)
+        if old_days:
+            merged["days"] = old_days + 2 * added
+    return TripRequest.model_validate(merged)
+

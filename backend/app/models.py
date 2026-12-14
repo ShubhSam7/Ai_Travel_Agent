@@ -53,6 +53,7 @@ class TripRequest(BaseModel):
     travelers: int = Field(1, ge=1, le=50)
     interests: list[str] = Field(default_factory=list, description="e.g. trekking, beaches, water sports")
     pace: Pace = Pace.moderate
+    description: str | None = Field(None, max_length=2000, description="The user's own words, if they described the trip")
 
     @model_validator(mode="after")
     def _fill_days(self) -> TripRequest:
@@ -256,3 +257,85 @@ class TripPlan(BaseModel):
     legs: list[TravelLeg] = Field(default_factory=list)
     group_trips: list[GroupTrip] = Field(default_factory=list)
     origin_metro: MetroInfo | None = None
+    # LLM layer
+    ai: AiNotes | None = None
+    parent: str | None = None  # slug of the plan this one was refined from
+
+
+# ---------------------------------------------------------------- LLM contracts
+
+class DayNote(BaseModel):
+    day: int
+    note: str
+
+
+class Tip(BaseModel):
+    text: str
+    source_url: str | None = None
+
+
+class AiNotes(BaseModel):
+    """What the Narrator writes on top of the computed plan. Grounded in the plan digest only."""
+
+    overview: str = ""
+    day_notes: list[DayNote] = Field(default_factory=list)
+    top_tips: list[Tip] = Field(default_factory=list)
+    watch_outs: list[str] = Field(default_factory=list)
+    savings: list[str] = Field(default_factory=list)  # only when the trip is over budget
+    language: str | None = None  # "en" | "hi" | "hinglish": the style the user wrote in
+
+
+class TripRequestDraft(BaseModel):
+    """A partly-filled TripRequest, as the Intake agent understands it so far."""
+
+    origin: str | None = None
+    stops: list[StopRequest] = Field(default_factory=list, max_length=8)
+    start_date: dt.date | None = None
+    return_date: dt.date | None = None
+    days: int | None = Field(None, ge=1, le=60)
+    budget_inr: int | None = Field(None, ge=0)
+    travelers: int | None = Field(None, ge=1, le=50)
+    interests: list[str] = Field(default_factory=list)
+    pace: Pace | None = None
+
+    def merged_into(self, base: dict) -> dict:
+        """`base` (a TripRequest/draft dict) with every field this draft sets overriding it."""
+        out = dict(base)
+        for k, v in self.model_dump(mode="json", exclude_none=True).items():
+            if isinstance(v, list) and not v and k in ("stops", "interests"):
+                continue  # empty list = "not mentioned", not "clear it"
+            out[k] = v
+        return out
+
+
+class IntakeQuestion(BaseModel):
+    field: str  # origin | stops | start_date | days | budget_inr | travelers | interests | pace | place
+    text: str
+    options: list[str] = Field(default_factory=list)
+
+
+class IntakeResult(BaseModel):
+    request: TripRequestDraft = Field(default_factory=TripRequestDraft)
+    questions: list[IntakeQuestion] = Field(default_factory=list)
+    reply: str = ""
+    ready: bool = False  # all required fields known → the UI can plan it
+
+
+class DayOverride(BaseModel):
+    day: int
+    title: str | None = None
+    items: list[str] = Field(default_factory=list)
+
+
+class RefinePatch(BaseModel):
+    """A change the user asked for in chat: request edits (re-run tools) and/or day edits (no tools)."""
+
+    summary: str  # one line, in the user's language: what will change
+    request_changes: TripRequestDraft = Field(default_factory=TripRequestDraft)
+    remove_stops: list[str] = Field(default_factory=list)
+    day_overrides: list[DayOverride] = Field(default_factory=list)
+
+
+class ChatMessage(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(max_length=4000)

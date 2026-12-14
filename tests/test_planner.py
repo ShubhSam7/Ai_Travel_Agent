@@ -123,3 +123,55 @@ def test_best_order_is_shortest_loop():
     best = planner.best_order(delhi, stops)
     assert loop(best) == min(loop(o) for o in permutations(range(3)))
     assert loop(best) < loop([0, 1, 2])  # the zig-zag order the user typed
+
+
+# ---------------------------------------------------------------- routes: road legs around trains
+
+DHARAMSHALA = Place("Dharamshala", 32.2201, 76.3201, "Himachal Pradesh", "IN")
+LALITPUR = Place("Lalitpur", 24.69, 78.419, "Uttar Pradesh", "IN")
+
+
+def _fake_road(km=None):
+    """Road distance = straight line × 1.3 between the two places (or a fixed km)."""
+    async def road_route(a, b, fixed=km):
+        km = fixed or round(planner.haversine_km(a.lat, a.lon, b.lat, b.lon) * 1.3)
+        mk = lambda mode, op, cost: Leg(mode=mode, from_place=a.label, to_place=b.label, duration_min=int(km * 1.5),
+                                        cost=CostBand(low_inr=cost, high_inr=cost), operator=op).model_dump()
+        return {"distance_km": km, "drive_hours": round(km / 40, 1), "notes": [],
+                "cab_options": [mk(Mode.cab, c, km * 12) for c in ("hatchback", "sedan", "suv")],
+                "bus_options": [mk(Mode.bus, "ordinary", km * 2), mk(Mode.bus, "ac_sleeper", km * 4)]}
+    return road_route
+
+
+def _train(to_place):
+    return Leg(mode=Mode.train, from_place="Lalitpur (LAR)", to_place=to_place, duration_min=900, depart="20:16",
+               cost=CostBand(low_inr=700, high_inr=900), operator="12919 Malwa SF Express",
+               notes="Arrives 12:27 (+1 day) · classes: SL, 3A · live timetable (RailRadar)").model_dump()
+
+
+async def _options(monkeypatch, to_place, road_km=None):
+    async def trains_between(*a, **k):
+        return {"trains": [_train(to_place)], "origin_stations": ["Lalitpur (LAR)"],
+                "destination_stations": ["Pathankot (PTK)"]}
+    monkeypatch.setattr(planner.rail, "trains_between", trains_between)
+    monkeypatch.setattr(planner.geo, "road_route", _fake_road(road_km))
+    return await planner.transport_options("Lalitpur", LALITPUR, "Dharamshala", DHARAMSHALA, 4)
+
+
+async def test_train_gets_ordinary_bus_onward_from_the_station(monkeypatch):
+    opts = await _options(monkeypatch, "Pathankot Cantt (PTKC)")
+    train = next(o for o in opts if o.legs[0].mode is Mode.train)
+    assert [l.mode for l in train.legs] == [Mode.train, Mode.bus] and train.legs[1].operator == "ordinary"
+
+
+async def test_renamed_station_falls_back_to_the_station_searched(monkeypatch):
+    # "Martyr ... Kathua (MSKT)" isn't in the 2016 list: the onward road leg starts from PTK instead of vanishing.
+    opts = await _options(monkeypatch, "Martyr Cptn Sunil Kr Choudhary Kathua (MSKT)")
+    train = next(o for o in opts if o.legs[0].mode is Mode.train)
+    assert train.legs[-1].mode is Mode.bus and train.legs[-1].from_place.startswith("Pathankot")
+
+
+async def test_short_road_trip_is_a_daytime_bus_not_a_sleeper(monkeypatch):
+    opts = await _options(monkeypatch, "Pathankot Cantt (PTKC)", road_km=66)
+    bus = next(l for o in opts for l in o.legs if o.legs == [l] and l.mode is Mode.bus)
+    assert bus.operator == "ordinary" and "daytime" in bus.notes and "sleeper" not in bus.notes.lower()

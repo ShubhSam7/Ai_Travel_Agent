@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from backend.app import main, planner
 from backend.app.models import TripPlan, TripRequest
 from backend.app.store import PlanStore
+from mcp_servers.common.geocode import Place
 
 
 @pytest.fixture
@@ -19,6 +20,17 @@ def client(tmp_path, monkeypatch):
         return TripPlan(request=req, destination="Mussoorie, Uttarakhand"), {"dest": {"name": "Mussoorie"}}
 
     monkeypatch.setattr(planner, "plan_trip", fake_plan_trip)
+
+    async def fake_geocode(name):  # places are checked before planning; "Atlantis" doesn't exist
+        if name.startswith("Atlantis"):
+            raise ValueError(f"Could not find a place called {name!r}")
+        return Place(name, 28.6, 77.2, "Delhi", "IN")
+
+    async def fake_suggestions(name):
+        return ["Atlanta Nagar, Kerala"]
+
+    monkeypatch.setattr(main, "geocode", fake_geocode)
+    monkeypatch.setattr(main.ola, "suggestions", fake_suggestions)
     with TestClient(main.app) as c:
         yield c
 
@@ -64,3 +76,19 @@ def test_suggest_endpoint(client):
 def test_invalid_request_rejected(client):
     r = client.post("/api/plans", json={"origin": "Delhi", "start_date": "2027-10-08", "return_date": "2027-10-01"})
     assert r.status_code == 422
+
+
+def test_unknown_place_is_refused_before_planning_with_suggestions(client):
+    r = client.post("/api/plans", json={"origin": "Delhi", "stops": [{"place": "Goa"}, {"place": "Atlantis"}]})
+    assert r.status_code == 422
+    detail = r.json()["detail"]
+    assert "'Atlantis'" in detail["message"]
+    assert detail["unknown"] == [{"field": "stop", "index": 1, "place": "Atlantis", "suggestions": ["Atlanta Nagar, Kerala"]}]
+    assert main.store.db.execute("SELECT count(*) FROM plans").fetchone()[0] == 0  # nothing started
+
+
+def test_resolve_place_for_live_preview(client):
+    ok = client.get("/api/places/resolve", params={"q": "Goa"})
+    assert ok.status_code == 200 and ok.json()["state"] == "Delhi" and "lat" in ok.json()
+    missing = client.get("/api/places/resolve", params={"q": "Atlantis"})
+    assert missing.status_code == 404 and missing.json()["detail"]["suggestions"] == ["Atlanta Nagar, Kerala"]

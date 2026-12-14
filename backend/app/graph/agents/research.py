@@ -1,0 +1,159 @@
+"""Research steps: the tool calls behind a plan (routes, season, places, stays, guides, metro, social, group trips).
+
+Each step has a *cache key* built from everything its result depends on (place, month, interests…). A refined plan
+reuses every result whose key is unchanged and only re-runs the rest, so "make it cheaper" re-runs nothing and
+"add Hampi" only runs Hampi's steps and the legs that touch it.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from collections import Counter
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+
+from pydantic import TypeAdapter
+
+from backend.app import planner
+from backend.app.config import get_settings
+from backend.app.models import (
+    Activity, GroupTrip, Insight, MetroInfo, RouteOption, SeasonVerdict, Stay, WebFind,
+)
+from mcp_servers.common.geocode import Place
+from mcp_servers.geo import logic as geo
+from mcp_servers.research import logic as research
+from mcp_servers.stays import logic as stays
+from mcp_servers.weather import logic as weather
+
+HILLS = ("Himachal", "Uttarakhand", "Ladakh", "Sikkim", "Kashmir", "Meghalaya")
+
+
+@dataclass
+class Step:
+    key: str                                  # progress-event key shown in the UI (leg0, acts1 …)
+    cache: str                                # result key: kind|inputs…
+    label: str
+    make: Callable[[], Awaitable[Any]]
+    summarize: Callable[[Any], str]
+
+
+def _norm(s: str) -> str:
+    return s.strip().lower()
+
+
+def fmt_routes(opts: list[RouteOption] | None) -> str:
+    if not opts:
+        return "No route found"
+    return " · ".join(f"{o.label}: {'+'.join(l.mode.value for l in o.legs)}" for o in opts)
+
+
+def chain(state: dict) -> list[tuple[str, Place]]:
+    req, origin_p = state["request"], state["origin_p"]
+    return [(req.origin, origin_p), *[(s.place, p) for s, p in zip(state["stop_reqs"], state["stop_ps"])], (req.origin, origin_p)]
+
+
+def steps_for(state: dict) -> list[Step]:
+    """Every research step for this trip, in the order the UI lists them."""
+    req = state["request"]
+    month, stop_reqs, stop_ps, nights, origin_p = state["month"], state["stop_reqs"], state["stop_ps"], state["nights"], state["origin_p"]
+    interests = ",".join(sorted(_norm(i) for i in req.interests))
+    multi = len(stop_ps) > 1
+    out: list[Step] = []
+    ch = chain(state)
+
+    for i in range(len(ch) - 1):
+        (an, ap), (bn, bp) = ch[i], ch[i + 1]
+        label = f"Routes {ap.name} → {bp.name}" if multi else ("Finding routes there" if i == 0 else "Finding routes back")
+        # Same date the composer gives this leg, so trains that don't leave that day are left out.
+        on = req.start_date + dt.timedelta(days=sum(nights[:i])) if req.start_date else None
+        out.append(Step(f"leg{i}", f"leg|{_norm(an)}|{_norm(bn)}|{req.travelers}|{on}", label,
+                        lambda an=an, ap=ap, bn=bn, bp=bp, on=on: planner.transport_options(an, ap, bn, bp, req.travelers, on=on),
+                        fmt_routes))
+
+    async def season_task(p: Place) -> SeasonVerdict:
+        try:
+            normals = await weather.month_normals(p, month)
+        except Exception:
+            normals = None
+        return weather.score_season(p, month, normals, req.interests)
+
+    async def acts_task(p: Place) -> list[Activity]:
+        radius = 35 if any(h in (p.state or "") for h in HILLS) else 20
+        acts = await geo.nearby_attractions(p, radius, req.interests, limit=40, per_interest=10)
+        planner._mark_season(acts, p.state, month)
+        return acts
+
+    settings = get_settings()
+    for i, p in enumerate(stop_ps):
+        sfx = f" · {p.name}" if multi else ""
+        pk = _norm(p.label)
+        out += [
+            Step(f"season{i}", f"season|{pk}|{month}|{interests}", "Season & weather" + sfx, lambda p=p: season_task(p),
+                 lambda v: f"{v.label} ({v.score}/10)" + (f" — {v.reasons[0]}" if v.reasons else "")),
+            Step(f"acts{i}", f"acts|{pk}|{month}|{interests}", "Places & activities" + sfx, lambda p=p: acts_task(p),
+                 lambda a: f"{len(a)} places: " + ", ".join(
+                     f"{n} {c}" for c, n in sorted(Counter(x.category for x in a).items(), key=lambda t: -t[1]))),
+            Step(f"web{i}", f"web|{pk}|{interests}", "Web search per interest" + sfx,
+                 lambda p=p: research.activity_web(p.name, req.interests or ["sightseeing"]), lambda w: f"{len(w)} guides & operators"),
+            Step(f"stays{i}", f"stays|{pk}", "Places to stay" + sfx, lambda p=p: stays.find_stays(p, 5, None, False, 12),
+                 lambda s: f"{len(s)} stays: " + ", ".join(sorted({x.kind.value.replace('_', ' ') for x in s}))),
+            Step(f"guide{i}", f"guide|{pk}", "Travel guide" + sfx, lambda p=p: geo.destination_guide(p.name),
+                 lambda g: f"Wikivoyage: {g['title']}"),
+            Step(f"metro{i}", f"metro|{pk}", "Metro check" + sfx, lambda p=p: geo.metro_info(p), planner._metro_msg),
+        ]
+        if i < settings.social_max_stops:
+            out.append(Step(f"social{i}", f"social|{pk}", "Reddit, Instagram & X" + sfx, lambda p=p: research.social_insights(p.label),
+                            lambda r: " · ".join(f"{len(v)} {k}" for k, v in r.items())))
+    out.append(Step("metro_origin", f"metro|{_norm(origin_p.label)}", f"Metro check · {origin_p.name}",
+                    lambda: geo.metro_info(origin_p), planner._metro_msg))
+
+    budget_pp = req.budget_inr // req.travelers if req.budget_inr else None
+    # Use the user's own words ("Goa", not the geocoded "Panjim"): that's what operators name their trips.
+    by_nights = sorted(range(len(stop_reqs)), key=lambda i: -nights[i])[:2]
+    names = [stop_reqs[i].place.split(",")[0].strip() for i in by_nights]
+    out.append(Step("groups", f"groups|{_norm(','.join(names))}|{_norm(origin_p.name)}|{month}|{budget_pp}", "Group trips you can join",
+                    lambda: planner._group_trips(names, origin_p.name, month, budget_pp),
+                    lambda g: f"{len(g)} group trips" + (f", {sum(1 for t in g if t.fits_budget)} within budget" if budget_pp else "")))
+    return out
+
+
+# ---------------------------------------------------------------- (de)serialising results for refine
+
+_ADAPTERS: dict[str, TypeAdapter] = {
+    "leg": TypeAdapter(list[RouteOption]),
+    "season": TypeAdapter(SeasonVerdict),
+    "acts": TypeAdapter(list[Activity]),
+    "web": TypeAdapter(list[WebFind]),
+    "stays": TypeAdapter(list[Stay]),
+    "guide": TypeAdapter(dict[str, Any]),
+    "metro": TypeAdapter(MetroInfo),
+    "social": TypeAdapter(dict[str, list[Insight]]),
+    "groups": TypeAdapter(list[GroupTrip]),
+}
+
+
+def dump_results(results: dict[str, Any]) -> str:
+    out = {}
+    for k, v in results.items():
+        ad = _ADAPTERS.get(k.split("|", 1)[0])
+        if ad is not None and v is not None:
+            out[k] = ad.dump_python(v, mode="json")
+    return json.dumps(out, default=str)
+
+
+def load_results(raw: str | dict | None) -> dict[str, Any]:
+    if not raw:
+        return {}
+    data = json.loads(raw) if isinstance(raw, str) else raw
+    out = {}
+    for k, v in data.items():
+        ad = _ADAPTERS.get(k.split("|", 1)[0])
+        if ad is None:
+            continue
+        try:
+            out[k] = ad.validate_python(v)
+        except Exception:
+            continue  # a schema change made it unreadable: the step simply re-runs
+    return out
