@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import re
 from typing import Any
+from urllib.parse import quote_plus
 
 from backend.app.models import Activity, CostBand, Leg, Mode
 from mcp_servers.common import fares, ola
@@ -173,6 +174,33 @@ async def wiki_places(place: Place, radius_km: float = 10) -> list[Activity]:
     return out
 
 
+def _same_spot(a: Activity, sig: Activity, km: float = 2.0) -> bool:
+    """A map/Wikipedia entry that is really the curated activity: same category, within 2 km."""
+    return (a.category == sig.category and a.lat is not None and sig.lat is not None
+            and haversine_km(a.lat, a.lon, sig.lat, sig.lon) <= km)
+
+
+MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def signature_activities(place: Place, within_km: float = 40) -> list[Activity]:
+    """Curated experiences near `place` that map data misses (data/signature_activities.yaml)."""
+    out = []
+    for s in load_yaml("signature_activities.yaml") or []:
+        lat, lon = s["at"]
+        dist = haversine_km(place.lat, place.lon, lat, lon)
+        if dist > within_km:
+            continue
+        best = s.get("best") or []
+        note = " · ".join(x for x in [s.get("note"), f"Best: {', '.join(MONTH[m - 1] for m in sorted(best))}" if best else None] if x)
+        lo, hi = s.get("cost", [None, None])
+        out.append(Activity(
+            name=s["name"], category=s["category"], lat=lat, lon=lon, distance_km=round(dist, 1),
+            cost=CostBand(low_inr=lo, high_inr=hi) if lo is not None else None, season_note=note or None,
+            source_url="https://www.google.com/search?q=" + quote_plus(s["name"])))
+    return sorted(out, key=lambda a: a.distance_km or 0)
+
+
 async def nearby_attractions(place: Place, radius_km: float, interests: list[str], limit: int = 40,
                              per_interest: int = 10) -> list[Activity]:
     """Search each selected interest separately (OSM tags + Wikipedia), notable places first, capped per
@@ -198,7 +226,12 @@ async def nearby_attractions(place: Place, radius_km: float, interests: list[str
     # Few matches (small town, or OSM down)? Include the other notable sights too — better than an empty list.
     for a in (matching if len(candidates) + len(matching) >= 8 else wiki_list):
         candidates.append((1, -(a.distance_km or 0), a))
-    candidates.sort(key=lambda t: (t[0], t[1]), reverse=True)  # notable first, then nearest
+    signature = signature_activities(place, within_km=radius_km)  # same area as the map search
+    if signature:  # a map entry for the same thing (the paragliding landing site) would show twice
+        candidates = [c for c in candidates if not any(_same_spot(c[2], s) for s in signature)]
+    for a in signature:  # what the place is known for, ahead of everything else
+        candidates.append((2, -(a.distance_km or 0), a))
+    candidates.sort(key=lambda t: (t[0], t[1]), reverse=True)  # signature, then notable, then nearest
     seen: set[str] = set()
     per_cat: dict[str, int] = {}
     out: list[Activity] = []

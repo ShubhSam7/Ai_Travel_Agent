@@ -218,6 +218,7 @@ input:disabled { opacity: 0.7; }
 .todo__cat { font-size: 0.95rem; margin-bottom: 6px; }
 .todo ul { margin: 0; padding-left: 18px; }
 .todo li { overflow-wrap: anywhere; }
+.todo__note { display: block; margin: 1px 0 4px; }
 .todo li.closed { color: var(--muted); }
 .todo li.closed a { color: var(--muted); text-decoration: line-through; }
 

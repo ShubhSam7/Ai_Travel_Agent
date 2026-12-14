@@ -1,8 +1,9 @@
 import type { Activity } from "@/shared/api/types";
+import { inrRange } from "@/shared/lib/format";
 import { CATEGORY_ICON } from "../model/display";
 
 export function ThingsToDo({ activities }: { activities: Activity[] }) {
-  if (!activities.length) return <p className="empty">No attractions found nearby on OpenStreetMap.</p>;
+  if (!activities.length) return <p className="empty">No attractions found nearby.</p>;
   const groups = activities.reduce<Record<string, Activity[]>>((acc, a) => {
     (acc[a.category] ??= []).push(a);
     return acc;
@@ -23,7 +24,11 @@ export function ThingsToDo({ activities }: { activities: Activity[] }) {
                   a.name
                 )}
                 <span className="muted small"> {a.distance_km} km</span>
+                {a.cost && a.cost.high_inr > 0 && (
+                  <span className="muted small num"> · {inrRange(a.cost.low_inr, a.cost.high_inr)} pp</span>
+                )}
                 {!a.season_ok && <span className="small warn-text"> · closed this season</span>}
+                {a.season_ok && a.season_note && <span className="todo__note faint small">{a.season_note}</span>}
               </li>
             ))}
           </ul>

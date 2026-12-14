@@ -49,7 +49,10 @@ async def test_attractions_keep_only_matching_tags(key):
         feat("Random Shop", 32.25, 77.19, 2, shop="gift")))
     respx.get(url__startswith="https://en.wikipedia.org").mock(return_value=httpx.Response(200, json={}))
     acts = await geo.nearby_attractions(MANALI, 10, ["nature"])
-    assert [a.name for a in acts] == ["Jogini Falls"]
+    names = [a.name for a in acts]
+    assert "Jogini Falls" in names and "Random Shop" not in names
+    # Manali's curated signature (Solang paragliding, 8.6 km) is shown whatever the interests.
+    assert names[0] == "Paragliding at Solang Valley"
 
 
 @respx.mock
@@ -68,3 +71,49 @@ async def test_falls_back_to_overpass_on_error(key):
         {"type": "node", "id": 9, "lat": 32.25, "lon": 77.18, "tags": {"name": "Old Manali Hostel", "tourism": "hostel"}}]}))
     out = await stays.find_stays(MANALI, 5, None, False, 5)
     assert [s.name for s in out] == ["Old Manali Hostel"]
+
+
+# ---------------------------------------------------------------- readable names, signature activities
+
+@pytest.mark.parametrize("tags, expected", [
+    ({"name": "འགྲེམས་སྟོན། Museum"}, "Museum"),                              # mixed: other script stripped
+    ({"name": "हिडिम्बा देवी मंदिर", "name:en": "Hadimba Devi Temple"}, "Hadimba Devi Temple"),
+    ({"name": "श्री मंदिर (Shri Mandir)"}, "Shri Mandir"),
+    ({"name": "Café Mūla"}, "Café Mūla"),                                     # Latin accents are fine
+    ({"name": "འགྲེམས་སྟོན།"}, None),                                         # only Tibetan: no name, not ""
+    ({"name": "ধর্মশালা"}, None),                                              # only Bengali
+    ({"name": "दुकान 7"}, None),                                              # too little Latin left
+])
+def test_display_name(tags, expected):
+    assert osm.display_name(tags) == expected
+
+
+def test_feature_with_only_non_latin_name_is_skipped():
+    assert osm._feature(feat("འགྲེམས་སྟོན།", 32.04, 76.72, 9, tourism="museum")) is None
+
+
+BIR = Place("Bir", 32.044, 76.723, "Himachal Pradesh", "IN")
+
+
+async def test_signature_activity_first_and_map_duplicate_dropped(monkeypatch):
+    landing = osm.OsmFeature("node/1", "Bir Landing Site", 32.0440, 76.7270, {"sport": "paragliding", "name": "Bir Landing Site"})
+    far = osm.OsmFeature("node/2", "Rock climbing wall", 32.0900, 76.7000, {"sport": "climbing", "name": "Rock climbing wall"})
+
+    async def find_places(*a, **k):
+        return [landing, far]
+
+    async def no_wiki(*a, **k):
+        return []
+
+    monkeypatch.setattr(geo, "find_places", find_places)
+    monkeypatch.setattr(geo, "wiki_places", no_wiki)
+    acts = await geo.nearby_attractions(BIR, 35, ["adventure"])
+    names = [a.name for a in acts]
+    assert names[0] == "Tandem paragliding, Billing to Bir"
+    assert "Bir Landing Site" not in names  # same spot, same category as the curated entry
+    assert "Rock climbing wall" in names     # 5.5 km away: a different thing, kept
+    assert acts[0].cost.low_inr == 2500 and "Best: Mar, Apr, May, Oct, Nov" in acts[0].season_note
+
+
+def test_signature_activities_only_near_their_place():
+    assert geo.signature_activities(Place("Delhi", 28.61, 77.21, "Delhi", "IN")) == []

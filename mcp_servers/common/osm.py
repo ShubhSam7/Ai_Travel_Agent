@@ -60,7 +60,8 @@ async def overpass(selectors: list[str], lat: float, lon: float, radius_m: int, 
         lon_ = el.get("lon") or el.get("center", {}).get("lon")
         if lat_ is None or not tags.get("name"):
             continue
-        out.append(OsmFeature(f"{el['type']}/{el['id']}", tags.get("name:en") or tags["name"], lat_, lon_, tags))
+        if name := display_name(tags):
+            out.append(OsmFeature(f"{el['type']}/{el['id']}", name, lat_, lon_, tags))
     return out
 
 
@@ -70,12 +71,28 @@ def _geoapify_key() -> str | None:
     return get_settings().geoapify_api_key
 
 
+# Characters outside Latin script (Devanagari, Tibetan, Bengali …): stripped from mixed names.
+_NON_LATIN = re.compile(r"[^\x00-\x7F\u00C0-\u024F\u1E00-\u1EFF\u2000-\u206F]+")
+
+
+def display_name(tags: dict, fallback: str | None = None) -> str | None:
+    """A name the UI can show: the English/Latin tag if there is one, else the local name with any
+    non-Latin script removed ("འགྲེམས་སྟོན། Museum" → "Museum"). None when too little Latin is left."""
+    for k in ("name:en", "int_name", "name:latin", "official_name:en"):
+        if (v := (tags.get(k) or "").strip()) and not _NON_LATIN.search(v):
+            return v
+    raw = (tags.get("name") or fallback or "").strip()
+    cleaned = re.sub(r"\s{2,}", " ", _NON_LATIN.sub(" ", raw)).strip(" -–—|/,;:()[]")
+    cleaned = re.sub(r"\(\s*\)|\[\s*\]", "", cleaned).strip()
+    return cleaned if len(re.findall(r"[A-Za-z\u00C0-\u024F]", cleaned)) >= 3 else None
+
+
 def _feature(f: dict) -> OsmFeature | None:
     p = f.get("properties") or {}
     raw = dict((p.get("datasource") or {}).get("raw") or {})
-    name = raw.get("name:en") or raw.get("name") or p.get("name")
+    name = display_name(raw, p.get("name"))
     lon, lat = (f.get("geometry") or {}).get("coordinates", [None, None])[:2]
-    if not name or lat is None or not re.search(r"[A-Za-z]", name):  # unnamed, or no English/Latin name
+    if not name or lat is None:  # unnamed, or no readable English/Latin name
         return None
     raw.setdefault("name", name)
     kind = {"n": "node", "w": "way", "r": "relation"}.get(str(raw.pop("osm_type", "")), "node")

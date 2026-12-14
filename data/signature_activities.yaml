@@ -1,0 +1,131 @@
+# Experiences a place is known for that map data misses: they are run by operators (paragliding, rafting,
+# scuba, safaris), not mapped as landmarks. Shown first for any stop within 40 km of `at`.
+# cost: rough per-person INR band (confirm locally); best: months when it runs or is best (empty = all year).
+# category must be one of: sightseeing, culture, trek, nature, water, adventure, food.
+
+- name: Tandem paragliding, Billing to Bir
+  category: adventure
+  at: [32.0436, 76.7268]   # Bir landing site
+  cost: [2500, 4000]
+  best: [3, 4, 5, 10, 11]
+  note: One of the world's top paragliding sites; flights pause in the monsoon (Jul-Sep).
+- name: Triund ridge trek from McLeod Ganj
+  category: trek
+  at: [32.2450, 76.3260]
+  cost: [0, 500]
+  best: [3, 4, 5, 6, 9, 10, 11]
+  note: About 9 km each way from Galu Devi temple; snow on the ridge in winter.
+- name: Paragliding at Solang Valley
+  category: adventure
+  at: [32.3160, 77.1570]
+  cost: [1000, 3500]
+  best: [4, 5, 6, 9, 10]
+- name: Kheerganga trek and hot spring from Barshaini
+  category: trek
+  at: [32.0040, 77.4380]
+  cost: [0, 800]
+  best: [5, 6, 9, 10]
+  note: About 12 km uphill from Barshaini, near Kasol; camps shut in winter.
+- name: White-water rafting on the Ganga, Shivpuri
+  category: adventure
+  at: [30.1420, 78.3900]
+  cost: [600, 1500]
+  best: [3, 4, 5, 6, 9, 10, 11]
+  note: Rafting stops during the monsoon (about Jul-Aug).
+- name: Evening Ganga aarti at Parmarth Niketan
+  category: culture
+  at: [30.1230, 78.3180]
+  cost: [0, 0]
+- name: Jeep safari in Jim Corbett National Park
+  category: nature
+  at: [29.3920, 79.1290]   # Ramnagar
+  cost: [1500, 3500]
+  best: [11, 12, 1, 2, 3, 4, 5, 6]
+  note: Book zones (Bijrani, Jhirna, Dhikala) online in advance; Dhikala is closed mid-Jun to mid-Nov.
+- name: Skiing and the chairlift at Auli
+  category: adventure
+  at: [30.5290, 79.5660]
+  cost: [1000, 3000]
+  best: [1, 2, 3]
+- name: Gulmarg Gondola
+  category: adventure
+  at: [34.0490, 74.3810]
+  cost: [800, 2000]
+  note: Phase 2 to Apharwat (about 3,950 m) is weather-dependent.
+- name: Jeep safari in Kaziranga National Park
+  category: nature
+  at: [26.5860, 93.4130]   # Kohora, central range
+  cost: [1500, 4000]
+  best: [11, 12, 1, 2, 3, 4]
+  note: The park is closed roughly May to October.
+- name: Boating on the clear Umngot river, Dawki
+  category: water
+  at: [25.1880, 92.0200]
+  cost: [500, 1500]
+  best: [11, 12, 1, 2, 3, 4]
+  note: The water is clearest in the dry months.
+- name: Double-decker living root bridge trek, Nongriat
+  category: trek
+  at: [25.2440, 91.6800]   # from Tyrna village
+  cost: [0, 100]
+  note: About 3,500 steps down and back up from Tyrna, near Cherrapunji (Sohra).
+- name: Riwai living root bridge
+  category: nature
+  at: [25.2010, 91.9100]
+  cost: [0, 50]
+  note: Short walk from Mawlynnong village.
+- name: Scuba diving at Havelock (Swaraj Dweep)
+  category: water
+  at: [11.9700, 92.9900]
+  cost: [4500, 7500]
+  best: [11, 12, 1, 2, 3, 4, 5]
+- name: Parasailing and water sports at Baga and Calangute
+  category: water
+  at: [15.5560, 73.7520]
+  cost: [500, 2000]
+  best: [10, 11, 12, 1, 2, 3, 4, 5]
+  note: Water sports stop for the monsoon (Jun-Sep).
+- name: Beach trek from Om Beach to Paradise Beach
+  category: trek
+  at: [14.5190, 74.3210]
+  cost: [0, 300]
+  best: [10, 11, 12, 1, 2, 3]
+- name: White-water rafting on the Kali river, Dandeli
+  category: adventure
+  at: [15.2500, 74.6200]
+  cost: [1000, 2500]
+  best: [10, 11, 12, 1, 2, 3, 4, 5]
+- name: Houseboat cruise on the Alappuzha backwaters
+  category: water
+  at: [9.4980, 76.3290]
+  cost: [3000, 8000]
+  note: Day cruises or an overnight stay; prices are per person when sharing a boat.
+- name: Coracle ride on the Tungabhadra, Hampi
+  category: water
+  at: [15.3380, 76.4600]
+  cost: [200, 500]
+  best: [10, 11, 12, 1, 2, 3]
+- name: Camel safari and a night in the Sam sand dunes
+  category: adventure
+  at: [26.8400, 70.5300]
+  cost: [1500, 5000]
+  best: [10, 11, 12, 1, 2, 3]
+- name: Boat ride on Lake Pichola
+  category: water
+  at: [24.5760, 73.6800]
+  cost: [400, 1000]
+- name: Ganga aarti and a sunrise boat ride, Dashashwamedh Ghat
+  category: culture
+  at: [25.3066, 83.0104]
+  cost: [0, 800]
+- name: Tiger safari in Ranthambore
+  category: nature
+  at: [26.0170, 76.5030]
+  cost: [1500, 4000]
+  best: [10, 11, 12, 1, 2, 3, 4, 5, 6]
+  note: Core zones close in the monsoon (Jul-Sep).
+- name: Scuba diving in Puducherry
+  category: water
+  at: [11.9300, 79.8300]
+  cost: [5000, 8000]
+  best: [2, 3, 4, 5, 6, 7, 8, 9]
