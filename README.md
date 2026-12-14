@@ -7,9 +7,9 @@ An India-first multi-agent travel planner, built only on free tiers: LangGraph a
 |---|---|---|
 | 1 | Skeleton: uv project, Pydantic contracts, LiteLLM router (Groq → Gemini), FastAPI `/health`, SearXNG compose | ✅ |
 | 2 | MCP servers: **weather** ✅ · **geo** ✅ (+ metro) · **stays** ✅ · **rail** ✅ · **research** ✅ (Reddit, Instagram, X, group trips) · flight | in progress |
-| 3 | LangGraph agents + supervisor graph | — |
+| 3 | LangGraph planning graph + LLM agents: Intake (free text → trip), Narrator (AI summary), Chat (Q&A + tools), Refine (versioned re-plans) | ✅ |
 | 4 | API: `/api/plans`, share slugs, SSE progress, `/api/suggest` | ✅ |
-| 5 | Next.js web app: trip form, live progress, plan page with map, share link, PDF | ✅ (rule-based planner until phase 3) |
+| 5 | Next.js web app: trip form, live progress, plan page with map, share link, PDF | ✅ |
 | 6 | Traveller insights: Reddit, Instagram, X, web ✅ · RAG + YouTube transcripts | in progress |
 | 7 | Fine-tune Qwen2.5-1.5B (Unsloth, Colab) → HF Space | — |
 | 8 | Deploy (Vercel + Render/HF + Neon) | — |
@@ -33,7 +33,38 @@ npm --prefix web run dev                                   # web → http://loca
 ```
 Open http://localhost:3005 and press **Try an example**. The first search for a new place can take 20–60 s because the free OpenStreetMap servers are slow. After that it's cached and takes seconds.
 
-Until the LLM agents arrive (phase 3), plans come from the **rule-based planner** in [backend/app/planner.py](backend/app/planner.py). It calls the same code the MCP servers expose. The API and UI won't change when the agents replace it.
+Plans come from the **LangGraph planning graph** in [backend/app/graph](backend/app/graph). The tools supply the facts (routes, fares, stays, weather), and the LLM reasons on top of them. See [AI layer](#ai-layer).
+
+## Deploy
+
+The web app and the API deploy separately. The API builds plans in the background after it replies, streams progress, and keeps saved plans in SQLite. Serverless hosts (such as Vercel functions) stop after the reply and don't keep files, so the API needs a host that stays running and has a disk.
+
+**API on a container host** (Render, Railway, Fly.io, a VM). The [Dockerfile](Dockerfile) installs dependencies and builds the offline rail timetable into the image:
+```bash
+docker build -t travel-api .
+docker run -p 8791:8791 --env-file .env -v travel-state:/app/state travel-api
+```
+- Mount a persistent disk at `/app/state`, which holds saved plans (`app.db`) and the cache (`cache.db`). Without one, shared plan links break after each restart.
+- Set your keys from `.env` in the host's settings, plus `CORS_ORIGINS=https://<your-site>.vercel.app`. To allow Vercel preview links too, set `CORS_ORIGIN_REGEX=https://<project>-[\w-]+\.vercel\.app`.
+- The host's `PORT` variable is used if set. The default is 8791.
+
+**Web app on Vercel.** Import the repo as a single project with root directory `web`; [web/vercel.json](web/vercel.json) sets the build. Add `NEXT_PUBLIC_API_URL=https://<your-api-host>`, then redeploy whenever that address changes, because it's built into the page.
+
+## AI layer
+LLMs go through one role-based router, [backend/app/llm.py](backend/app/llm.py): Groq Llama 3.3 70B first, Gemini Flash as fallback. All prompts live in [backend/app/prompts.py](backend/app/prompts.py). Every agent replies in the user's own style (English, Hindi or Hinglish), and is told to use only facts from the plan or the tools.
+
+| Agent | Where | What it does |
+|---|---|---|
+| **Intake** | `POST /api/intake` · "✨ Describe your trip" on the home page | Turns free text like *"Delhi se 4 log, 5 din, 40k mein pahad"* into the form. Asks up to 3 follow-up questions, with tap-to-answer options. The server checks required fields and past dates itself, and asks which state when a place name is ambiguous. |
+| **Narrator** | last node of the graph | Writes the overview, a note for each day, the best tips (only with source links that are really in the plan), watch-outs, and ways to save if the trip is over budget. |
+| **Chat** | `POST /api/plans/{slug}/chat` (SSE) · "✨ Ask about this trip" | Answers questions from a compact plan digest ([backend/app/digest.py](backend/app/digest.py)). It can call tools: plan sections, the forecast, places, stays, trains and web search. Change requests come back as a proposal with an **Apply** button. The history is saved with the plan. |
+| **Refine** | `POST /api/plans/{slug}/refine` | Turns "make it cheaper / add Hampi / swap day 3" into a patch and builds a **new version** (new slug, `parent` link), so old shared links never change. Each tool result is keyed by its inputs, so only steps whose inputs changed run again. A budget change reuses almost everything. |
+
+```
+destination → prepare ─(Send per research step not reused)→ run_step ─┐
+                    └──────────────(all reused)────────────────────────┴→ compose → narrate
+```
+With no `GROQ_API_KEY`/`GEMINI_API_KEY`, or with `AI_ENABLED=false`, plans still work: you get the deterministic plan without the AI summary, and intake and chat return 503.
 
 ### Frontend structure
 [web/src](web/src) is organised by feature: `features/trip-form`, `features/plan`, and `shared/` (`api/` client + types, `ui/`, `lib/`). Two scripts enforce the rules:
@@ -42,7 +73,7 @@ Until the LLM agents arrive (phase 3), plans come from the **rule-based planner*
 - `npm --prefix web run check` runs typecheck, boundaries, build and bundle together.
 
 ## Social data and credits
-- **Reddit:** uses the official API through PRAW, read-only and free. Create a "script" app at https://www.reddit.com/prefs/apps and set `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET` in `.env`. Until then, Reddit threads are found through DuckDuckGo (free), and the top thread's comments are read through ScrapeCreators (1 credit).
+- **Reddit:** needs no Reddit account or key ([mcp_servers/research/reddit.py](mcp_servers/research/reddit.py)). Threads are found with SerpAPI Google search when `SERPAPI_API_KEY` is set (250 free searches a month), or DuckDuckGo otherwise. Each thread is read from Reddit's public `.json`, waiting 1.5 s between threads. Some networks get a 403 from Reddit; there, the thread is read through ScrapeCreators instead (1 credit). Gemini then writes grouped tips, and each tip links to its thread. Try it: `uv run python -m mcp_servers.research.reddit "5 day Kyoto itinerary tips"`.
 - **Instagram and X:** go through ScrapeCreators (`SCRAPECREATORS_API_KEY`). It's a hosted API, so no account login and no ban risk. Each call costs about 1 credit.
 - **Credit use:** a trip uses about 3 credits per stop, for up to `SOCIAL_MAX_STOPS` stops. Every result is cached for 30 days, so re-planning the same place costs nothing. Below `SOCIAL_MIN_CREDITS` the planner skips social calls and carries on.
 - **Checking your balance:** `GET /health` shows the remaining credits.
@@ -58,9 +89,9 @@ npx @modelcontextprotocol/inspector uv run python -m mcp_servers.weather.server
 | Server | Tools | Free data |
 |---|---|---|
 | **weather** | `season_fit`, `weather_forecast`, `best_months` | Open-Meteo plus the curated monsoon rules in [data/seasons.yaml](data/seasons.yaml) |
-| **geo** | `locate`, `road_route` (cab and bus INR bands, redBus links), `nearby_attractions` (searched per interest, capped per category), `metro` (systems, lines, stations), `destination_guide` | OSRM, OSM Overpass, Wikipedia geosearch, Wikivoyage, [data/metro.yaml](data/metro.yaml) |
-| **stays** | `find_stays` (mix of hotel, hostel, homestay, apartment and camp), `booking_links` (Airbnb, Booking, Google Hotels), `estimate_stay_cost` | OSM Overpass + [data/fares.yaml](data/fares.yaml) |
-| **research** | `social_insights` (Reddit, Instagram, X, each with source, author, likes and date), `group_trips` (trips you can join with strangers, with price-from, duration, departure dates, fits-budget), `activity_web` (guides and operators per interest), `web_search` | Reddit official API (PRAW), ScrapeCreators, DuckDuckGo |
+| **geo** | `locate`, `road_route` (cab and bus INR bands, redBus links), `nearby_attractions` (searched per interest, capped per category), `metro` (systems, lines, stations), `destination_guide` | OSRM, Geoapify Places (OSM data; Overpass fallback), Wikipedia geosearch, Wikivoyage, [data/metro.yaml](data/metro.yaml) |
+| **stays** | `find_stays` (mix of hotel, hostel, homestay, apartment and camp), `booking_links` (Airbnb, Booking, Google Hotels), `estimate_stay_cost` | Geoapify Places (OSM data; Overpass fallback) + [data/fares.yaml](data/fares.yaml) |
+| **research** | `reddit_tips` (Gemini tips from Reddit threads, each with its source link), `social_insights` (Reddit, Instagram, X, each with source, author, likes and date), `group_trips` (trips you can join with strangers, with price-from, duration, departure dates, fits-budget), `activity_web` (guides and operators per interest), `web_search` | Reddit public threads, SerpAPI or DuckDuckGo, ScrapeCreators, Gemini |
 | **rail** | `search_stations`, `stations_near`, `trains_between` (all of a city's stations, class-wise fares, `via_railheads` for towns without a station) | datameet/railways (ODbL) |
 
 Place names can carry a state hint (`"Manali, Himachal Pradesh"`). Famous names that are ambiguous, and whole states (`"Goa"`), are resolved through `known_places` and `state_anchors` in the YAML.
@@ -69,7 +100,7 @@ All HTTP goes through [mcp_servers/common/http.py](mcp_servers/common/http.py), 
 
 ## Layout
 ```
-backend/app/   models.py (shared contracts) · llm.py (role-based LLM router) · config.py · main.py · graph/
+backend/app/   models.py (shared contracts) · llm.py (role-based LLM router) · prompts.py · digest.py · planner.py (deterministic helpers) · main.py · graph/ (LangGraph graph + agents)
 mcp_servers/   one folder per MCP server (logic.py = testable core, server.py = MCP tools)
 data/          seasons.yaml (curated India season rules) · raw/ (downloaded open datasets)
 finetune/      dataset, Colab notebook, eval, HF Space serving   (phase 7)
@@ -77,8 +108,8 @@ web/           Next.js app                                       (phase 5)
 ```
 
 ## Notes
-- **The rail timetable is a 2016 snapshot.** Station locations and which cities have direct trains are mostly still right, but train numbers and timings may have changed, and newer trains such as Vande Bharat are missing. Every result says so and links to IRCTC. `RailSource` is the one place to change when you plug in a fresher source.
-- **Public Overpass servers are often overloaded.** Some return a 502, and some return a 200 status with an HTML error page. The client fails over across 4 mirrors, so a first lookup can take 15–50 s. Results are cached for 7 days, so repeats take about 0.1 s.
+- **Trains come from RailRadar's live timetable** when `RAILRADAR_API_KEY` is set ([mcp_servers/rail/railradar.py](mcp_servers/rail/railradar.py)). The planner makes one `trains/between` call per city pair with `byCity` and the travel date, so it only gets trains running that day, including new ones such as Vande Bharat. Results are cached for a day, and a trip uses about 2–4 calls (free plan: 500 a month; calls stop when fewer than 20 are left). RailRadar's between endpoint doesn't list coach classes, so classes are inferred from the train type. Without a key, on a failed call, or past the quota, it uses the free 2016 snapshot (datameet). Trains shown from the snapshot are then checked one by one (`trains/{number}`, cached 7 days) and flagged if discontinued, renumbered, or not running that day. Always book on IRCTC.
+- **Places come from Geoapify** when `GEOAPIFY_API_KEY` is set (free: 3,000 credits a day; 1 credit per call of up to 20 places). A stop uses about 8 calls: one per interest, 3 for stays and 1 for metro. Results are cached for 30 days per rounded location ([mcp_servers/common/osm.py](mcp_servers/common/osm.py)), so a first lookup takes about 1 s and a repeat about 5 ms. Geoapify returns the raw OSM tags, so the classification is the same as before. Without a key, or if Geoapify fails, lookups go to the public Overpass servers. Those are often overloaded, so a first lookup there can take 15–50 s.
 - **MCP 2.x:** a tool that returns a bare list sends one content block per item. Tools here return objects (`{"stays": [...]}`) so that context such as `place` or `data_as_of` travels with the data.
 - The MCP Python SDK is **2.x**. Use `from mcp.server.mcpserver import MCPServer`; the old `FastMCP` import no longer works.
 - No free, ToS-compliant API exists for Instagram search or Airbnb/Booking listings. Stays come from OpenStreetMap, plus search links that open those sites with the trip details already filled in.

@@ -8,3 +8,6 @@ data/raw/*
 node_modules/
 .next/
 .pytest_cache/
+data/tiles/
+.next-verify/
+.ruff_cache/

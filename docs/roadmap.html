@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trip Planner Roadmap</title>
+<meta name="claude:search" content="A hand-drawn style flowchart on graph paper showing the roadmap for an India-first AI trip planner: what works today, what is left to build in numbered steps, the caveats to know, and suggestions. It ends with a who-does-what table. Looks like a whiteboard sketch or engineering system-flow printout.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, but a working sketch: an engineer's system-flow printout pinned above the desk
+   IDEA graph-paper flowchart like the one in the user's screenshot: numbered boxes, arrows, scribbled notes, ruled bands
+   PICTURE the flowchart itself: 4 bands (today → data → AI → launch), arrows down, pink alert boxes for caveats
+   COLOUR graph paper ground; peach = data, teal = AI, blue = launch, pink = caveat, green = done; ink pencil-dark
+   TYPE Gochi Hand marker (titles, notes, chips, table heads) + Comic Sans (body), like hand-written notes; x-height normalised
+   LAYOUT one centred sheet up to 1100px; bands of boxes that wrap; stacks to one column under 600px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f8f2,#14181a);--grid:light-dark(#dfe8d8,#222a2c);--grid2:light-dark(#c9d8c0,#2b3537);
+--ink:light-dark(#2a2a28,#e6e8e3);--muted:light-dark(#5d6a5f,#a4b0a6);--rule:light-dark(#2a2a28,#cfd6cf);
+--peach:light-dark(#fbe6cc,#3a2c1c);--peachE:light-dark(#c98a3e,#e0a35b);
+--teal:light-dark(#d6efe8,#173430);--tealE:light-dark(#3b8f7f,#5fc0a9);
+--blue:light-dark(#dde8f8,#1b2638);--blueE:light-dark(#4a74b8,#7fa4e6);
+--pink:light-dark(#fbdde2,#3a1d24);--pinkE:light-dark(#d1495b,#f07a8a);
+--green:light-dark(#e1f2d9,#1c3020);--greenE:light-dark(#4f9a3c,#7fcf6a);
+--hl:light-dark(#cfe0fb,#22344f);--arrowR:light-dark(#d1495b,#f07a8a);--arrowG:light-dark(#3f8f5a,#7fcf6a)}
+:root{--hand:"Comic Sans MS","Comic Neue",cursive;--head:"Gochi Hand","Comic Sans MS",cursive;--adj:.5}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body,body *{font-size-adjust:var(--adj)}
+html,body{margin:0}
+body{background-color:var(--bg);color:var(--ink);font:18px/1.45 var(--hand);overflow-x:clip;
+background-image:linear-gradient(var(--grid2) 1px,transparent 1px),linear-gradient(90deg,var(--grid2) 1px,transparent 1px),linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+background-size:100px 100px,100px 100px,20px 20px,20px 20px}
+.sheet{max-width:1100px;margin:0 auto;padding:clamp(24px,4vw,48px) max(16px,4vw) 48px}
+h1{font:400 clamp(32px,5vw,46px)/1.1 var(--head);letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+.lede{margin:0 0 6px;max-width:68ch}
+.scrib{font-family:var(--head);font-size:17px;color:var(--muted);line-height:1.2}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:14px 0 26px;font-size:15px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:16px;height:12px;border:1.6px solid;border-radius:3px}
+.band{position:relative;margin:0}
+.rule{display:flex;align-items:flex-end;gap:12px;margin:18px 0 22px}
+.rule hr{flex:1;border:0;border-top:2.4px solid var(--rule);margin:0 0 6px;transform:rotate(-.25deg)}
+.rule .scrib{white-space:nowrap}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 20px;align-items:stretch}
+.row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.box{position:relative;border:2px solid var(--e);background:var(--f);border-radius:7px;padding:12px 14px 12px 16px;box-shadow:3px 3px 0 color-mix(in srgb,var(--e) 35%,transparent)}
+.box:nth-child(odd){transform:rotate(-.35deg)}.box:nth-child(even){transform:rotate(.3deg)}
+.box h3{font:400 18px/1.25 var(--head);font-weight:700;margin:0 0 4px;padding-left:24px}
+.box p{margin:0;font-size:15.5px;line-height:1.4}
+.box ul{margin:4px 0 0;padding-left:18px;font-size:15.5px;line-height:1.38}
+.box li{margin:2px 0}
+.num{position:absolute;left:10px;top:12px;font:700 17px/1 var(--head);color:var(--e)}
+.why{display:block;margin-top:6px;font-family:var(--head);font-size:15px;color:var(--muted);line-height:1.15}
+.data{--f:var(--peach);--e:var(--peachE)}.ai{--f:var(--teal);--e:var(--tealE)}.ship{--f:var(--blue);--e:var(--blueE)}
+.risk{--f:var(--pink);--e:var(--pinkE)}.done{--f:var(--green);--e:var(--greenE)}
+.today{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:center}
+.today .box h3{padding-left:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips b{font:400 15px/1 var(--head);border:1.5px solid var(--greenE);border-radius:999px;padding:5px 9px;background:color-mix(in srgb,var(--green) 70%,var(--bg))}
+.down{display:flex;justify-content:center;gap:clamp(40px,14vw,180px);margin:10px 0 0;height:46px}
+.down svg{width:28px;height:46px;overflow:visible}
+.down path{fill:none;stroke:var(--arrowG);stroke-width:2.4;stroke-linecap:round}
+.down .r path{stroke:var(--arrowR)}
+.note{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 6px}
+.note .scrib{text-align:center}
+.split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:26px;margin-top:8px}
+.split h2{font:400 26px/1.1 var(--head);font-weight:700;margin:0 0 4px}
+.stackbox{display:grid;gap:14px}
+.who{width:100%;border-collapse:collapse;font-size:16px;background:color-mix(in srgb,var(--bg) 85%,transparent)}
+.who th,.who td{border:1.8px solid var(--rule);padding:8px 10px;vertical-align:top;text-align:left}
+.who th{font:700 17px/1.2 var(--head);background:var(--hl)}
+.who ul{margin:0;padding-left:18px}
+.who li{margin:3px 0}
+.foot{display:flex;justify-content:flex-end;margin:26px 0 10px}
+.foot span{font:400 clamp(20px,3vw,26px)/1.1 var(--head);color:var(--blueE);border-bottom:2.5px solid var(--blueE);padding-bottom:2px;transform:rotate(-1.2deg)}
+.scroll{overflow-x:auto}
+.small{font-size:14px;color:var(--muted)}
+@media(max-width:900px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.today,.split{grid-template-columns:1fr}}
+@media(max-width:600px){.row,.row.two{grid-template-columns:1fr}.box{transform:none!important}.rule .scrib{white-space:normal}.who{font-size:14.5px}}
+</style>
+</head>
+<body>
+<main class="sheet">
+  <h1>Trip Planner: aage kya karna hai</h1>
+  <p class="lede">The full to-do to make the AI trip planner work properly: numbered boxes in the order to build them, with the caveats you should know and my suggestions. Based on the code as it stands on GitHub (commit <b>c1313fe</b>).</p>
+  <div class="legend" aria-label="Legend">
+    <span><i style="border-color:var(--greenE);background:var(--green)"></i>working today</span>
+    <span><i style="border-color:var(--peachE);background:var(--peach)"></i>data fix</span>
+    <span><i style="border-color:var(--tealE);background:var(--teal)"></i>AI / agents</span>
+    <span><i style="border-color:var(--blueE);background:var(--blue)"></i>launch</span>
+    <span><i style="border-color:var(--pinkE);background:var(--pink)"></i>caveat</span>
+  </div>
+
+  <!-- BAND 0: today -->
+  <section class="band today">
+    <div class="box done">
+      <h3>Abhi kya chal raha hai</h3>
+      <p>Form → rule-based planner → live progress → shareable plan page. Real data, ₹0 spent.</p>
+      <div class="chips">
+        <b>5 MCP servers</b><b>multi-stop trips</b><b>trains · bus · cab</b><b>season + monsoon</b><b>metro check</b><b>stays + Airbnb links</b><b>Reddit · Insta · X tips</b><b>group trips</b><b>map + PDF + share</b><b>65 tests</b>
+      </div>
+    </div>
+    <p class="scrib">par abhi “AI agent” nahi hai — rules chal rahe hain. LLM, fine-tune aur deploy baaki hai. Data ki kuch kamzoriyan bhi hain, pehle woh theek karo ↓</p>
+  </section>
+
+  <div class="down" aria-hidden="true">
+    <svg viewBox="0 0 28 46"><path d="M14 2 C12 14 16 26 14 40 M7 33 L14 42 L21 33"/></svg>
+  </div>
+
+  <!-- BAND 1: data -->
+  <div class="rule"><span class="scrib">step 1 — data pakka karo</span><hr></div>
+  <section class="band row">
+    <article class="box data"><span class="num">1</span><h3>Offline map index</h3>
+      <p>Geofabrik India file → osmium → SQLite of all places & stays.</p>
+      <span class="why">Overpass baar-baar down → 20–60s & khaali lists. Yeh sab fix.</span></article>
+    <article class="box data"><span class="num">2</span><h3>Fresh rail data</h3>
+      <p>Running days + newer trains (Vande Bharat). Keep IRCTC verify links.</p>
+      <span class="why">2016 timetable: weekly train “Cheapest” ban jaati hai</span></article>
+    <article class="box data"><span class="num">3</span><h3>Flight server</h3>
+      <p>OpenFlights routes + fare band + Google Flights / Skyscanner links.</p>
+      <span class="why">plan mein abhi flight option hi nahi</span></article>
+    <article class="box data"><span class="num">4</span><h3>Reddit + YouTube keys</h3>
+      <p>Reddit app ID/secret (PRAW, free). YouTube Data API + transcripts.</p>
+      <span class="why">credits bachenge, tips better</span></article>
+  </section>
+
+  <div class="down" aria-hidden="true">
+    <svg viewBox="0 0 28 46"><path d="M14 2 C12 14 16 26 14 40 M7 33 L14 42 L21 33"/></svg>
+  </div>
+
+  <!-- BAND 2: AI -->
+  <div class="rule"><span class="scrib">step 2 — ab dimaag lagao (the AI part)</span><hr></div>
+  <section class="band row">
+    <article class="box ai"><span class="num">5</span><h3>LangGraph agents</h3>
+      <ul><li>Intake: free text → trip, asks follow-ups</li><li>Season · Transport · Stays · Activities · Insights</li><li>Budget loop → Composer</li></ul>
+      <span class="why">same progress + plan format → UI mein zero change</span></article>
+    <article class="box ai"><span class="num">6</span><h3>Chat to refine</h3>
+      <p>“make it cheaper”, “swap day 3 for scuba”, “add Hampi”: only affected agents re-run.</p>
+      <span class="why">user ka asli “wow” yahin hai</span></article>
+    <article class="box ai"><span class="num">7</span><h3>RAG on tips</h3>
+      <p>Chroma + free local embeddings over Reddit / Insta / YouTube text, with sources.</p>
+      <span class="why">“Om beach pe shack kitne ka?” → cited answer</span></article>
+    <article class="box ai"><span class="num">8</span><h3>Fine-tune small model</h3>
+      <p>Synthetic data → Unsloth on Colab → eval → Hugging Face Space → plug into router.</p>
+      <span class="why">learning goal; Groq fallback rahega</span></article>
+  </section>
+
+  <div class="down" aria-hidden="true">
+    <svg viewBox="0 0 28 46"><path d="M14 2 C12 14 16 26 14 40 M7 33 L14 42 L21 33"/></svg>
+  </div>
+
+  <!-- BAND 3: launch -->
+  <div class="rule"><span class="scrib">step 3 — launch se pehle (before strangers use it)</span><hr></div>
+  <section class="band row">
+    <article class="box ship"><span class="num">9</span><h3>Safety guards</h3>
+      <ul><li>Rate-limit plan creation</li><li>Per-user credit cap</li><li>Prod CORS only</li><li>Rotate the ScrapeCreators key</li></ul>
+      <span class="why">warna koi bhi credits khatam kar dega</span></article>
+    <article class="box ship"><span class="num">10</span><h3>Infra</h3>
+      <p>Postgres (Neon free), job queue for plans, Docker. Vercel + Render / HF Space.</p>
+      <span class="why">restart pe plan “running” mein atak jaata hai</span></article>
+    <article class="box ship"><span class="num">11</span><h3>Quality gate</h3>
+      <p>GitHub Actions: pytest + web check. Playwright end-to-end, ruff/eslint, Next.js upgrade.</p>
+      <span class="why">dev overlay already says “outdated”</span></article>
+    <article class="box ship"><span class="num">12</span><h3>Observability</h3>
+      <p>OpenTelemetry traces → SigNoz (already connected here): agent steps, API latency, credit spend.</p>
+      <span class="why">kaunsa agent slow / galat, turant dikhega</span></article>
+  </section>
+
+  <!-- CAVEATS + SUGGESTIONS -->
+  <div class="rule"><span class="scrib">yeh dono saath mein nazar rakhte hain</span><hr></div>
+  <section class="split">
+    <div>
+      <h2>Caveats</h2>
+      <p class="scrib">jo abhi galat ya kamzor ho sakta hai</p>
+      <div class="row two">
+        <article class="box risk"><h3 style="padding-left:0">Prices are estimates</h3><p>Rail per-km, cab per-km, stays by tier. No live fares or availability anywhere.</p></article>
+        <article class="box risk"><h3 style="padding-left:0">Old train timetable</h3><p>2016 data, no running days. Always verify on IRCTC.</p></article>
+        <article class="box risk"><h3 style="padding-left:0">Flaky free servers</h3><p>Overpass & DuckDuckGo can throttle: slow first plans, fewer places.</p></article>
+        <article class="box risk"><h3 style="padding-left:0">Social credits</h3><p>92 ScrapeCreators credits ≈ 30 stops. X results noisy; Instagram is best-effort.</p></article>
+        <article class="box risk"><h3 style="padding-left:0">Group-trip data</h3><p>Prices/dates read from operator pages; can be wrong. Respect their robots.txt.</p></article>
+        <article class="box risk"><h3 style="padding-left:0">Open API, public repo</h3><p>No login or rate limit. The key was shared in chat: rotate it.</p></article>
+        <article class="box risk"><h3 style="padding-left:0">Same-name places</h3><p>Manali, Lalitpur… need “Place, State”. Agents should ask.</p></article>
+        <article class="box risk"><h3 style="padding-left:0">Library drift</h3><p>MCP SDK 2.x is new; check langchain-mcp-adapters works with it before step 5.</p></article>
+      </div>
+    </div>
+    <div>
+      <h2>Suggestions</h2>
+      <p class="scrib">mera opinion — order matters</p>
+      <div class="stackbox">
+        <article class="box done"><h3 style="padding-left:0">Do #1 before #5</h3><p>Agents are only as good as their tools. A slow or empty map makes a smart agent look dumb.</p></article>
+        <article class="box done"><h3 style="padding-left:0">Weather-aware days</h3><p>Within 16 days of the trip, use the forecast to move outdoor plans off rainy days.</p></article>
+        <article class="box done"><h3 style="padding-left:0">WhatsApp share</h3><p>A “Send on WhatsApp” plan summary (wa.me link). Free, and how Indian groups actually plan.</p></article>
+        <article class="box done"><h3 style="padding-left:0">Hinglish mode</h3><p>Let Intake understand “4 log, 5 din, 30k mein pahad” and reply the same way.</p></article>
+        <article class="box done"><h3 style="padding-left:0">Compare two plans</h3><p>Side by side: Goa vs Gokarna on cost, season and travel time.</p></article>
+        <article class="box done"><h3 style="padding-left:0">Stay free on purpose</h3><p>Cap social calls per plan, cache everything 30 days, show “estimate” honestly.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- WHO DOES WHAT -->
+  <div class="rule"><span class="scrib">12 kaam — kiska kya kaam</span><hr></div>
+  <div class="scroll">
+    <table class="who">
+      <thead><tr><th>Tumhara kaam (you)</th><th>Claude ka kaam (code)</th><th>Agents ka kaam (runtime)</th></tr></thead>
+      <tbody><tr>
+        <td><ul>
+          <li>Groq + Gemini free API keys</li>
+          <li>Reddit app ID/secret, YouTube key</li>
+          <li>Rotate ScrapeCreators key; top up if needed</li>
+          <li>Run the Colab fine-tune (free GPU)</li>
+          <li>Accounts: Vercel, Render/HF, Neon</li>
+          <li>Repo public or private?</li>
+        </ul></td>
+        <td><ul>
+          <li>#1–#4 data fixes + flight server</li>
+          <li>#5–#7 agents, chat refine, RAG</li>
+          <li>#8 dataset, notebook, eval, serving</li>
+          <li>#9–#12 guards, infra, CI, tracing</li>
+          <li>Tests for every step</li>
+        </ul></td>
+        <td><ul>
+          <li>Understand the request, ask what's missing</li>
+          <li>Pick tools, plan legs, fit the budget</li>
+          <li>Read tips, cite sources</li>
+          <li>Re-plan on “make it cheaper”</li>
+          <li>Flag season and closure risks</li>
+        </ul></td>
+      </tr></tbody>
+    </table>
+  </div>
+  <p class="small">Order is a recommendation: 1 → 4 make the data trustworthy, 5 → 8 add the AI, 9 → 12 make it safe to share. Each band ends runnable.</p>
+
+  <div class="foot"><span>12 kaam — kiska kya kaam</span></div>
+</main>
+</body>
+</html>
