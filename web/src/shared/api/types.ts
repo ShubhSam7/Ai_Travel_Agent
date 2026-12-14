@@ -20,6 +20,7 @@ export interface TripRequest {
   travelers: number;
   interests: string[];
   pace: Pace;
+  description?: string | null; // the user's own words, if they described the trip
 }
 
 export interface CostBand {
@@ -170,6 +171,8 @@ export interface TripPlan {
   legs: TravelLeg[];
   group_trips: GroupTrip[];
   origin_metro?: MetroInfo | null;
+  ai?: AiNotes | null;
+  parent?: string | null;
 }
 
 export interface PlaceRef {
@@ -205,4 +208,57 @@ export interface PlanRecord {
   plan: TripPlan | null;
   extras: PlanExtras | null;
   events: ProgressEvent[];
+  parent?: string | null;
+}
+
+// ---------------------------------------------------------------- LLM layer
+
+export interface AiNotes {
+  overview: string;
+  day_notes: { day: number; note: string }[];
+  top_tips: { text: string; source_url?: string | null }[];
+  watch_outs: string[];
+  savings: string[];
+  language?: string | null;
+}
+
+export interface TripRequestDraft {
+  origin?: string | null;
+  stops?: StopRequest[];
+  start_date?: string | null;
+  return_date?: string | null;
+  days?: number | null;
+  budget_inr?: number | null;
+  travelers?: number | null;
+  interests?: string[];
+  pace?: Pace | null;
+}
+
+export interface IntakeQuestion {
+  field: string;
+  text: string;
+  options: string[];
+}
+
+export interface IntakeResult {
+  request: TripRequestDraft;
+  questions: IntakeQuestion[];
+  reply: string;
+  ready: boolean;
+}
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface RefinePatch {
+  summary: string;
+  request_changes: TripRequestDraft;
+  remove_stops: string[];
+  day_overrides: { day: number; title?: string | null; items: string[] }[];
+}
+
+export interface ChatEntry extends ChatMessage {
+  proposal?: RefinePatch;
 }

@@ -6,6 +6,7 @@ import L from "leaflet";
 import { useEffect, useRef } from "react";
 
 import type { PlaceRef, StopPlan } from "@/shared/api/types";
+import { olaLayer } from "@/shared/map/olaLayer";
 
 /**
  * Leaflet driven directly from one effect: the effect owns the map's whole life (create → draw →
@@ -22,10 +23,8 @@ export default function PlanMap({ origin, stops }: { origin?: PlaceRef; stops: S
     if (!node || !stops.length) return;
 
     const map = L.map(node, { scrollWheelZoom: false, attributionControl: true });
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      maxZoom: 18,
-    }).addTo(map);
+    // Ola Maps tiles through our API, which holds the key and caches them. The app is dark-only.
+    olaLayer("default-dark-standard").addTo(map);
 
     const pts: L.LatLngExpression[] = [];
     const dot = (lat: number, lon: number, color: string, radius: number, label: string, permanent = false) => {

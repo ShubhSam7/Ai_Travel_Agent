@@ -3,19 +3,19 @@ import { addDaysISO, todayISO } from "@/shared/lib/dates";
 
 export const INTERESTS = [
   { key: "trekking", label: "🥾 Trekking" },
-  { key: "water", label: "🌊 Water sports" },
+  { key: "water", label: "🌊 Water Sports" },
   { key: "beach", label: "🏖️ Beaches" },
   { key: "nature", label: "🌿 Nature" },
   { key: "sightseeing", label: "📸 Sightseeing" },
   { key: "culture", label: "🛕 Culture" },
+  { key: "food", label: "🍛 Local Food" },
   { key: "adventure", label: "🪂 Adventure" },
-  { key: "food", label: "🍛 Food" },
 ] as const;
 
 export const PACES: { key: Pace; label: string; hint: string }[] = [
-  { key: "relaxed", label: "Relaxed", hint: "2 stops a day" },
-  { key: "moderate", label: "Balanced", hint: "3 stops a day" },
-  { key: "packed", label: "Packed", hint: "4 stops a day" },
+  { key: "relaxed", label: "Relaxed", hint: "2 sights a day" },
+  { key: "moderate", label: "Balanced", hint: "3 sights a day" },
+  { key: "packed", label: "Fast-paced", hint: "4 sights a day" },
 ];
 
 export interface StopDraft {
@@ -33,6 +33,7 @@ export interface FormState {
   travelers: number;
   interests: string[];
   pace: Pace;
+  description: string; // the user's own words from "Describe your trip" (the AI replies in the same style)
 }
 
 let nextId = 1;
@@ -50,6 +51,7 @@ export const EMPTY: FormState = {
   travelers: 2,
   interests: [],
   pace: "moderate",
+  description: "",
 };
 
 // Examples are only built on click (event handlers), so reading the clock here is safe.
@@ -64,6 +66,7 @@ export const example = (): FormState => ({
   travelers: 2,
   interests: ["nature", "trekking"],
   pace: "moderate",
+  description: "",
 });
 
 export const exampleMulti = (): FormState => ({
@@ -75,6 +78,7 @@ export const exampleMulti = (): FormState => ({
   travelers: 3,
   interests: ["beach", "water", "food"],
   pace: "moderate",
+  description: "",
 });
 
 export const filledStops = (f: FormState) => f.stops.filter((s) => s.place.trim());
@@ -120,9 +124,33 @@ export function toRequest(f: FormState): TripRequest {
     travelers: f.travelers,
     interests: f.interests,
     pace: f.pace,
+    description: f.description || null,
   };
 }
 
 export function returnDate(f: FormState): string {
   return addDaysISO(f.startDate, tripDays(f) - 1);
+}
+
+/** A restored form keeps its stop ids; new stops must not reuse them (they're React keys). */
+export function reviveForm(f: FormState): FormState {
+  const stops = f.stops?.length ? f.stops : EMPTY.stops;
+  nextId = Math.max(nextId, ...stops.map((s) => s.id + 1));
+  return { ...EMPTY, ...f, stops };
+}
+
+/** The form that would send this request: used to edit a trip again from its plan page. */
+export function fromRequest(r: TripRequest): FormState {
+  const stops = r.stops?.length ? r.stops : r.destination ? [{ place: r.destination, nights: null }] : [];
+  return reviveForm({
+    origin: r.origin,
+    stops: stops.length ? stops.map((s) => newStop(s.place, s.nights == null ? "" : String(s.nights))) : [newStop()],
+    startDate: r.start_date && r.start_date >= todayISO() ? r.start_date : defaultStartDate(),
+    days: r.days ?? EMPTY.days,
+    budget: r.budget_inr ? String(r.budget_inr) : "",
+    travelers: r.travelers,
+    interests: r.interests,
+    pace: r.pace,
+    description: r.description ?? "",
+  });
 }

@@ -1,36 +1,26 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
+import { Inter } from "next/font/google";
 
-import { Logo } from "@/shared/ui/Logo";
+import { AppShell } from "@/shared/ui/AppShell";
 
 import "./globals.css";
 
+const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-sans" });
+
 export const metadata: Metadata = {
-  title: "Trip Planner",
+  title: "TripPlanner",
   description: "Plan an India trip — routes, season, stays and things to do, on free open data.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0A0E17" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // suppressHydrationWarning only affects these two elements' own attributes: browser extensions
     // (Grammarly, ColorZilla, password managers, dark-mode tools) add attributes here before React hydrates.
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body suppressHydrationWarning>
-        <header className="topbar no-print">
-          <Link href="/" className="brand" aria-label="Trip Planner home">
-            <Logo size={30} title="" />
-            <span className="brand__name">
-              Trip<span className="brand__accent">Planner</span>
-            </span>
-          </Link>
-          <span className="muted small">India · free open data</span>
-        </header>
-        <main className="container">{children}</main>
-        <footer className="footer muted small">
-          Data: OpenStreetMap, Open-Meteo, Wikivoyage, datameet railways. Prices are estimates — confirm before booking.
-        </footer>
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );

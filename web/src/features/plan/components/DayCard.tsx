@@ -1,7 +1,7 @@
 import type { DayPlan } from "@/shared/api/types";
 import { inr, niceDate } from "@/shared/lib/format";
 
-export function DayCard({ day }: { day: DayPlan }) {
+export function DayCard({ day, note }: { day: DayPlan; note?: string }) {
   return (
     <article className="day">
       <div className="day__num">
@@ -13,6 +13,7 @@ export function DayCard({ day }: { day: DayPlan }) {
           <h3>{day.title}</h3>
           <span className="muted small">{niceDate(day.date)}</span>
         </header>
+        {note && <p className="day__note">✨ {note}</p>}
         <ul>
           {day.items.map((it, i) => (
             <li key={i}>{it}</li>

@@ -30,3 +30,21 @@ export interface OrderResult {
 export function suggestOrder(origin: string, stops: string[]) {
   return apiPost<OrderResult>("/api/order", { origin, stops });
 }
+
+/** The request a saved plan was made from, to put back in the form ("Edit and try again"). */
+export async function fetchPlanRequest(slug: string): Promise<TripRequest> {
+  return (await apiGet<{ request: TripRequest }>(`/api/plans/${encodeURIComponent(slug)}`)).request;
+}
+
+export interface ResolvedPlace {
+  query: string;
+  name: string;
+  state: string | null;
+  lat: number;
+  lon: number;
+}
+
+/** Where a typed place is (for the live route preview). Throws ApiError 404 with `data.suggestions` if unknown. */
+export function resolvePlace(q: string) {
+  return apiGet<ResolvedPlace>(`/api/places/resolve?q=${encodeURIComponent(q)}`, 0);
+}

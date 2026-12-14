@@ -9,6 +9,7 @@ import { Section } from "@/shared/ui/Section";
 import { inr, inrRange, niceDate } from "@/shared/lib/format";
 import { usePlan } from "../api/planApi";
 import { seasonTone } from "../model/display";
+import { AiSummary } from "./AiSummary";
 import { CostBreakdown } from "./CostBreakdown";
 import { DayCard } from "./DayCard";
 import { GroupTrips } from "./GroupTrips";
@@ -58,7 +59,7 @@ export function PlanView({ slug }: { slug: string }) {
           <div className="card">
             <h2>Planning failed</h2>
             <p className="muted">{record.error}</p>
-            <Link className="btn" href="/">Try again</Link>
+            <Link className="btn" href={`/?from=${encodeURIComponent(slug)}`}>Edit and try again</Link>
           </div>
         ) : (
           <div className="card"><ProgressTimeline events={events} live /></div>
@@ -131,6 +132,14 @@ export function PlanView({ slug }: { slug: string }) {
 
       <ShareBar slug={slug} />
 
+      {plan.parent && (
+        <p className="muted small">
+          Refined from <Link href={`/p/${plan.parent}`}>an earlier version</Link>
+        </p>
+      )}
+
+      <AiSummary ai={plan.ai} />
+
       {plan.warnings.length > 0 && (
         <div className="alert" role="note">
           {plan.warnings.map((w) => <p key={w}>⚠️ {w}</p>)}
@@ -146,7 +155,9 @@ export function PlanView({ slug }: { slug: string }) {
       </Section>
 
       <Section id="itinerary" title="Day by day">
-        <div className="stack">{plan.days.map((d) => <DayCard key={d.day} day={d} />)}</div>
+        <div className="stack">
+          {plan.days.map((d) => <DayCard key={d.day} day={d} note={plan.ai?.day_notes.find((n) => n.day === d.day)?.note} />)}
+        </div>
       </Section>
 
       {stops.length > 0 && (
