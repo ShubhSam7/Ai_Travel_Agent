@@ -60,3 +60,36 @@ def test_to_legs_fares_and_notes(src):
 
 def test_looks_like_code():
     assert logic.looks_like_code("NDLS") and not logic.looks_like_code("Delhi")
+
+
+# ---------------------------------------------------------------- one change at a big junction
+
+def _row(num, frm, to, dep_h, dur_h, days=None):
+    return {"num": num, "name": f"Train {num}", "classes": "SL,3A", "from_code": frm, "to_code": to,
+            "d1": 1, "dep": dep_h * 60, "d2": 1 + (dep_h + dur_h) // 24, "arr": ((dep_h + dur_h) % 24) * 60,
+            "duration_min": dur_h * 60, **({"board_days": days} if days else {})}
+
+
+async def test_via_hubs_pairs_trains_with_a_comfortable_wait(monkeypatch):
+    import datetime as dt
+
+    from mcp_servers.rail import server
+
+    async def hub_trains(from_st, from_live, to_st, to_live, on):
+        if to_st.code == "FKG":  # second train, from the hub: one leaves too soon, one fits, one runs Mondays only
+            return [_row("2", from_st.code, "FKG", 16, 38), _row("3", from_st.code, "FKG", 18, 38, ["sun"]),
+                    _row("4", from_st.code, "FKG", 19, 38, ["mon"])]
+        return [_row("1", "LAR", to_st.code, 8, 7)]  # arrives 15:00
+
+    monkeypatch.setattr(server, "_hub_trains", hub_trains)
+    a, b = [server.src().get("LAR")], [server.src().get("FKG")]
+    out = await server._via_hubs(a, b, None, dt.date(2027, 1, 3))  # a Sunday
+    assert out and out[0]["wait_min"] == 180 and not out[0]["long_wait"]
+    assert [l["operator"].split()[0] for l in out[0]["trains"]] == ["1", "3"]  # 16:00 is only 1 h; Monday train skipped
+    assert all(o["trains"][1]["operator"].split()[0] != "4" for o in out)
+
+
+async def test_via_hubs_not_for_short_trips():
+    from mcp_servers.rail import server
+
+    assert await server._via_hubs([server.src().get("NDLS")], [server.src().get("UMB")], None, None) == []

@@ -12,7 +12,7 @@ from functools import lru_cache
 
 from mcp.server.mcpserver import MCPServer
 
-from mcp_servers.common.geocode import geocode, haversine_km
+from mcp_servers.common.geocode import Place, geocode, haversine_km
 from mcp_servers.common.knowledge import load_yaml
 
 from . import logic, railradar
@@ -88,7 +88,101 @@ async def trains_between(origin: str, destination: str, classes: list[str] | Non
     }
     if not trains and not logic.looks_like_code(destination):
         result["via_railheads"] = await _via_railheads(a, destination, classes, on)
+    if not trains and a and b and not any(v["trains"] for v in result.get("via_railheads") or []):
+        result["via_hubs"] = await _via_hubs(a, b, classes, on)
     return result
+
+
+# Big junctions where long-distance trains meet: (code in the 2016 list, code today) when renamed.
+HUBS: list[tuple[str, str]] = [
+    ("NDLS", "NDLS"), ("CNB", "CNB"), ("LKO", "LKO"), ("ALD", "PRYJ"), ("MGS", "DDU"), ("BSB", "BSB"),
+    ("PNBE", "PNBE"), ("ASN", "ASN"), ("HWH", "HWH"), ("NJP", "NJP"), ("GHY", "GHY"), ("JHS", "JHS"),
+    ("BPL", "BPL"), ("ET", "ET"), ("NGP", "NGP"), ("KOTA", "KOTA"), ("JP", "JP"), ("UMB", "UMB"),
+    ("ADI", "ADI"), ("CSTM", "CSMT"), ("PUNE", "PUNE"), ("SC", "SC"), ("BZA", "BZA"), ("SBC", "SBC"),
+    ("MAS", "MAS"), ("BBS", "BBS"), ("R", "R"),
+]
+WAIT_OK = (120, 360)       # a comfortable change: 2-6 h
+WAIT_MAX = (60, 720)       # accepted when nothing fits the comfortable window, flagged as a long wait
+
+
+def _city_codes(s: logic.Station) -> list[str]:
+    """The station and its neighbours within 15 km (a city's other terminals) in the 2016 list."""
+    return [x.code for x in src().near(Place(s.name, s.lat, s.lon, s.state, "IN"), 15, limit=6)] or [s.code]
+
+
+async def _hub_trains(from_st: logic.Station, from_live: str, to_st: logic.Station, to_live: str,
+                      on: dt.date | None) -> list[dict]:
+    """Direct trains between two stations' cities: live when RailRadar answers, else the 2016 snapshot."""
+    live = await railradar.between(from_live, to_live, on)
+    if live is not None:
+        return live
+    return src().trains_between(_city_codes(from_st), _city_codes(to_st), 15)
+
+
+async def _via_hubs(origin_stations: list[logic.Station], dest_stations: list[logic.Station],
+                    classes: list[str] | None, on: dt.date | None, max_hubs: int = 2) -> list[dict]:
+    """No direct train (e.g. Lalitpur → Kaziranga): two trains with one change at a big junction that
+    lies roughly on the way (at most 35% longer than the straight line), with a 2-6 h wait (up to 12 h
+    if nothing fits, flagged). Tries the best-placed hubs in turn and stops at the first that works."""
+    a, b = origin_stations[0], dest_stations[0]
+    if a.lat is None or b.lat is None:
+        return []
+    direct = haversine_km(a.lat, a.lon, b.lat, b.lon)
+    if direct < 250:
+        return []  # short hops: road is the answer
+    ends = {s.code for s in origin_stations + dest_stations}
+    a_codes, b_codes = [s.code for s in origin_stations], [s.code for s in dest_stations]
+    ranked = []
+    for old, live in HUBS:
+        h = src().get(old)
+        if not h or h.lat is None or old in ends:
+            continue
+        d1, d2 = haversine_km(a.lat, a.lon, h.lat, h.lon), haversine_km(h.lat, h.lon, b.lat, b.lon)
+        detour = (d1 + d2) / direct
+        if d1 < 60 or d2 < 60 or detour > 1.35:
+            continue
+        # Screen with the free offline timetable: the hub needs trains from our start AND on to the
+        # destination. Live RailRadar calls are spent only on the hubs that pass.
+        hub_city = _city_codes(h)
+        n1 = len(src().trains_between(a_codes, hub_city, 30))
+        n2 = len(src().trains_between(hub_city, b_codes, 30))
+        if n1 and n2:
+            ranked.append((round(detour, 1), -min(n1, n2), h, live))
+    ranked.sort(key=lambda r: (r[0], r[1]))  # most direct first, then the best-connected
+
+    for *_, hub, hub_live in ranked[:max_hubs]:
+        first = await _hub_trains(a, a.code, hub, hub_live, on)
+        if not first:
+            continue
+        second = await _hub_trains(hub, hub_live, b, b.code, None)  # its date depends on the first train
+        if not second:
+            continue
+        for lo, hi in (WAIT_OK, WAIT_MAX):
+            pairs = []
+            for t1 in first[:8]:
+                arrive = t1["dep"] + t1["duration_min"]  # minutes after midnight of the boarding day
+                for t2 in second[:12]:
+                    wait = (t2["dep"] - arrive) % 1440
+                    if not lo <= wait <= hi:
+                        continue
+                    if on and t2.get("board_days"):
+                        leaves = on + dt.timedelta(days=(arrive + wait) // 1440)
+                        if railradar.DAYS[leaves.weekday()] not in t2["board_days"]:
+                            continue
+                    pairs.append((t1["duration_min"] + wait + t2["duration_min"], wait, t1, t2))
+            if pairs:
+                pairs.sort(key=lambda p: p[0])
+                out, seen = [], set()
+                for total, wait, t1, t2 in pairs:
+                    if (t1["num"], t2["num"]) in seen:
+                        continue
+                    seen.add((t1["num"], t2["num"]))
+                    out.append({"hub": f"{hub.name} ({hub.code})", "wait_min": wait, "long_wait": lo == WAIT_MAX[0],
+                                "total_min": total, "trains": logic.to_legs(src(), [t1, t2], classes)})
+                    if len(out) == 3:
+                        break
+                return out
+    return []
 
 
 async def _via_railheads(origin_stations: list[logic.Station], destination: str, classes: list[str] | None,

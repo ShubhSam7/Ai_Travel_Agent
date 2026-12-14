@@ -175,3 +175,25 @@ async def test_short_road_trip_is_a_daytime_bus_not_a_sleeper(monkeypatch):
     opts = await _options(monkeypatch, "Pathankot Cantt (PTKC)", road_km=66)
     bus = next(l for o in opts for l in o.legs if o.legs == [l] and l.mode is Mode.bus)
     assert bus.operator == "ordinary" and "daytime" in bus.notes and "sleeper" not in bus.notes.lower()
+
+
+async def test_hub_route_is_door_to_door_with_a_station_change(monkeypatch):
+    kaziranga = Place("Kaziranga", 26.589, 93.408, "Assam", "IN")
+    t1 = Leg(mode=Mode.train, from_place="Lalitpur (LAR)", to_place="Aishbagh (ASH)", duration_min=427, depart="08:13",
+             cost=CostBand(low_inr=500, high_inr=700), operator="12107 Sitapur SF Express",
+             notes="Arrives 15:20 · classes: SL, 3A · live timetable (RailRadar)").model_dump()
+    t2 = Leg(mode=Mode.train, from_place="Lucknow (LKO)", to_place="Furkating Jn (FKG)", duration_min=2300, depart="17:40",
+             cost=CostBand(low_inr=800, high_inr=1100), operator="15910 Avadh Assam Express",
+             notes="Arrives 08:00 (+2 day) · classes: SL, 3A · live timetable (RailRadar)").model_dump()
+
+    async def trains_between(*a, **k):
+        return {"trains": [], "origin_stations": ["Lalitpur (LAR)"], "destination_stations": ["Furkating Jn (FKG)"],
+                "via_hubs": [{"hub": "Lucknow (LKO)", "wait_min": 140, "long_wait": False, "total_min": 2867, "trains": [t1, t2]}]}
+
+    monkeypatch.setattr(planner.rail, "trains_between", trains_between)
+    monkeypatch.setattr(planner.geo, "road_route", _fake_road())
+    opts = await planner.transport_options("Lalitpur", LALITPUR, "Kaziranga", kaziranga, 3)
+    hub = next(o for o in opts if any(l.operator == "Change trains" for l in o.legs))
+    assert [l.mode for l in hub.legs] == [Mode.train, Mode.walk, Mode.train, Mode.bus]
+    wait = hub.legs[1]
+    assert wait.duration_min == 140 and "change stations: Aishbagh → Lucknow" in wait.notes

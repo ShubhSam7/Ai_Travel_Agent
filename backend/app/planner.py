@@ -147,11 +147,38 @@ async def transport_options(origin: str, origin_p: Place, dest: str, dest_p: Pla
         _late_arrival(train, lm)
         return RouteOption(label="train", legs=[x for x in (fm, train, lm) if x])
 
+    async def hub_option(v: dict, from_fallback: str | None, to_fallback: str | None) -> RouteOption | None:
+        t1, t2 = _leg(v["trains"][0]), _leg(v["trains"][1])
+        hub = v["hub"]
+        w = v["wait_min"]
+        arrive_at, leave_from = t1.to_place, t2.from_place
+        notes = f"Wait {w // 60} h {w % 60:02d} min at {hub.rsplit(' (', 1)[0]}"
+        if _code(arrive_at) != _code(leave_from):  # same city, different terminal (Aishbagh → Gomti Nagar)
+            a_st, b_st = rail.src().get(_code(arrive_at) or ""), rail.src().get(_code(leave_from) or "")
+            km = (f" (~{haversine_km(a_st.lat, a_st.lon, b_st.lat, b_st.lon) * 1.3:.0f} km by cab or auto)"
+                  if a_st and b_st and a_st.lat and b_st.lat else " by cab or auto")
+            notes += f" · ⚠ change stations: {arrive_at.rsplit(' (', 1)[0]} → {leave_from.rsplit(' (', 1)[0]}{km}"
+        if v.get("long_wait"):
+            notes += " · long wait: rest at the station's retiring room or a nearby hotel"
+        wait = Leg(mode=Mode.walk, from_place=arrive_at, to_place=leave_from, duration_min=w,
+                   cost=CostBand(low_inr=0, high_inr=0), operator="Change trains", notes=notes)
+        try:
+            fm = await _last_mile(_code(t1.from_place), origin_p, reverse=True, fallback_code=from_fallback)
+            lm = await _last_mile(_code(t2.to_place), dest_p, fallback_code=to_fallback)
+        except _NoStation as e:
+            log.info("dropping hub route via %s: can't place station %s", hub, e)
+            return None
+        _late_arrival(t2, lm)
+        return RouteOption(label="train", legs=[x for x in (fm, t1, wait, t2, lm) if x])
+
     for t in rail_res["trains"][:4]:
         if opt := await train_option(t, searched_to, searched_from):
             candidates.append(opt)
     for v in rail_res.get("via_railheads", [])[:2]:
         if opt := await train_option(v["trains"][0], _station(v["railhead"]), searched_from):
+            candidates.append(opt)
+    for v in rail_res.get("via_hubs", [])[:3]:  # no direct train: two trains, one change at a big junction
+        if opt := await hub_option(v, searched_from, searched_to):
             candidates.append(opt)
 
     road = await geo.road_route(origin_p, dest_p)
