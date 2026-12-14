@@ -8,3 +8,27 @@ def isolated_cache(tmp_path, monkeypatch):
     """Each test gets an empty HTTP cache so mocked responses are never shadowed by real ones."""
     monkeypatch.setattr(http, "_cache", http.Cache(tmp_path / "cache.db"))
     monkeypatch.setattr(http, "MIN_INTERVAL", {})
+
+
+@pytest.fixture(autouse=True)
+def no_geoapify(monkeypatch):
+    """Tests use mocked Overpass unless they opt in to Geoapify by setting a key."""
+    from backend.app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "geoapify_api_key", None)
+
+
+@pytest.fixture(autouse=True)
+def no_railradar(monkeypatch):
+    """No live RailRadar calls from tests unless a test sets a key."""
+    from backend.app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "railradar_api_key", None)
+
+
+@pytest.fixture(autouse=True)
+def no_ola(monkeypatch):
+    """Tests use mocked OSRM / Open-Meteo unless they set an Ola Maps key."""
+    from backend.app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "ola_maps_api_key", None)

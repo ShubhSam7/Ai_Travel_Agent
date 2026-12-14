@@ -9,7 +9,7 @@ from mcp.client.stdio import stdio_client
 SERVERS = {
     "weather": {"weather_forecast", "season_fit", "best_months"},
     "geo": {"locate", "road_route", "nearby_attractions", "destination_guide", "metro"},
-    "research": {"social_insights", "group_trips", "activity_web", "web_search"},
+    "research": {"social_insights", "reddit_tips", "group_trips", "activity_web", "web_search"},
     "stays": {"find_stays", "booking_links", "estimate_stay_cost"},
     "rail": {"search_stations", "stations_near", "trains_between"},
 }

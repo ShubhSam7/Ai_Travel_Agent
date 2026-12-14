@@ -119,7 +119,7 @@ def to_legs(src: RailSource, trains: list[dict], classes: list[str] | None = Non
     out = []
     for t in trains:
         a, b = src.get(t["from_code"]), src.get(t["to_code"])
-        km = haversine_km(a.lat, a.lon, b.lat, b.lon) * factor if a and b and a.lat and b.lat else None
+        km = t.get("km") or (haversine_km(a.lat, a.lon, b.lat, b.lon) * factor if a and b and a.lat and b.lat else None)
         avail = [c for c in CLASS_ORDER if c in (t["classes"] or "").split(",")] or ["2S"]
         if "SL" in avail or "3A" in avail:
             avail = [c for c in avail if c != "2S"]
@@ -129,13 +129,14 @@ def to_legs(src: RailSource, trains: list[dict], classes: list[str] | None = Non
         cheapest = fares.rail_fare(avail[0], km) if km else None
         arrive_day = t["d2"] - t["d1"]
         leg = Leg(
-            mode=Mode.train, from_place=f"{a.name if a else t['from_code']} ({t['from_code']})",
-            to_place=f"{b.name if b else t['to_code']} ({t['to_code']})",
+            mode=Mode.train, from_place=f"{a.name if a else t.get('from_name') or t['from_code']} ({t['from_code']})",
+            to_place=f"{b.name if b else t.get('to_name') or t['to_code']} ({t['to_code']})",
             depart=_hhmm(t["dep"]), duration_min=t["duration_min"],
             cost=cheapest or fares.rail_fare("SL", 300), operator=f"{t['num']} {t['name']}",
             booking_url=IRCTC_URL,
             notes=f"Arrives {_hhmm(t['arr'])}" + (f" (+{arrive_day} day)" if arrive_day else "")
-            + f" · classes: {', '.join(avail)} · timetable as of {src.meta.get('data_as_of')}, verify before booking",
+            + f" · classes: {', '.join(avail)} · "
+            + (t.get("source_note") or f"timetable as of {src.meta.get('data_as_of')}, verify before booking"),
         )
         out.append({**leg.model_dump(exclude_none=True), "fare_by_class": fare_by_class,
                     "approx_km": round(km) if km else None,

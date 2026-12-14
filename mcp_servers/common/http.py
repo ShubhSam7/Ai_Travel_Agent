@@ -10,7 +10,9 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import os
+import re
 import sqlite3
 import time
 from pathlib import Path
@@ -20,6 +22,20 @@ from urllib.parse import urlparse
 import httpx
 
 USER_AGENT = "ai-travel-agent/0.1 (personal learning project)"
+
+
+class _RedactKeys(logging.Filter):
+    """httpx logs every request URL at INFO; some APIs (Ola Maps, Geoapify) take their key in the URL."""
+
+    PATTERN = re.compile(r"((?:api_?key|apiKey|key)=)[^&\s\"']+", re.I)
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.msg = self.PATTERN.sub(r"\1<redacted>", record.getMessage())
+        record.args = ()
+        return True
+
+
+logging.getLogger("httpx").addFilter(_RedactKeys())
 CACHE_PATH = Path(os.getenv("CACHE_PATH", Path(__file__).resolve().parents[2] / "data" / "cache.db"))
 DAY = 86_400
 

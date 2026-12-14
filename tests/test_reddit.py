@@ -1,0 +1,106 @@
+"""Keyless Reddit module: search filtering, .json parsing, failure handling, and the Gemini prompt."""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+import requests
+
+from mcp_servers.research import logic, reddit
+
+THREAD = "https://www.reddit.com/r/JapanTravel/comments/abc123/kyoto_5_days"
+
+
+def listing(*bodies: str, kinds: tuple[str, ...] = ()) -> list:
+    kinds = kinds or ("t1",) * len(bodies)
+    return [
+        {"data": {"children": [{"data": {"title": "Kyoto in 5 days", "subreddit": "JapanTravel", "selftext": "Plan?", "score": 9}}]}},
+        {"data": {"children": [{"kind": k, "data": {"body": b, "score": 5, "author": "u1", "created_utc": 1_700_000_000,
+                                                     "permalink": f"/r/JapanTravel/comments/abc123/x/c{i}/"}}
+                               for i, (k, b) in enumerate(zip(kinds, bodies))]}},
+    ]
+
+
+class Resp:
+    def __init__(self, status: int, data=None):
+        self.status_code, self._data = status, data
+
+    def json(self):
+        return self._data
+
+
+@pytest.fixture(autouse=True)
+def no_keys(monkeypatch):
+    s = reddit.get_settings()
+    monkeypatch.setattr(s, "serpapi_api_key", None)
+    monkeypatch.setattr(s, "scrapecreators_api_key", None)
+    monkeypatch.setattr(reddit, "DELAY", 0)
+
+
+def test_search_keeps_only_threads(monkeypatch):
+    monkeypatch.setattr(reddit, "_ddg", lambda q, n: [
+        {"title": "Kyoto in 5 days : r/JapanTravel", "url": THREAD + "/?utm=1"},
+        {"title": "dup", "url": THREAD},
+        {"title": "r/JapanTravel", "url": "https://www.reddit.com/r/JapanTravel/"},
+        {"title": "Blog", "url": "https://example.com/comments/1"},
+    ])
+    assert reddit.search_reddit_urls("kyoto", 5) == [{"title": "Kyoto in 5 days", "url": THREAD}]
+
+
+def test_search_prefers_serpapi(monkeypatch):
+    monkeypatch.setattr(reddit.get_settings(), "serpapi_api_key", "k")
+    monkeypatch.setattr(reddit, "_serpapi", lambda q, k: [{"title": "S", "url": THREAD}])
+    monkeypatch.setattr(reddit, "_ddg", lambda q, n: pytest.fail("ddg should not run"))
+    assert reddit.search_reddit_urls("serp q", 5)[0]["url"] == THREAD
+
+
+def test_fetch_parses_and_skips_junk(monkeypatch):
+    seen = {}
+
+    def get(url, **kw):
+        seen.update(url=url, ua=kw["headers"]["User-Agent"], timeout=kw["timeout"])
+        return Resp(200, listing("Go to Fushimi Inari at 7am", "[deleted]", "", "more", "Skip Kinkakuji",
+                                 kinds=("t1", "t1", "t1", "more", "t1")))
+
+    monkeypatch.setattr(reddit.requests, "get", get)
+    t = reddit.fetch_reddit_thread(THREAD + "/?share=1", max_comments=10)
+    assert seen == {"url": THREAD + ".json", "ua": reddit.USER_AGENT, "timeout": 10}
+    assert (t["title"], t["subreddit"], t["selftext"]) == ("Kyoto in 5 days", "JapanTravel", "Plan?")
+    assert [c["body"] for c in t["comments"]] == ["Go to Fushimi Inari at 7am", "Skip Kinkakuji"]
+
+
+@pytest.mark.parametrize("fail", [Resp(429), Resp(403), requests.Timeout("slow")])
+def test_fetch_returns_none_on_failure(monkeypatch, fail):
+    def get(url, **kw):
+        if isinstance(fail, Exception):
+            raise fail
+        return fail
+
+    monkeypatch.setattr(reddit.requests, "get", get)
+    assert reddit.fetch_reddit_thread(THREAD.replace("abc123", f"f{id(fail)}")) is None
+
+
+def test_tips_prompt_has_sources_and_rules(monkeypatch):
+    prompts = []
+    monkeypatch.setattr(reddit, "_gemini", lambda p: prompts.append(p) or "## Must-Do\n- Nara day trip. [Source](u)")
+    t = {"title": "Kyoto", "subreddit": "JapanTravel", "url": THREAD, "selftext": "x" * 5000,
+         "comments": [{"body": "Do a Nara day trip", "score": 4}]}
+    out = reddit.extract_reddit_tips("kyoto tips", [t])
+    assert out.startswith("## Must-Do")
+    p = prompts[0]
+    assert THREAD in p and "Do a Nara day trip" in p and "[Source](url)" in p and "ONLY" in p
+    assert "x" * 1201 not in p  # post body is truncated
+    assert "no tips" in reddit.extract_reddit_tips("q", [])
+
+
+def test_planner_insights_from_threads(monkeypatch):
+    monkeypatch.setattr(reddit, "search_reddit_urls", lambda q, n: [{"title": "Gokarna", "url": THREAD}])
+    monkeypatch.setattr(reddit, "fetch_threads", lambda urls, max_comments: [{
+        "title": "Gokarna", "url": THREAD, "comments": [
+            {"body": "Stay at Om beach, the hostels there are cheap and the sunset trek to Half Moon is a must do.",
+             "score": 12, "author": "a", "created_utc": 1_700_000_000, "permalink": "/r/x/comments/1/y/c1/"},
+            {"body": "lol", "score": 50}]}])
+    ins = asyncio.run(logic.reddit_insights("Gokarna, Karnataka, test-only"))
+    assert len(ins) == 1 and ins[0].source == "reddit" and ins[0].engagement == 12
+    assert ins[0].source_url == "https://www.reddit.com/r/x/comments/1/y/c1/" and ins[0].posted == "2023-11-14"

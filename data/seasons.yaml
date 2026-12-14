@@ -121,6 +121,42 @@ state_anchors:
   Andaman and Nicobar: Port Blair
   Andaman: Port Blair
   Kashmir: Srinagar
+# Places the free geocoders get wrong or don't know: [lat, lon, state]. Checked against Ola Maps reverse geocoding.
+place_coords:
+  Dharamshala: [32.2201, 76.3201, Himachal Pradesh]   # Open-Meteo only knows UP villages by this spelling
+  Dharamsala: [32.2201, 76.3201, Himachal Pradesh]
+  Bir: [32.0440, 76.7230, Himachal Pradesh]           # Bir (paragliding); not in Open-Meteo at all
+  Bir Billing: [32.0440, 76.7230, Himachal Pradesh]
+  Coorg: [12.4244, 75.7382, Karnataka]                 # Madikeri, Kodagu's main town
+  Cherrapunji: [25.2702, 91.7322, Meghalaya]           # Sohra; Open-Meteo knows only "Cherrapunjee"
+  Sohra: [25.2702, 91.7322, Meghalaya]                 # not the Sohra in Uttar Pradesh
+# Where travellers actually take the train for hill towns whose nearest stations are only toy-train or
+# passenger halts (station codes, best first). Places not listed fall back to the nearest big junctions.
+railheads:
+  Dharamshala: [PTK]
+  Dharamsala: [PTK]
+  McLeod Ganj: [PTK]
+  Bir: [PTK]
+  Bir Billing: [PTK]
+  Palampur: [PTK]
+  Dalhousie: [PTK]
+  Khajjiar: [PTK]
+  Chamba: [PTK]
+  Manali: [CDG]
+  Kullu: [CDG]
+  Kasol: [CDG]
+  Shimla: [KLK, CDG]
+  Kasauli: [KLK]
+  Mussoorie: [DDN]
+  Rishikesh: [HW]
+  Nainital: [KGM]
+  Darjeeling: [NJP]
+  Gangtok: [NJP]
+  Ooty: [CBE]
+  Coonoor: [CBE]
+  Munnar: [AWY, ERS]
+  Coorg: [MYS]
+  Kodaikanal: [KQN]
 known_places:
   Manali: Himachal Pradesh
   Kasol: Himachal Pradesh

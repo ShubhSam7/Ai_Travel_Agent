@@ -7,11 +7,11 @@ import re
 from typing import Any
 
 from backend.app.models import Activity, CostBand, Leg, Mode
-from mcp_servers.common import fares
+from mcp_servers.common import fares, ola
 from mcp_servers.common.geocode import Place, geocode, haversine_km
 from mcp_servers.common.http import fetch_json
 from mcp_servers.common.knowledge import load_yaml
-from mcp_servers.common.osm import overpass
+from mcp_servers.common.osm import find_places
 
 OSRM_URL = "https://router.project-osrm.org/route/v1/driving/{lon1},{lat1};{lon2},{lat2}"
 WIKIVOYAGE_API = "https://en.wikivoyage.org/w/api.php"
@@ -37,6 +37,28 @@ INTEREST_TAGS: dict[str, tuple[str, list[tuple[str, list[str] | None, str | None
                                 ("free_flying:site", None, None)]),
     "food": ("food", [("amenity", ["restaurant", "cafe"], "wikidata"), ("amenity", ["restaurant", "cafe"], "cuisine")]),
 }
+
+
+# interest -> Geoapify categories. Results are then kept only if their raw OSM tags match INTEREST_TAGS,
+# so both sources mean the same thing (e.g. only notable temples, only cafes with a cuisine tag).
+GEOAPIFY_CATEGORIES: dict[str, list[str]] = {
+    "sightseeing": ["tourism.attraction", "tourism.sights.fort", "tourism.sights.castle",
+                    "tourism.sights.archaeological_site", "tourism.sights.ruines"],
+    "culture": ["entertainment.museum", "entertainment.culture.gallery", "tourism.sights.place_of_worship",
+                "tourism.sights.memorial", "tourism.sights.monastery"],
+    "trekking": ["natural.mountain"],
+    "nature": ["natural.water", "natural.mountain.cave_entrance", "natural.protected_area", "national_park",
+               "leisure.park.nature_reserve", "beach"],
+    "water": ["beach", "entertainment.water_park", "sport.dive_centre"],
+    "beach": ["beach"],
+    "adventure": ["entertainment.activity_park", "ski", "tourism.attraction"],
+    "food": ["catering.restaurant", "catering.cafe"],
+}
+
+
+def matches(tags: dict[str, str], interest: str) -> bool:
+    return any(tag in tags and (values is None or tags[tag] in values) and (extra is None or extra in tags)
+               for tag, values, extra in INTEREST_TAGS[interest][1])
 
 
 def selectors_for(interest: str) -> list[str]:
@@ -70,15 +92,19 @@ def canonical(interests: list[str]) -> list[str]:
 
 
 async def road_route(origin: Place, dest: Place) -> dict[str, Any]:
-    """Driving distance/time + cab and bus cost bands. Falls back to straight-line × 1.4 if OSRM is down."""
-    url = OSRM_URL.format(lon1=origin.lon, lat1=origin.lat, lon2=dest.lon, lat2=dest.lat)
-    try:
-        data = await fetch_json(url, params={"overview": "false"}, ttl=30 * 86_400)
-        route = data["routes"][0]
-        km, minutes, source = route["distance"] / 1000, route["duration"] / 60, "osrm"
-    except (RuntimeError, KeyError, IndexError):
-        km = haversine_km(origin.lat, origin.lon, dest.lat, dest.lon) * 1.4
-        minutes, source = km / 45 * 60, "estimate"
+    """Driving distance/time + cab and bus cost bands. Ola Maps when OLA_MAPS_API_KEY is set, else the
+    public OSRM server, else straight-line × 1.4."""
+    if found := await ola.drive(origin.lat, origin.lon, dest.lat, dest.lon):
+        (km, minutes), source = found, "ola"
+    else:
+        url = OSRM_URL.format(lon1=origin.lon, lat1=origin.lat, lon2=dest.lon, lat2=dest.lat)
+        try:
+            data = await fetch_json(url, params={"overview": "false"}, ttl=30 * 86_400)
+            route = data["routes"][0]
+            km, minutes, source = route["distance"] / 1000, route["duration"] / 60, "osrm"
+        except (RuntimeError, KeyError, IndexError):
+            km = haversine_km(origin.lat, origin.lon, dest.lat, dest.lon) * 1.4
+            minutes, source = km / 45 * 60, "estimate"
     bus_cfg = load_yaml("fares.yaml")["bus"]
     hill_states = ("Himachal", "Uttarakhand", "Sikkim", "Ladakh", "Jammu", "Meghalaya")
     hill = any(s in (dest.state or "") or s in (origin.state or "") for s in hill_states)
@@ -154,10 +180,13 @@ async def nearby_attractions(place: Place, radius_km: float, interests: list[str
     requested = canonical(interests)
     selectors = [sel for i in requested for sel in selectors_for(i)]
     osm, wiki = await asyncio.gather(
-        overpass(selectors, place.lat, place.lon, int(radius_km * 1000), limit=400),
+        find_places([GEOAPIFY_CATEGORIES[i] for i in requested], selectors, place.lat, place.lon,
+                    int(radius_km * 1000), overpass_limit=400),
         wiki_places(place, radius_km), return_exceptions=True)
     candidates: list[tuple[int, float, Activity]] = []
     for f in (osm if isinstance(osm, list) else []):
+        if not any(matches(f.tags, i) for i in requested):  # Geoapify categories are broader than our tags
+            continue
         dist = haversine_km(place.lat, place.lon, f.lat, f.lon)
         notable = 1 if ("wikidata" in f.tags or "wikipedia" in f.tags) else 0
         candidates.append((notable, -dist, Activity(
@@ -222,9 +251,10 @@ async def metro_info(place: Place, radius_km: float = 20) -> "MetroInfo":
     city = place.name
     known = load_yaml("metro.yaml")["systems"].get(city.lower(), [])
     try:
-        feats = await overpass(
+        feats = await find_places(
+            [["public_transport.subway", "public_transport.light_rail", "public_transport.monorail"]],
             [f'[route~"^({"|".join(METRO_ROUTES)})$"]', f'[railway=station][station~"^({"|".join(METRO_ROUTES)})$"]'],
-            place.lat, place.lon, int(radius_km * 1000), limit=400, timeout=8, retries=1,  # detail only: fail fast
+            place.lat, place.lon, int(radius_km * 1000), overpass_limit=400, timeout=8, retries=1,  # detail only: fail fast
         )
     except RuntimeError:
         feats = None
@@ -241,7 +271,7 @@ async def metro_info(place: Place, radius_km: float = 20) -> "MetroInfo":
                 lines.append(label)
             if net := f.tags.get("network:en") or f.tags.get("network"):
                 systems.add(net)
-        elif f.tags.get("railway") == "station":
+        elif f.tags.get("railway") == "station" or f.tags.get("station") in METRO_ROUTES:
             stations += 1
     has = bool(lines or stations >= 3 or known)
     note = None

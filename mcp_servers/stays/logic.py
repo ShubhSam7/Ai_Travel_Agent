@@ -1,4 +1,4 @@
-"""Stays from OpenStreetMap + price bands + booking-site deep links.
+"""Stays from OpenStreetMap (via Geoapify, or Overpass) + price bands + booking-site deep links.
 
 No free, ToS-compliant API exists for Airbnb/Booking inventory, so we list real places from OSM
 and hand the user pre-filled search links for live prices.
@@ -12,7 +12,7 @@ from urllib.parse import quote, urlencode
 from backend.app.models import CostBand, Stay, StayKind
 from mcp_servers.common import fares
 from mcp_servers.common.geocode import Place, haversine_km
-from mcp_servers.common.osm import overpass
+from mcp_servers.common.osm import find_places
 
 OSM_KIND = {
     "hostel": StayKind.hostel,
@@ -41,7 +41,11 @@ def classify(tags: dict[str, str]) -> tuple[StayKind, str]:
 
 async def find_stays(place: Place, radius_km: float, kinds: list[str] | None, peak: bool, limit: int) -> list[Stay]:
     wanted = {StayKind(k) for k in kinds} if kinds else None
-    feats = await overpass([f'[tourism~"^({"|".join(OSM_KIND)})$"]'], place.lat, place.lon, int(radius_km * 1000), limit=300)
+    # Three Geoapify calls (20 nearest each) so hotels don't crowd hostels, homestays and camps out.
+    groups = [["accommodation.hotel", "accommodation.motel"], ["accommodation.hostel", "accommodation.guest_house"],
+              ["accommodation.apartment", "accommodation.chalet", "camping.camp_site"]]
+    feats = await find_places(groups, [f'[tourism~"^({"|".join(OSM_KIND)})$"]'], place.lat, place.lon,
+                              int(radius_km * 1000), overpass_limit=300)
     ranked, seen = [], set()
     for f in feats:
         if f.name.lower() in seen:  # same place mapped as both a point and a building outline

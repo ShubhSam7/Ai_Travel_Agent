@@ -5,11 +5,13 @@ Run: uv run python -m mcp_servers.research.server
 
 from __future__ import annotations
 
+import asyncio
+
 from mcp.server.mcpserver import MCPServer
 
-from . import logic
+from . import logic, reddit
 
-mcp = MCPServer("research", instructions="Traveller knowledge for Indian destinations: Reddit (official API), Instagram and X posts, joinable group trips, and web results per interest. Social calls cost API credits and are cached for 30 days.")
+mcp = MCPServer("research", instructions="Traveller knowledge for Indian destinations: Reddit (keyless search + public threads, summarised by Gemini), Instagram and X posts, joinable group trips, and web results per interest. Social calls cost API credits and are cached for 30 days.")
 
 
 @mcp.tool()
@@ -18,6 +20,14 @@ async def social_insights(place: str) -> dict:
     each with source link, author, likes/upvotes and date."""
     res = await logic.social_insights(place)
     return {k: [i.model_dump(exclude_none=True) for i in v] for k, v in res.items()} | {"credits_remaining": logic._credits["remaining"]}
+
+
+@mcp.tool()
+async def reddit_tips(query: str, max_threads: int = 4) -> dict:
+    """Search Reddit for `query` (e.g. "5 day Kyoto itinerary tips"), read the top threads and return
+    Gemini-written tips grouped as Must-Do / Food & Neighborhoods / Logistics & Transit / Mistakes to Avoid.
+    Every tip ends with its [Source](thread url); nothing is added that the threads don't say."""
+    return await asyncio.to_thread(reddit.reddit_tips, query, max_threads)
 
 
 @mcp.tool()

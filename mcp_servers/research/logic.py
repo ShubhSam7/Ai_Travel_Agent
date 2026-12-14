@@ -1,4 +1,4 @@
-"""Local knowledge from people who've been there: Reddit (official API via PRAW), Instagram and X
+"""Local knowledge from people who've been there: Reddit (keyless, see reddit.py), Instagram and X
 (ScrapeCreators, no account login), plus free web search (DuckDuckGo) for group trips and activities.
 
 Credits: ScrapeCreators charges ~1 credit per call. Every call is cached for 30 days and skipped
@@ -21,6 +21,8 @@ import httpx
 from backend.app.config import get_settings
 from backend.app.models import GroupTrip, Insight, InsightType, WebFind
 from mcp_servers.common.http import USER_AGENT, PermanentError, cache, fetch_json
+
+from . import reddit
 
 log = logging.getLogger("research")
 SC_BASE = "https://api.scrapecreators.com"
@@ -184,78 +186,36 @@ async def x_insights(place: str, limit: int = 5) -> list[Insight]:
     return sorted(out, key=lambda i: -(i.engagement or 0))[:limit]
 
 
-# ------------------------------------------------------------------ Reddit (official API first)
+# ------------------------------------------------------------------ Reddit (keyless: search + public .json)
 
-SUBREDDITS = "IndiaTravel+india+travel+solotravel+backpacking+bangalore+mumbai+pune+delhi+Kerala+goa+HimachalPradesh+Uttarakhand"
-
-
-def _praw_search(place: str, limit_posts: int, limit_comments: int) -> list[dict]:
-    import praw  # local import: optional dependency path
-
-    s = get_settings()
-    reddit = praw.Reddit(client_id=s.reddit_client_id, client_secret=s.reddit_client_secret,
-                         user_agent=s.reddit_user_agent, check_for_async=False)
-    reddit.read_only = True
-    rows: list[dict] = []
+def _reddit_rows(place: str) -> list[dict]:
     name = place.split(",")[0].strip()
-    for sub in reddit.subreddit(SUBREDDITS).search(f'"{name}"', sort="relevance", time_filter="all", limit=limit_posts):
-        if sub.score < 3:
-            continue
-        sub.comment_sort = "top"
-        sub.comments.replace_more(limit=0)
-        for c in sub.comments[: limit_comments * 3]:
-            if c.score >= 2 and len(c.body) > 60:
-                rows.append({"text": c.body, "score": c.score, "url": f"https://www.reddit.com{c.permalink}",
-                             "author": str(c.author) if c.author else None,
-                             "posted": dt.datetime.fromtimestamp(c.created_utc, dt.UTC).date().isoformat(),
-                             "thread": sub.title})
+    found = reddit.search_reddit_urls(f"{name} trip tips", 3)
+    rows = []
+    for t in reddit.fetch_threads([f["url"] for f in found], max_comments=8):
+        for c in t["comments"]:
+            if len(c["body"]) > 60 and (c.get("score") or 0) >= 1:
+                posted = dt.datetime.fromtimestamp(c["created_utc"], dt.UTC).date().isoformat() if c.get("created_utc") else None
+                link = f"https://www.reddit.com{c['permalink']}" if c.get("permalink") else t["url"]
+                rows.append({"text": c["body"], "score": c.get("score"), "url": link, "author": c.get("author"),
+                             "posted": posted, "thread": t["title"]})
     return rows
 
 
 async def reddit_insights(place: str, limit: int = 6) -> list[Insight]:
-    s = get_settings()
-    key = f"reddit:{place.lower()}"
+    key = f"reddit2:{place.lower()}"
     rows = _cached(key)
     if rows is None:
-        rows = []
-        if s.reddit_client_id and s.reddit_client_secret:
-            try:
-                rows = await asyncio.to_thread(_praw_search, place, 4, 4)
-            except Exception as e:  # bad creds, API policy change, network
-                log.warning("PRAW search failed: %s", e)
-        if not rows:  # fallback: free web search finds threads (their snippets are real replies)…
-            threads = [r for r in await web_search(f"site:reddit.com {place.split(',')[0]} trip tips", 6)
-                       if "/comments/" in r["href"]]
-            for t in threads[:4]:
-                if len(t.get("body", "")) > 80:
-                    rows.append({"text": t["body"], "score": None, "url": t["href"], "author": None, "posted": None,
-                                 "thread": t["title"]})
-            if threads:  # …and ScrapeCreators reads the top thread's comments (1 credit)
-                data = await _sc("/v1/reddit/post/comments", {"url": threads[0]["href"], "sort": "top", "trim": "true"})
-                for c in _flatten((data or {}).get("comments", [])):
-                    body = c.get("body") or ""
-                    if len(body) > 60 and (_num(c.get("score")) or 0) >= 1:
-                        rows.append({"text": body, "score": _num(c.get("score")),
-                                     "url": threads[0]["href"].rstrip("/") + f"/{c.get('id', '')}/",
-                                     "author": c.get("author"), "posted": (c.get("created_at_iso") or "")[:10] or None,
-                                     "thread": threads[0]["title"]})
+        try:
+            rows = await asyncio.to_thread(_reddit_rows, place)
+        except Exception as e:  # search engine or network down: carry on without Reddit
+            log.warning("reddit research failed for %s: %s", place, e)
+            rows = []
         _store(key, rows, MONTH if rows else 86_400)
     out = [Insight(type=classify(r["text"]), place=place, text=clean(r["text"]), source="reddit", source_url=r["url"],
                    author=r.get("author"), engagement=r.get("score"), posted=r.get("posted"))
            for r in rows if TRAVEL_WORDS.search(r["text"]) and looks_like_tip(r["text"])]
     return dedupe(sorted(out, key=lambda i: -(i.engagement if i.engagement is not None else 0.5)))[:limit]
-
-
-def _flatten(comments: list[dict]) -> list[dict]:
-    out = []
-    for c in comments or []:
-        out.append(c)
-        rep = c.get("replies")
-        if isinstance(rep, dict):
-            rep = (rep.get("data") or {}).get("children") or rep.get("comments") or []
-        if isinstance(rep, list):
-            out.extend(_flatten([r.get("data", r) for r in rep if isinstance(r, dict)]))
-    return out
 
 
 # ------------------------------------------------------------------ free web search

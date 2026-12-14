@@ -13,7 +13,7 @@ dependencies = [
     "mcp>=2.3",
     "pyyaml>=6.0",
     "ddgs>=9.16.1",
-    "praw>=8.0.3",
+    "langgraph>=1.0",
 ]
 
 [dependency-groups]
