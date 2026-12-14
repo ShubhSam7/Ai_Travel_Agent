@@ -2,11 +2,13 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useEffect } from "react";
 
 import type { TripRequest } from "@/shared/api/types";
 import { Badge } from "@/shared/ui/Badge";
 import { Section } from "@/shared/ui/Section";
 import { inr, inrRange, niceDate } from "@/shared/lib/format";
+import { ensureTrip } from "@/shared/lib/myTrips";
 import { usePlan } from "../api/planApi";
 import { seasonTone } from "../model/display";
 import { AiSummary } from "./AiSummary";
@@ -31,6 +33,10 @@ function requestDays(req: TripRequest): number | string {
 
 export function PlanView({ slug }: { slug: string }) {
   const { record, events, error } = usePlan(slug);
+  const req0 = record?.request;
+  useEffect(() => {
+    if (req0) ensureTrip(slug, req0); // opened from a link: show it in My Trips too
+  }, [slug, req0]);
 
   if (error) {
     return (

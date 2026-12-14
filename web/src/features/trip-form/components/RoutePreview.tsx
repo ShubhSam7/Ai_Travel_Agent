@@ -18,7 +18,6 @@ export interface PreviewPoint {
 const LAYERS: { key: string; label: string; style?: OlaStyle; note?: string }[] = [
   { key: "terrain", label: "Terrain", style: "default-earth-standard" },
   { key: "map", label: "Map", style: "default-dark-standard-low-poi" },
-  { key: "satellite", label: "Satellite", note: "Ola Maps has no satellite imagery on its free tiles" },
 ];
 const INDIA: L.LatLngTuple = [22.6, 80.5];
 

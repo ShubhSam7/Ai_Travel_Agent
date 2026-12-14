@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { Chip } from "@/shared/ui/Chip";
 import { Icon } from "@/shared/ui/Icon";
+import { rememberTrip } from "@/shared/lib/myTrips";
 import { useSessionState } from "@/shared/lib/useSessionState";
 import { createPlan, fetchPlanRequest, fetchSuggestions, type Suggestion } from "../api/tripApi";
 import {
@@ -146,7 +147,9 @@ export function TripForm() {
     setUnknown([]);
     setSubmitting(true);
     try {
-      const { slug } = await createPlan(toRequest(f));
+      const req = toRequest(f);
+      const { slug } = await createPlan(req);
+      rememberTrip(slug, req);
       router.push(`/p/${slug}`);
     } catch (err) {
       const found = err instanceof ApiError ? (err.data?.unknown as UnknownPlace[] | undefined) : undefined;

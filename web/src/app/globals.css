@@ -72,14 +72,6 @@ h1, h2, h3 { line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
 .topnav__tab--on { color: var(--accent); border-bottom-color: var(--accent); }
 .topbar__right { display: flex; align-items: center; gap: 10px; flex: none; margin-left: auto; }
 .topnav + .topbar__right { margin-left: 0; }
-.avatar { position: relative; }
-.avatar__btn { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 2px; border-radius: 999px; }
-.avatar__img { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); border: 1px solid var(--border-strong); color: var(--text); font-weight: 600; font-size: 0.8rem; }
-.avatar__menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 210px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 6px; display: grid; z-index: 1100; }
-.avatar__menu button { text-align: left; background: none; border: 0; color: var(--text); font: inherit; font-size: 0.88rem; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
-.avatar__menu button:hover { background: var(--surface-3); }
-.avatar__who { margin: 0; padding: 8px 10px; display: grid; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 4px; font-size: 0.88rem; }
-.avatar__who span { color: var(--faint); font-size: 0.78rem; }
 
 .sidenav {
   position: fixed; top: var(--topbar-h); left: 0; bottom: 0; width: var(--side-w); z-index: 900;
@@ -502,3 +494,15 @@ input:disabled { opacity: 0.7; }
   .chain__arrow { display: none; }
   .preview__summary { flex-direction: column; align-items: flex-start; }
 }
+
+/* ---------- My Trips ---------- */
+.trips { display: grid; gap: 20px; max-width: 900px; margin: 0 auto; }
+.trips__empty { display: grid; gap: 12px; justify-items: start; }
+.trips__empty p { margin: 0; }
+.trips__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.trip { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.card.trip + .card.trip { margin-top: 0; }
+.trip:hover { border-color: var(--border-strong); }
+.trip__link { flex: 1; min-width: 0; display: grid; gap: 3px; color: inherit; text-decoration: none; }
+.trip__title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip__meta { color: var(--muted); font-size: 0.86rem; }
