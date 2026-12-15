@@ -123,3 +123,15 @@ async def test_tips_come_from_search_snippets_when_reddit_cant_be_read(monkeypat
     tips = await logic.reddit_insights("Jibhi, Himachal Pradesh")
     assert [t.source_url for t in tips] == ["https://www.reddit.com/r/india_tourism/comments/abc/visited"]
     assert tips[0].text.startswith("Everything around Shoja") and tips[0].source == "reddit"  # date prefix stripped
+
+
+async def test_snippets_also_used_when_threads_have_no_usable_comments(monkeypatch):
+    from mcp_servers.research import logic
+
+    found = [{"title": "Kasol tips", "url": "https://www.reddit.com/r/x/comments/k1/kasol",
+              "snippet": "Don't stay in Kasol itself. Stay in Chalal and walk to Kasol, then go to Barshaini for the Kheerganga trek."}]
+    thread = {"title": "Kasol tips", "url": found[0]["url"], "comments": [{"body": "lol", "score": 5}]}
+    monkeypatch.setattr(logic.reddit, "search_reddit_urls", lambda q, n=5: found)
+    monkeypatch.setattr(logic.reddit, "fetch_threads", lambda urls, max_comments=10: [thread])
+    tips = await logic.reddit_insights("Kasol, Himachal Pradesh")
+    assert len(tips) == 1 and tips[0].text.startswith("Don't stay in Kasol")

@@ -209,22 +209,20 @@ def _snippet_rows(found: list[dict]) -> list[dict]:
 def _reddit_rows(place: str) -> list[dict]:
     name = place.split(",")[0].strip()
     found = reddit.search_reddit_urls(f"{name} trip tips", 5)
-    threads = reddit.fetch_threads([f["url"] for f in found[:3]], max_comments=8)
-    if not threads:
-        return _snippet_rows(found)
     rows = []
-    for t in threads:
+    for t in reddit.fetch_threads([f["url"] for f in found[:3]], max_comments=8):
         for c in t["comments"]:
             if len(c["body"]) > 60 and (c.get("score") or 0) >= 1:
                 posted = dt.datetime.fromtimestamp(c["created_utc"], dt.UTC).date().isoformat() if c.get("created_utc") else None
                 link = f"https://www.reddit.com{c['permalink']}" if c.get("permalink") else t["url"]
                 rows.append({"text": c["body"], "score": c.get("score"), "url": link, "author": c.get("author"),
                              "posted": posted, "thread": t["title"]})
-    return rows
+    # Threads unreadable (blocked) or with no usable comments: the search engine's excerpts still help.
+    return rows or _snippet_rows(found)
 
 
 async def reddit_insights(place: str, limit: int = 6) -> list[Insight]:
-    key = f"reddit3:{place.lower()}"  # v3: search-snippet fallback
+    key = f"reddit4:{place.lower()}"  # v4: search-snippet fallback
     rows = _cached(key)
     if rows is None:
         try:
