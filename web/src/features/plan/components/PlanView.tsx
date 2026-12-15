@@ -173,7 +173,10 @@ export function PlanView({ slug }: { slug: string }) {
         </Section>
       )}
 
-      {stops.map((s, i) => <StopSection key={s.name} stop={s} index={i} multi={multi} />)}
+      {stops.map((s, i) => (
+        <StopSection key={s.name} stop={s} index={i} multi={multi}
+                     save={{ slug, tripTitle: [plan.request.origin, ...stops.map((x) => x.name)].map((n) => n.split(",")[0]).join(" → ") }} />
+      ))}
 
       <Section id="group-trips" title="Join a group trip">
         <GroupTrips trips={plan.group_trips ?? []} budgetPerPerson={budgetPP} />

@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
-    "check": "npm run typecheck && npm run check:boundaries && npm run build && npm run check:bundle"
+    "check": "npm run typecheck && npm run check:boundaries && npm test && npm run build && npm run check:bundle",
+    "test": "vitest run"
   },
   "dependencies": {
     "leaflet": "1.9.4",
@@ -22,6 +23,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
   }
 }

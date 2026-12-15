@@ -15,11 +15,12 @@ const PLAN_SIDE: { label: string; icon: IconName; anchor: string }[] = [
   { label: "Stays", icon: "stays", anchor: "stop-1" },
   { label: "Transports", icon: "transport", anchor: "travel" },
   { label: "Activities", icon: "activities", anchor: "itinerary" },
-  { label: "Budget", icon: "budget", anchor: "budget" },
 ];
 const APP_SIDE: { label: string; icon: IconName; href: string }[] = [
   { label: "Planner", icon: "overview", href: "/" },
   { label: "My Trips", icon: "routes", href: "/trips" },
+  { label: "Stays", icon: "stays", href: "/stays" },
+  { label: "Budget", icon: "budget", href: "/budget" },
 ];
 
 /** "+ Create New Trip": forget the saved form and conversation (kept per tab in sessionStorage) and start fresh. */
@@ -35,6 +36,7 @@ function startNewTrip() {
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const onPlan = path.startsWith("/p/");
+  const slug = onPlan ? path.split("/")[2] : "";
 
   return (
     <div className="shell">
@@ -48,7 +50,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link href="/" className={`topnav__tab${path === "/" ? " topnav__tab--on" : ""}`} aria-current={path === "/" ? "page" : undefined}>Planner</Link>
           <Link href="/trips" className={`topnav__tab${path === "/trips" || onPlan ? " topnav__tab--on" : ""}`}
                 aria-current={path === "/trips" ? "page" : undefined}>My Trips</Link>
-          {onPlan && <a href="#budget" className="topnav__tab">Budget</a>}
+          <Link href="/stays" className={`topnav__tab${path === "/stays" ? " topnav__tab--on" : ""}`}
+                aria-current={path === "/stays" ? "page" : undefined}>Saved Stays</Link>
+          <Link href={onPlan ? `/budget?trip=${slug}` : "/budget"} className={`topnav__tab${path === "/budget" ? " topnav__tab--on" : ""}`}
+                aria-current={path === "/budget" ? "page" : undefined}>Budget</Link>
         </nav>
         <div className="topbar__right">
           <span className="pill pill--muted topbar__data">India · free open data</span>
@@ -60,12 +65,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav className="sidenav no-print" aria-label="Sections">
         {onPlan
-          ? PLAN_SIDE.map((s, i) => (
-              <a key={s.label} href={`#${s.anchor}`} className={`sidenav__item${i === 0 ? " sidenav__item--on" : ""}`}>
-                <Icon name={s.icon} size={20} />
-                <span>{s.label}</span>
-              </a>
-            ))
+          ? [
+              ...PLAN_SIDE.map((s, i) => (
+                <a key={s.label} href={`#${s.anchor}`} className={`sidenav__item${i === 0 ? " sidenav__item--on" : ""}`}>
+                  <Icon name={s.icon} size={20} />
+                  <span>{s.label}</span>
+                </a>
+              )),
+              <Link key="Budget" href={`/budget?trip=${slug}`} className="sidenav__item">
+                <Icon name="budget" size={20} />
+                <span>Budget</span>
+              </Link>,
+            ]
           : APP_SIDE.map((s) => (
               <Link key={s.label} href={s.href} className={`sidenav__item${path === s.href ? " sidenav__item--on" : ""}`}
                     aria-current={path === s.href ? "page" : undefined}>

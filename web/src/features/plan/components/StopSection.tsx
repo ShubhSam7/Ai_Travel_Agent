@@ -8,7 +8,12 @@ import { StayList } from "./StayList";
 import { ThingsToDo } from "./ThingsToDo";
 import { WebFinds } from "./WebFinds";
 
-export function StopSection({ stop, index, multi }: { stop: StopPlan; index: number; multi: boolean }) {
+export function StopSection({ stop, index, multi, save }: {
+  stop: StopPlan;
+  index: number;
+  multi: boolean;
+  save?: { slug: string; tripTitle: string };
+}) {
   const short = stop.name.split(",")[0];
   return (
     <section id={`stop-${index + 1}`} className="section stop">
@@ -46,7 +51,7 @@ export function StopSection({ stop, index, multi }: { stop: StopPlan; index: num
       <SocialTips insights={stop.insights} />
 
       <h3 className="sub">Where to stay in {short}</h3>
-      <StayList stays={stop.stays} picked={stop.stay_pick} links={stop.booking_links} />
+      <StayList stays={stop.stays} picked={stop.stay_pick} links={stop.booking_links} save={save && { ...save, city: stop.name }} />
     </section>
   );
 }
