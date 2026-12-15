@@ -92,7 +92,9 @@ a.sidenav__item:hover { background: var(--surface-3); color: var(--text); }
 .card + .card { margin-top: 16px; }
 .empty { color: var(--muted); padding: 12px 0; }
 .stack { display: grid; gap: 12px; }
-.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
+.grid > *, .gtrip, .stay { min-width: 0; }
+.gtrip, .stay { grid-template-columns: minmax(0, 1fr); }
 
 /* ---------- buttons, chips, badges, inputs ---------- */
 .btn {
@@ -113,7 +115,7 @@ a.sidenav__item:hover { background: var(--surface-3); color: var(--text); }
 .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.85rem; font-weight: 500; cursor: pointer; }
 .chip:hover { border-color: var(--border-strong); color: var(--text); }
 .chip--on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
-.badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--surface-2); border: 1px solid var(--border); white-space: nowrap; }
+.badge { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; padding: 3px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--surface-2); border: 1px solid var(--border); white-space: nowrap; }
 .badge--good { background: var(--good-soft); color: var(--good); border-color: rgba(16, 185, 129, 0.3); }
 .badge--warn { background: var(--warn-soft); color: var(--warn); border-color: rgba(245, 158, 11, 0.3); }
 .badge--bad { background: var(--bad-soft); color: var(--bad); border-color: rgba(248, 113, 113, 0.3); }

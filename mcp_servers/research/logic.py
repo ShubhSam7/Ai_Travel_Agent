@@ -233,13 +233,17 @@ def _ddg(query: str, n: int) -> list[dict]:
             return []
 
 
+def _is_web_url(url: str | None) -> bool:
+    """Search engines sometimes return their own relative redirect paths ("/go/v1/…"): not a site we can link to."""
+    return bool(url) and urlparse(url).scheme in ("http", "https") and bool(urlparse(url).hostname)
+
+
 async def web_search(query: str, n: int = 8) -> list[dict]:
     key = f"ddg:{query.lower()}:{n}"
-    if (hit := _cached(key)) is not None:
-        return hit
-    rows = await asyncio.to_thread(_ddg, query, n)
-    _store(key, rows, WEEK if rows else 3600)
-    return rows
+    if (hit := _cached(key)) is None:
+        hit = await asyncio.to_thread(_ddg, query, n)
+        _store(key, hit, WEEK if hit else 3600)
+    return [r for r in hit if _is_web_url(r.get("href"))]  # also cleans results cached before this check
 
 
 PRICE_RE = re.compile(r"(?:₹|rs\.?|inr)\s?([1-9]\d{0,2}(?:,\d{2,3})+|[1-9]\d{2,5})(?!\d)", re.I)

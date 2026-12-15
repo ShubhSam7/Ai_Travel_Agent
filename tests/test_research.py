@@ -79,3 +79,13 @@ def test_noise_filters():
     assert r.looks_like_tip("Go to Kudle beach for sunset, shacks there cost about 800 a night")
     assert r.BLOG_WORDS.search("Solo Trip to Karnataka: Gokarna, Hampi and Real Costs 2026")
     assert not r.BLOG_WORDS.search("Gokarna Backpacking Trip 2N/3D | Bhatakna")
+
+
+async def test_web_search_drops_relative_redirect_links(monkeypatch):
+    from mcp_servers.research import logic
+
+    rows = [{"title": "Tawang group trip", "href": "/go/v1/Afi8jFkZDNWSayEi2AG7", "body": ""},
+            {"title": "Tawang backpacking batch", "href": "https://example-treks.in/tawang", "body": ""}]
+    monkeypatch.setattr(logic, "_ddg", lambda q, n: rows)
+    out = await logic.web_search("tawang group trip")
+    assert [r["href"] for r in out] == ["https://example-treks.in/tawang"]
