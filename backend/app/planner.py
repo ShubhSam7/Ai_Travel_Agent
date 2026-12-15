@@ -20,6 +20,7 @@ from backend.app.models import (
     Activity, CostBand, DayPlan, GroupTrip, Insight, InsightType, Leg, MetroInfo, Mode, RouteOption,
     SeasonVerdict, Stay, StayKind, StopPlan, StopRequest, TravelLeg, TripPlan, TripRequest, WebFind,
 )
+from mcp_servers.common import flights
 from mcp_servers.common.geocode import Place, geocode, haversine_km
 from mcp_servers.common.knowledge import load_yaml
 from mcp_servers.geo import logic as geo
@@ -102,10 +103,14 @@ async def _last_mile(station_code: str | None, dest: Place, reverse: bool = Fals
         rail.src().get(fallback_code) if fallback_code else None)
     if not st or st.lat is None:
         raise _NoStation(station_code)
-    if haversine_km(st.lat, st.lon, dest.lat, dest.lon) < 3:
-        return None
     st_place = Place(st.name, st.lat, st.lon, st.state, "IN")
-    a, b = (dest, st_place) if reverse else (st_place, dest)
+    return await _road_leg(dest, st_place) if reverse else await _road_leg(st_place, dest)
+
+
+async def _road_leg(a: Place, b: Place) -> Leg | None:
+    """Cab (or bus over 60 km) between a station/airport and a place; None within 3 km."""
+    if haversine_km(a.lat, a.lon, b.lat, b.lon) < 3:
+        return None
     r = await geo.road_route(a, b)
     km = r["distance_km"]
     use_bus = km > 60 and r["bus_options"]
@@ -182,6 +187,12 @@ async def transport_options(origin: str, origin_p: Place, dest: str, dest_p: Pla
             candidates.append(opt)
 
     road = await geo.road_route(origin_p, dest_p)
+    if fe := flights.estimate(origin_p, dest_p, on, travelers, road_km=road["distance_km"]):
+        fly = Leg(mode=Mode.flight, from_place=fe.origin.label, to_place=fe.dest.label, duration_min=fe.minutes,
+                  cost=fe.cost, operator=f"Flight {fe.origin.code} → {fe.dest.code}" + (" (1 stop)" if fe.stops else ""),
+                  booking_url=fe.booking_url, notes=fe.notes)
+        to_air, from_air = await _road_leg(origin_p, fe.origin.place), await _road_leg(fe.dest.place, dest_p)
+        candidates.append(RouteOption(label="flight", legs=[x for x in (to_air, fly, from_air) if x]))
     if road["bus_options"] and road["distance_km"] < 1200:
         overnight = road["distance_km"] > 350
         bus = _leg(road["bus_options"][-1 if overnight else 0])
@@ -210,7 +221,7 @@ async def transport_options(origin: str, origin_p: Place, dest: str, dest_p: Pla
     if fastest is not cheapest:
         picked["Fastest"] = fastest
     comfort = min((o for o in candidates if o is not cheapest and o is not fastest
-                   and (o.label == "cab" or any("2A" in (l.notes or "") or "3A" in (l.notes or "") for l in o.legs))),
+                   and (o.label in ("cab", "flight") or any("2A" in (l.notes or "") or "3A" in (l.notes or "") for l in o.legs))),
                   key=total_minutes, default=None)
     if comfort:
         picked["Comfort"] = comfort

@@ -1,0 +1,64 @@
+# Indian airports with scheduled flights, for rough flight options (no live flight data).
+# tier: 3 = big hub (non-stop to most cities), 2 = busy city airport, 1 = small/regional (often via a hub).
+# Coordinates are approximate (about 1 km), enough to pick the nearest airport and estimate road legs.
+- {code: DEL, name: Delhi, lat: 28.556, lon: 77.100, tier: 3}
+- {code: BOM, name: Mumbai, lat: 19.089, lon: 72.868, tier: 3}
+- {code: BLR, name: Bengaluru, lat: 13.199, lon: 77.706, tier: 3}
+- {code: MAA, name: Chennai, lat: 12.990, lon: 80.169, tier: 3}
+- {code: CCU, name: Kolkata, lat: 22.654, lon: 88.447, tier: 3}
+- {code: HYD, name: Hyderabad, lat: 17.240, lon: 78.429, tier: 3}
+- {code: AMD, name: Ahmedabad, lat: 23.077, lon: 72.635, tier: 2}
+- {code: PNQ, name: Pune, lat: 18.582, lon: 73.920, tier: 2}
+- {code: GOI, name: Goa (Dabolim), lat: 15.381, lon: 73.831, tier: 2}
+- {code: GOX, name: Goa (Mopa), lat: 15.731, lon: 73.861, tier: 2}
+- {code: COK, name: Kochi, lat: 10.152, lon: 76.402, tier: 2}
+- {code: TRV, name: Thiruvananthapuram, lat: 8.482, lon: 76.920, tier: 2}
+- {code: GAU, name: Guwahati, lat: 26.106, lon: 91.586, tier: 2}
+- {code: JAI, name: Jaipur, lat: 26.824, lon: 75.812, tier: 2}
+- {code: LKO, name: Lucknow, lat: 26.761, lon: 80.889, tier: 2}
+- {code: IXC, name: Chandigarh, lat: 30.673, lon: 76.788, tier: 2}
+- {code: SXR, name: Srinagar, lat: 33.987, lon: 74.774, tier: 2}
+- {code: BBI, name: Bhubaneswar, lat: 20.244, lon: 85.818, tier: 2}
+- {code: PAT, name: Patna, lat: 25.591, lon: 85.088, tier: 2}
+- {code: IXB, name: Bagdogra, lat: 26.681, lon: 88.328, tier: 2}
+- {code: VNS, name: Varanasi, lat: 25.452, lon: 82.859, tier: 2}
+- {code: IDR, name: Indore, lat: 22.722, lon: 75.801, tier: 2}
+- {code: NAG, name: Nagpur, lat: 21.092, lon: 79.047, tier: 2}
+- {code: BHO, name: Bhopal, lat: 23.287, lon: 77.337, tier: 2}
+- {code: CJB, name: Coimbatore, lat: 11.030, lon: 77.043, tier: 2}
+- {code: IXE, name: Mangaluru, lat: 12.961, lon: 74.890, tier: 2}
+- {code: CCJ, name: Kozhikode, lat: 11.137, lon: 75.955, tier: 2}
+- {code: IXZ, name: Port Blair, lat: 11.641, lon: 92.730, tier: 2}
+- {code: ATQ, name: Amritsar, lat: 31.709, lon: 74.797, tier: 2}
+- {code: VTZ, name: Visakhapatnam, lat: 17.721, lon: 83.224, tier: 2}
+- {code: IXR, name: Ranchi, lat: 23.314, lon: 85.321, tier: 2}
+- {code: RPR, name: Raipur, lat: 21.180, lon: 81.739, tier: 2}
+- {code: IXJ, name: Jammu, lat: 32.689, lon: 74.837, tier: 2}
+- {code: DED, name: Dehradun, lat: 30.190, lon: 78.180, tier: 1}
+- {code: IXL, name: Leh, lat: 34.136, lon: 77.546, tier: 1}
+- {code: KUU, name: Kullu (Bhuntar), lat: 31.876, lon: 77.154, tier: 1}
+- {code: DHM, name: Dharamshala (Gaggal), lat: 32.165, lon: 76.263, tier: 1}
+- {code: SLV, name: Shimla, lat: 31.082, lon: 77.068, tier: 1}
+- {code: IXM, name: Madurai, lat: 9.835, lon: 78.093, tier: 1}
+- {code: TRZ, name: Tiruchirappalli, lat: 10.765, lon: 78.710, tier: 1}
+- {code: UDR, name: Udaipur, lat: 24.618, lon: 73.896, tier: 1}
+- {code: JDH, name: Jodhpur, lat: 26.251, lon: 73.049, tier: 1}
+- {code: JSA, name: Jaisalmer, lat: 26.889, lon: 70.865, tier: 1}
+- {code: GWL, name: Gwalior, lat: 26.293, lon: 78.228, tier: 1}
+- {code: HJR, name: Khajuraho, lat: 24.817, lon: 79.919, tier: 1}
+- {code: JRH, name: Jorhat, lat: 26.732, lon: 94.175, tier: 1}
+- {code: DIB, name: Dibrugarh, lat: 27.484, lon: 95.017, tier: 1}
+- {code: IMF, name: Imphal, lat: 24.760, lon: 93.897, tier: 1}
+- {code: SHL, name: Shillong, lat: 25.704, lon: 91.979, tier: 1}
+- {code: IXA, name: Agartala, lat: 23.887, lon: 91.240, tier: 1}
+- {code: DMU, name: Dimapur, lat: 25.884, lon: 93.772, tier: 1}
+- {code: AJL, name: Aizawl, lat: 23.840, lon: 92.620, tier: 1}
+- {code: MYQ, name: Mysuru, lat: 12.230, lon: 76.656, tier: 1}
+- {code: HBX, name: Hubballi, lat: 15.362, lon: 75.085, tier: 1}
+- {code: STV, name: Surat, lat: 21.114, lon: 72.742, tier: 1}
+- {code: BDQ, name: Vadodara, lat: 22.336, lon: 73.226, tier: 1}
+- {code: IXU, name: Aurangabad, lat: 19.863, lon: 75.398, tier: 1}
+- {code: TIR, name: Tirupati, lat: 13.632, lon: 79.543, tier: 1}
+- {code: VGA, name: Vijayawada, lat: 16.530, lon: 80.797, tier: 1}
+- {code: IXD, name: Prayagraj, lat: 25.440, lon: 81.734, tier: 1}
+- {code: GOP, name: Gorakhpur, lat: 26.740, lon: 83.449, tier: 1}
