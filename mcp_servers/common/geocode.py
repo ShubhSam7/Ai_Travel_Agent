@@ -1,16 +1,28 @@
-"""Shared India-aware geocoder (Open-Meteo geocoding, free, no key)."""
+"""Shared India-aware place resolver.
+
+Order: curated places (data/seasons.yaml place_coords) → our cache of resolved places → Mappls (when
+MAPPLS_API_KEY is set) → Ola Maps → Open-Meteo (free, no key) → Geoapify (last resort). Every source must
+pass the same checks: the returned name matches what was typed ("Tirthan" ↔ "Tirthan Valley" yes,
+"Jibhi" ↔ "Jibhilon" no) and, when the query names a state ("Shoja, Kullu, Himachal Pradesh"), the state
+agrees. No LLM here (the MCP servers use this too); backend/app/places.py adds the LLM clean-up on top.
+"""
 
 from __future__ import annotations
 
 import math
+import re
+import unicodedata
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from typing import Any
 
-from . import ola
-from .http import fetch_json
+from . import mappls, ola
+from .http import cache, fetch_json
 from .knowledge import load_yaml
+from .ola import STATES
 
 GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
+CACHE_TTL = 90 * 86_400
 
 
 @dataclass
@@ -26,37 +38,113 @@ class Place:
         return f"{self.name}, {self.state}" if self.state else self.name
 
 
+def norm(s: str) -> str:
+    """Lower-case, accents stripped, letters/digits/spaces only ("Dharamshāla" → "dharamshala")."""
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", s.lower())).strip()
+
+
+def name_matches(query: str, candidate: str) -> bool:
+    """Is `candidate` the place the user typed? Exact, a whole-word part of it either way
+    ("Tirthan" / "Tirthan Valley"), or a near spelling ("Dharamshala" / "Dharamsala"); not just a
+    longer word starting the same ("Jibhi" / "Jibhilon")."""
+    q, c = norm(query), norm(candidate)
+    if not q or not c:
+        return False
+    if q == c or re.search(rf"\b{re.escape(q)}\b", c) or re.search(rf"\b{re.escape(c)}\b", q):
+        return True
+    return SequenceMatcher(None, q, c).ratio() >= 0.85
+
+
+def state_of(text: str | None) -> str | None:
+    """The Indian state named in `text`, if any ("Kullu, Himachal Pradesh" → "Himachal Pradesh")."""
+    t = norm(text or "")
+    return next((s for s in sorted(STATES, key=len, reverse=True) if norm(s) in t), None)
+
+
+def _state_ok(wanted: str | None, got: str | None) -> bool:
+    return not wanted or not got or norm(wanted) in norm(got) or norm(got) in norm(wanted)
+
+
+def _pick(cands: list[dict], query: str, state: str | None) -> Place | None:
+    """First candidate ({names, lat, lon, state}) whose name matches and whose state agrees."""
+    for c in cands:
+        name = next((n for n in c["names"] if name_matches(query, n)), None)
+        if name and _state_ok(state, c.get("state")):
+            return Place(name, c["lat"], c["lon"], c.get("state") or state, "IN")
+    return None
+
+
+async def _mappls(query: str, full: str, state: str | None) -> Place | None:
+    if not mappls._key():
+        return None
+    return _pick(await mappls.geocode(full), query, state) or _pick(await mappls.autosuggest(full), query, state)
+
+
+async def _ola(query: str, full: str, state: str | None) -> Place | None:
+    if (g := await ola.geocode(full)) and name_matches(query, g["name"]) and _state_ok(state, g["state"]):
+        return Place(g["name"], g["lat"], g["lon"], g["state"], "IN")
+    cands = [{"names": [a["name"]], "lat": a["lat"], "lon": a["lon"], "state": a["state"]}
+             for a in await ola.autocomplete(full) if a["state"] and set(a["types"]) & ola.PLACE_TYPES]
+    return _pick(cands, query, state)
+
+
+async def _open_meteo(query: str, state: str | None, country_code: str | None = "IN") -> Place | None:
+    params: dict[str, Any] = {"name": query, "count": 10, "language": "en", "format": "json"}
+    if country_code:
+        params["countryCode"] = country_code
+    results = (await fetch_json(GEOCODE_URL, params=params, ttl=30 * 86_400)).get("results") or []
+    results = [x for x in results if name_matches(query, x.get("name", ""))]
+    if state:
+        results = [x for x in results if _state_ok(state, x.get("admin1"))]
+    if not results:
+        return None
+
+    def rank(x: dict) -> tuple:
+        exact = norm(x.get("name", "")) == norm(query)
+        return (exact, x.get("population") or 0)
+
+    top = max(results, key=rank)
+    return Place(top["name"], top["latitude"], top["longitude"], top.get("admin1"), top.get("country_code"))
+
+
+async def _geoapify(query: str, full: str, state: str | None) -> Place | None:
+    from .osm import geoapify_geocode  # osm is heavier; only needed as the last resort
+
+    return _pick(await geoapify_geocode(full), query, state)
+
+
 async def geocode(name: str, country_code: str | None = "IN") -> Place:
-    """Resolve a place name. Accepts "Place, State" hints; prefers curated known places,
-    then the hinted/known state, then exact name, then the most populous match."""
+    """Resolve a place name ("Jibhi", "Shoja, Kullu, Himachal Pradesh", "Goa"). Raises ValueError when
+    no source returns a place whose name and state match."""
     seasons = load_yaml("seasons.yaml")
     query, _, hint = (part.strip() for part in name.partition(","))
     anchors = seasons.get("state_anchors", {})
     if query in anchors:  # "Goa" -> search "Panjim" inside Goa
         query, hint = anchors[query], hint or query
-    for alias, (lat, lon, state) in seasons.get("place_coords", {}).items():
-        if alias.lower() == query.lower() and (not hint or hint.lower() == state.lower()):
-            return Place(alias, lat, lon, state, "IN")
-    hint = hint or seasons.get("known_places", {}).get(query, "")
+    state = state_of(hint) or state_of(seasons.get("known_places", {}).get(query, ""))
+    for alias, (lat, lon, st, *proper) in seasons.get("place_coords", {}).items():
+        if norm(alias) == norm(query) and _state_ok(state, st):
+            return Place(proper[0] if proper else alias, lat, lon, st, "IN")  # "Sohja" shows as "Shoja"
 
-    params: dict[str, Any] = {"name": query, "count": 10, "language": "en", "format": "json"}
-    if country_code:
-        params["countryCode"] = country_code
-    results = (await fetch_json(GEOCODE_URL, params=params, ttl=30 * 86_400)).get("results") or []
-    if not results and country_code == "IN" and (o := await ola.find_place(name)):
-        return Place(o["name"], o["lat"], o["lon"], o["state"], "IN")  # small places Open-Meteo doesn't know
-    if not results and country_code:
-        return await geocode(name, None)
-    if not results:
+    ck = f"place:{norm(name)}"
+    if (hit := cache().get(ck)) is not None:
+        return Place(**hit)
+    full = ", ".join(x for x in (query, hint or state) if x)
+    found = None
+    if country_code == "IN":
+        for source in (lambda: _mappls(query, full, state), lambda: _ola(query, full, state),
+                       lambda: _open_meteo(query, state), lambda: _geoapify(query, full, state)):
+            if found := await source():
+                break
+    elif country_code is None:
+        found = await _open_meteo(query, None, None)
+    if found is None and country_code == "IN" and not state:
+        found = await _open_meteo(query, None, None)  # not in India? (Kathmandu, Dubai)
+    if found is None:
         raise ValueError(f"Could not find a place called {name!r}")
-
-    def rank(x: dict) -> tuple:
-        state_match = bool(hint) and (x.get("admin1") or "").lower() == hint.lower()
-        exact = x.get("name", "").lower() == query.lower()
-        return (state_match, exact, x.get("population") or 0)
-
-    top = max(results, key=rank)
-    return Place(top["name"], top["latitude"], top["longitude"], top.get("admin1"), top.get("country_code"))
+    cache().set(ck, vars(found), CACHE_TTL)
+    return found
 
 
 async def candidate_states(name: str) -> list[str]:

@@ -108,6 +108,15 @@ Return ONLY a JSON object:
    "day_overrides": [{{{{"day": int, "title": str, "items": [str]}}}}]}}}}"""
 
 
+PLACES = """You fix Indian travel place names so a map search finds the right place.
+For each input name, give its canonical form "Place, District, State" (district optional when unsure), using the
+other places of the same trip as regional context: a typo or a bare village name usually belongs near them.
+Correct misspellings ("Sohja" -> "Shoja, Kullu, Himachal Pradesh", "Tirthan" -> "Tirthan Valley, Kullu,
+Himachal Pradesh"). Keep well-known cities short ("Delhi", "Mumbai"). Use the full official state name.
+If you don't recognise a place, return it unchanged. Never invent a place.
+Return ONLY JSON: {"places": [{"input": "<exactly as given>", "canonical": "<fixed name>"}]}"""
+
+
 def language_rule(sample: str | None) -> str:
     """For agents with no user message in front of them (narrator): follow the style the user used at intake."""
     if sample:

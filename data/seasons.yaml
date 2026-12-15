@@ -130,6 +130,26 @@ place_coords:
   Coorg: [12.4244, 75.7382, Karnataka]                 # Madikeri, Kodagu's main town
   Cherrapunji: [25.2702, 91.7322, Meghalaya]           # Sohra; Open-Meteo knows only "Cherrapunjee"
   Sohra: [25.2702, 91.7322, Meghalaya]                 # not the Sohra in Uttar Pradesh
+  # Small Himalayan and North East places the free geocoders miss or confuse (checked against Ola reverse geocoding).
+  Jibhi: [31.5866, 77.3618, Himachal Pradesh]          # Banjar, Kullu
+  Shoja: [31.5650, 77.3710, Himachal Pradesh]          # below Jalori Pass
+  Sohja: [31.5650, 77.3710, Himachal Pradesh, Shoja]   # common misspelling; 4th item = name to show
+  Tirthan Valley: [31.6402, 77.4337, Himachal Pradesh] # Gushaini, the valley's base village
+  Tirthan: [31.6402, 77.4337, Himachal Pradesh, Tirthan Valley]
+  Gushaini: [31.6402, 77.4337, Himachal Pradesh, Gushaini (Tirthan Valley)]
+  Kasol: [32.0098, 77.3148, Himachal Pradesh]
+  Tosh: [32.0170, 77.4460, Himachal Pradesh]
+  Chitkul: [31.3510, 78.4370, Himachal Pradesh]
+  Kalpa: [31.5360, 78.2570, Himachal Pradesh]
+  Sissu: [32.4790, 77.1230, Himachal Pradesh]
+  Kaza: [32.2260, 78.0720, Himachal Pradesh]
+  Barot: [32.0400, 76.8450, Himachal Pradesh]
+  Sainj: [31.7690, 77.3070, Himachal Pradesh]
+  Chakrata: [30.7020, 77.8690, Uttarakhand]
+  Chopta: [30.4857, 79.2049, Uttarakhand]              # Rudraprayag, base for Tungnath
+  Ziro: [27.5449, 93.8196, Arunachal Pradesh]          # Hapoli, Ziro's main town
+  Majuli: [26.9778, 94.1485, Assam]                    # Garamur
+  Dawki: [25.1830, 92.0250, Meghalaya]
 # Where travellers actually take the train for hill towns whose nearest stations are only toy-train or
 # passenger halts (station codes, best first). Places not listed fall back to the nearest big junctions.
 railheads:

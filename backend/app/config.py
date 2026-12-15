@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     ors_api_key: str | None = None
     railradar_api_key: str | None = None  # live check of shown trains (free: 500 calls/month)
     railradar_min_remaining: int = 20     # stop calling below this many calls left this month
+    mappls_api_key: str | None = None    # Mappls (MapmyIndia) place search: primary Indian resolver when set
     ola_maps_api_key: str | None = None  # road routes + geocoding fallback (100,000 free calls/month per API)
     geoapify_api_key: str | None = None  # Places API for sights, stays, metro (3,000 free credits/day)
     opentripmap_api_key: str | None = None

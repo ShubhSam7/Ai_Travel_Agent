@@ -32,3 +32,12 @@ def no_ola(monkeypatch):
     from backend.app.config import get_settings
 
     monkeypatch.setattr(get_settings(), "ola_maps_api_key", None)
+
+
+@pytest.fixture(autouse=True)
+def no_real_llm_or_mappls(monkeypatch):
+    """No real LLM calls (the place normaliser would call Groq) and no Mappls unless a test opts in."""
+    from backend.app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "ai_enabled", False)
+    monkeypatch.setattr(get_settings(), "mappls_api_key", None)

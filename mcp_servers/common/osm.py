@@ -140,3 +140,30 @@ async def find_places(groups: list[list[str]], selectors: list[str], lat: float,
         except RuntimeError as e:
             log.warning("geoapify failed (%s), falling back to Overpass", e)
     return await overpass(selectors, lat, lon, radius_m, limit=overpass_limit, timeout=timeout, retries=retries)
+
+
+GEOAPIFY_GEOCODE_URL = "https://api.geoapify.com/v1/geocode/search"
+
+
+async def geoapify_geocode(text: str) -> list[dict]:
+    """Geoapify forward geocoding in India (last-resort place resolver): [{names, lat, lon, state}].
+    Cached under our own key so the API key never lands in the cache."""
+    key = _geoapify_key()
+    if not key:
+        return []
+    ck = f"geoapify:geocode:{text.lower().strip()}"
+    if (hit := cache().get(ck)) is None:
+        try:
+            hit = await fetch_json(GEOAPIFY_GEOCODE_URL, params={
+                "text": text, "filter": "countrycode:in", "format": "json", "limit": 5, "lang": "en", "apiKey": key,
+            }, ttl=0, retries=2, timeout=15)
+        except RuntimeError as e:
+            log.warning("geoapify geocode failed: %s", str(e).replace(key, "<key>"))
+            return []
+        cache().set(ck, hit, GEOAPIFY_TTL)
+    out = []
+    for r in hit.get("results") or []:
+        names = [str(r[f]) for f in ("name", "village", "suburb", "town", "city", "county") if r.get(f)]
+        if names and r.get("lat") is not None:
+            out.append({"names": names, "lat": r["lat"], "lon": r["lon"], "state": r.get("state")})
+    return out

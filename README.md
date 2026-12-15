@@ -35,6 +35,13 @@ Open http://localhost:3005 and press **Try an example**. The first search for a 
 
 Plans come from the **LangGraph planning graph** in [backend/app/graph](backend/app/graph). The tools supply the facts (routes, fares, stays, weather), and the LLM reasons on top of them. See [AI layer](#ai-layer).
 
+## Finding places
+Place names go through one resolver ([geocode.py](mcp_servers/common/geocode.py)): the curated list in
+`data/seasons.yaml` (small hill towns the free geocoders confuse, e.g. Jibhi, Shoja, Tirthan Valley) → a cache of
+resolved places → **Mappls** when `MAPPLS_API_KEY` is set → Ola Maps → Open-Meteo → Geoapify. Every answer must match
+the typed name and any state given. When nothing matches, or a stop lands far from the rest of the trip, an LLM
+rewrites the name as "Place, District, State" using the trip's other stops ([places.py](backend/app/places.py)).
+
 ## Deploy
 
 The web app and the API deploy separately. The API builds plans in the background after it replies, streams progress, and keeps saved plans in SQLite. Serverless hosts (such as Vercel functions) stop after the reply and don't keep files, so the API needs a host that stays running and has a disk.

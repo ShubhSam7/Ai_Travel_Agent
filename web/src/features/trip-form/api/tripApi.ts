@@ -45,6 +45,8 @@ export interface ResolvedPlace {
 }
 
 /** Where a typed place is (for the live route preview). Throws ApiError 404 with `data.suggestions` if unknown. */
-export function resolvePlace(q: string) {
-  return apiGet<ResolvedPlace>(`/api/places/resolve?q=${encodeURIComponent(q)}`, 0);
+export function resolvePlace(q: string, near: string[] = []) {
+  const qs = new URLSearchParams({ q });
+  near.filter((n) => n.trim() && n.trim() !== q).slice(0, 10).forEach((n) => qs.append("near", n.trim()));
+  return apiGet<ResolvedPlace>(`/api/places/resolve?${qs}`, 0);
 }

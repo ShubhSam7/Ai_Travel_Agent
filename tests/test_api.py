@@ -29,8 +29,8 @@ def client(tmp_path, monkeypatch):
     async def fake_suggestions(name):
         return ["Atlanta Nagar, Kerala"]
 
-    monkeypatch.setattr(main, "geocode", fake_geocode)
-    monkeypatch.setattr(main.ola, "suggestions", fake_suggestions)
+    monkeypatch.setattr(main.places, "geocode", fake_geocode)
+    monkeypatch.setattr(main.places, "suggestions", fake_suggestions)
     with TestClient(main.app) as c:
         yield c
 

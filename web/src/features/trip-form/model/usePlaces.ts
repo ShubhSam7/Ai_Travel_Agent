@@ -26,7 +26,7 @@ export function usePlaces(names: string[], delayMs = 450): Record<string, PlaceS
     const timer = setTimeout(() => {
       for (const q of todo) {
         known.set(q, { state: "checking" });
-        resolvePlace(q)
+        resolvePlace(q, names) // the trip's other places help fix typos ("Sohja" near Jibhi → Shoja)
           .then((place) => known.set(q, { state: "ok", place }))
           .catch((e) => known.set(q, e instanceof ApiError && e.status === 404
             ? { state: "missing", suggestions: (e.data?.suggestions as string[] | undefined) ?? [] }

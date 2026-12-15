@@ -15,7 +15,7 @@ from mcp_servers.common import ola
 from mcp_servers.common.geocode import geocode, haversine_km
 from mcp_servers.research import logic as research
 
-from . import llm, planner, tiles
+from . import llm, places, planner, tiles
 from .config import get_settings
 from .graph.agents import chat as chat_agent
 from .graph.agents import intake as intake_agent
@@ -107,31 +107,39 @@ def _start(slug: str, req: TripRequest, **refine: Any) -> None:
 
 
 @app.get("/api/places/resolve")
-async def resolve_place(q: str = Query(min_length=2, max_length=120)) -> dict:
+async def resolve_place(q: str = Query(min_length=2, max_length=120),
+                        near: list[str] = Query(default_factory=list, max_length=10)) -> dict:
     """Where a typed place is, for the planner's live route preview and inline checks as you type.
-    404 with "did you mean" suggestions when it can't be found."""
+    `near`: the trip's other places, as context for fixing typos. 404 with "did you mean" suggestions."""
     try:
-        p = await geocode(q)
+        p, used = await places.resolve(q, near)
     except ValueError:
         raise HTTPException(404, {"message": f"We couldn't find '{q}' on the map.",
-                                  "suggestions": await ola.suggestions(q)}) from None
-    return {"query": q, "name": p.name, "state": p.state, "lat": p.lat, "lon": p.lon}
+                                  "suggestions": await places.suggestions(q)}) from None
+    return {"query": q, "name": p.name, "state": p.state, "lat": p.lat, "lon": p.lon,
+            "corrected": used if used != q else None}
 
 
 async def _check_places(req: TripRequest) -> None:
     """Find every place before planning starts, so a name we can't place is caught on the form
-    (with "did you mean" suggestions) instead of failing a plan halfway. Lookups are cached, so the
-    planner then gets them for free."""
-    names = [("origin", None, req.origin), *(("stop", i, s.place) for i, s in enumerate(req.stop_list()))]
-
-    async def check(kind: str, index: int | None, name: str) -> dict | None:
-        try:
-            await geocode(name)
-            return None
-        except ValueError:
-            return {"field": kind, "index": index, "place": name, "suggestions": await ola.suggestions(name)}
-
-    unknown = [u for u in await asyncio.gather(*(check(*n) for n in names)) if u]
+    (with "did you mean" suggestions) instead of failing a plan halfway. Places are resolved together,
+    so a typo or a same-named village in the wrong state is fixed using the rest of the trip; fixed
+    spellings are written back into `req` so the planner uses them. Lookups are cached."""
+    stops = req.stop_list()
+    resolved = await places.resolve_trip([req.origin, *(s.place for s in stops)])
+    unknown = []
+    for i, (used, p) in enumerate(resolved):
+        typed = req.origin if i == 0 else stops[i - 1].place
+        if p is None:
+            unknown.append({"field": "origin" if i == 0 else "stop", "index": None if i == 0 else i - 1,
+                            "place": typed, "suggestions": await places.suggestions(typed)})
+        elif used != typed:  # the LLM's spelling found it: plan with that
+            if i == 0:
+                req.origin = used
+            elif req.stops:
+                req.stops[i - 1].place = used
+            else:
+                req.destination = used
     if unknown:
         listed = ", ".join(f"'{u['place']}'" for u in unknown)
         raise HTTPException(422, {"message": f"We couldn't find {listed} on the map. Pick a suggestion or fix the spelling.",
@@ -167,6 +175,14 @@ async def intake(body: IntakeBody) -> dict:
     except Exception as e:
         log.exception("intake failed")
         raise HTTPException(502, f"The AI couldn't read that just now ({str(e)[:120]}). Try again or use the form.") from e
+    # Stops the AI extracted without a state get one ("Jibhi" -> "Jibhi, Kullu, Himachal Pradesh"), with the
+    # trip's other places as context, so the form and the planner look up the right place.
+    d = res.request
+    bare = [s.place for s in d.stops if s.place and "," not in s.place]
+    if bare:
+        fixed = await places.normalize_places(bare, [d.origin or "", *(s.place for s in d.stops)])
+        for s in d.stops:
+            s.place = fixed.get(s.place, s.place)
     return res.model_dump(mode="json")
 
 
