@@ -217,12 +217,13 @@ def _reddit_rows(place: str) -> list[dict]:
                 link = f"https://www.reddit.com{c['permalink']}" if c.get("permalink") else t["url"]
                 rows.append({"text": c["body"], "score": c.get("score"), "url": link, "author": c.get("author"),
                              "posted": posted, "thread": t["title"]})
-    # Threads unreadable (blocked) or with no usable comments: the search engine's excerpts still help.
-    return rows or _snippet_rows(found)
+    # Plus the search engine's excerpt of each thread: the only text when Reddit blocks the server, and a
+    # second chance when the readable comments are chatter. Upvoted comments still rank first.
+    return rows + _snippet_rows(found)
 
 
 async def reddit_insights(place: str, limit: int = 6) -> list[Insight]:
-    key = f"reddit4:{place.lower()}"  # v4: search-snippet fallback
+    key = f"reddit5:{place.lower()}"  # v5: comments + search excerpts
     rows = _cached(key)
     if rows is None:
         try:
