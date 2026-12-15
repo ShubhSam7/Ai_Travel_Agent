@@ -223,15 +223,16 @@ def _reddit_rows(place: str) -> list[dict]:
 
 
 async def reddit_insights(place: str, limit: int = 6) -> list[Insight]:
-    key = f"reddit5:{place.lower()}"  # v5: comments + search excerpts
+    key = f"reddit6:{place.lower()}"  # v6: comments + search excerpts
     rows = _cached(key)
     if rows is None:
         try:
             rows = await asyncio.to_thread(_reddit_rows, place)
-        except Exception as e:  # search engine or network down: carry on without Reddit
+            _store(key, rows, MONTH if rows else 86_400)
+        except Exception as e:  # search engine or network down: carry on without Reddit, retry soon
             log.warning("reddit research failed for %s: %s", place, e)
             rows = []
-        _store(key, rows, MONTH if rows else 86_400)
+            _store(key, rows, 600)
     out = [Insight(type=classify(r["text"]), place=place, text=clean(r["text"]), source="reddit", source_url=r["url"],
                    author=r.get("author"), engagement=r.get("score"), posted=r.get("posted"))
            for r in rows if TRAVEL_WORDS.search(r["text"]) and looks_like_tip(r["text"])]
