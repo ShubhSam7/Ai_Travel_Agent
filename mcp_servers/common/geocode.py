@@ -44,16 +44,37 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", s.lower())).strip()
 
 
+# Words that make a place name longer without making it a different place ("Tirthan Valley", "New Delhi").
+GENERIC = {"valley", "pass", "lake", "village", "town", "city", "hill", "hills", "station", "fort", "falls", "waterfall",
+           "peak", "top", "dam", "beach", "island", "new", "old", "upper", "lower", "bazaar", "bazar", "nagar", "glacier",
+           "camp", "base", "national", "park", "sanctuary", "wildlife", "district", "tehsil", "the"}
+
+
 def name_matches(query: str, candidate: str) -> bool:
-    """Is `candidate` the place the user typed? Exact, a whole-word part of it either way
-    ("Tirthan" / "Tirthan Valley"), or a near spelling ("Dharamshala" / "Dharamsala"); not just a
-    longer word starting the same ("Jibhi" / "Jibhilon")."""
+    """Is `candidate` the place the user typed? Exact; the same name plus place-type words only
+    ("Tirthan" / "Tirthan Valley", "Delhi" / "New Delhi", but not "Kheerganga" / "Kheerganga Sunshine
+    Himalayan Camp"); or a near spelling, at least 90% alike ("Dharamshala" / "Dharamsala", but not
+    "Shangarh" / "Shamgarh" or "Jibhi" / "Jibhilon": those go to the LLM fix instead)."""
     q, c = norm(query), norm(candidate)
     if not q or not c:
         return False
-    if q == c or re.search(rf"\b{re.escape(q)}\b", c) or re.search(rf"\b{re.escape(c)}\b", q):
+    if q == c:
         return True
-    return SequenceMatcher(None, q, c).ratio() >= 0.85
+    qw, cw = set(q.split()), set(c.split())
+    if (qw < cw and cw - qw <= GENERIC) or (cw < qw and qw - cw <= GENERIC):
+        return True
+    # Typos keep the first and last letters ("Dharamshala"/"Dharamsala"); a dropped ending makes another
+    # place ("Tirthan"/"Tirtha").
+    qs, cs = q.replace(" ", ""), c.replace(" ", "")
+    return qs[0] == cs[0] and qs[-1] == cs[-1] and SequenceMatcher(None, q, c).ratio() >= 0.9
+
+
+def without_state(name: str) -> str:
+    """ "Jibhi, Himachal Pradesh" / "Jibhi Himachal Pradesh" → "Jibhi" (Ola titles often carry the state)."""
+    out = norm(name)
+    for s in STATES:
+        out = re.sub(rf"\b{re.escape(norm(s))}\b", " ", out)
+    return re.sub(r"\s+", " ", out).strip() or name
 
 
 def state_of(text: str | None) -> str | None:
@@ -75,10 +96,36 @@ def _pick(cands: list[dict], query: str, state: str | None) -> Place | None:
     return None
 
 
+async def _coords(c: dict) -> tuple[float, float] | None:
+    """Coordinates for a place Mappls identified but didn't locate: geocode its exact address with Ola,
+    then Open-Meteo by name, accepting only an answer in the same state."""
+    if c["lat"] is not None and c["lon"] is not None:
+        return c["lat"], c["lon"]
+    if (g := await ola.geocode(c["address"])) and _state_ok(c["state"], g["state"]) and g["state"]:
+        return g["lat"], g["lon"]
+    short = f"{c['names'][0]}, {c['state']}" if c["state"] else c["names"][0]
+    for a in await ola.autocomplete(short):
+        if a["state"] and _state_ok(c["state"], a["state"]) and name_matches(c["names"][0], without_state(a["name"])):
+            return a["lat"], a["lon"]
+    if (m := await _open_meteo(c["names"][0], c["state"])) is not None:
+        return m.lat, m.lon
+    return None
+
+
 async def _mappls(query: str, full: str, state: str | None) -> Place | None:
+    """Mappls identifies the place (name, district, state); coordinates come with it or from _coords."""
     if not mappls._key():
         return None
-    return _pick(await mappls.geocode(full), query, state) or _pick(await mappls.autosuggest(full), query, state)
+    # Text search ranks the well-known place first (Landour, Mussoorie over a Landour in Kashmir); geocode
+    # then finds small villages (Jibhi) and is precise when the query names the state.
+    for search in (mappls.textsearch, mappls.geocode):  # geocode is only called if text search found nothing
+        for c in await search(full):
+            if c.get("type") == "POI" and not any(norm(n) == norm(query) for n in c["names"]):
+                continue  # a hotel or shop named after the place, not the place
+            name = next((n for n in c["names"] if name_matches(query, n)), None)
+            if name and _state_ok(state, c["state"]) and (ll := await _coords(c)):
+                return Place(name, ll[0], ll[1], c["state"] or state, "IN")
+    return None
 
 
 async def _ola(query: str, full: str, state: str | None) -> Place | None:

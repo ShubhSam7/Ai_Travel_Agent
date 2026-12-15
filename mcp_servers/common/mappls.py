@@ -1,8 +1,14 @@
 """Mappls (MapmyIndia) place search: the primary resolver for Indian place names when MAPPLS_API_KEY is set.
 
 Geocode:     GET https://search.mappls.com/search/address/geocode?address=<q>&access_token=<key>
+Text search: GET https://search.mappls.com/search/places/textsearch/json?query=<q>&access_token=<key>
 Autosuggest: GET https://search.mappls.com/search/places/autosuggest/json?query=<q>&access_token=<key>
-             (query at most 45 characters, or Mappls answers 400)
+             (queries at most 45 characters, or Mappls answers 400)
+
+With a static access_token these return the place's name, village/district/state, full address and eLoc,
+but no coordinates (place-detail endpoints aren't open to this key). So Mappls *identifies* the place and
+the geocoder takes coordinates for that exact address from Ola / Open-Meteo, checking the state agrees.
+If a response does carry latitude/longitude, they are used directly.
 
 The key travels in the query string, so calls are cached under our own keys (fetch_json would put the
 params, key included, into the cache) and errors are logged with the key masked. No key, an error or an
@@ -68,37 +74,43 @@ def _state_in(text: str | None) -> str | None:
     return next((s for s in sorted(STATES, key=len, reverse=True) if text and s.lower() in text.lower()), None)
 
 
+def _cand(names: list[str], lat, lon, state: str | None, address: str, eloc: str | None) -> dict:
+    return {"names": names, "lat": _num(lat), "lon": _num(lon), "state": state, "address": address, "eloc": eloc}
+
+
 async def geocode(address: str) -> list[dict]:
-    """Candidates from Mappls geocode: [{names, lat, lon, state, address}] (best first)."""
-    data = await _get("/search/address/geocode", {"address": address}, f"mappls:geocode:{address.lower().strip()}")
+    """Candidates from Mappls geocode, best first: [{names, lat, lon, state, address, eloc}].
+    names: most specific first (village, locality, ... district); lat/lon are None when Mappls omits them."""
+    data = await _get("/search/address/geocode", {"address": clip(address, 120)}, f"mappls:geocode:{address.lower().strip()}")
     res = (data or {}).get("copResults") or []
     out = []
     for r in (res if isinstance(res, list) else [res]):
-        lat, lon = _num(r.get("latitude")), _num(r.get("longitude"))
-        if lat is None or lon is None:
-            continue
         names = [str(r[f]).strip() for f in NAME_FIELDS if r.get(f)]
-        out.append({"names": names, "lat": lat, "lon": lon,
-                    "state": _state_in(r.get("state")) or r.get("state") or _state_in(r.get("formattedAddress")),
-                    "address": r.get("formattedAddress") or ", ".join(names)})
+        if not names:
+            continue
+        state = _state_in(r.get("state")) or r.get("state") or _state_in(r.get("formattedAddress"))
+        out.append(_cand(names, r.get("latitude"), r.get("longitude"), state,
+                         r.get("formattedAddress") or ", ".join(names), r.get("eLoc")))
     return out
 
 
-async def autosuggest(query: str) -> list[dict]:
-    """Suggestions: [{names, lat, lon, state, address}]. Suggestions without coordinates are geocoded
-    from their name and address (Mappls often returns only an eLoc)."""
-    q = clip(query)
-    data = await _get("/search/places/autosuggest/json", {"query": q}, f"mappls:suggest:{q.lower()}")
+def _suggestions(data: dict | None) -> list[dict]:
     out = []
     for s in (data or {}).get("suggestedLocations") or []:
         name, addr = (s.get("placeName") or "").strip(), (s.get("placeAddress") or "").strip()
-        if not name:
-            continue
-        lat, lon = _num(s.get("latitude")), _num(s.get("longitude"))
-        if lat is None or lon is None:
-            found = await geocode(f"{name}, {addr}" if addr else name)
-            if not found:
-                continue
-            lat, lon = found[0]["lat"], found[0]["lon"]
-        out.append({"names": [name], "lat": lat, "lon": lon, "state": _state_in(addr), "address": addr})
+        if name:
+            out.append({**_cand([name], s.get("latitude"), s.get("longitude"), _state_in(addr),
+                                f"{name}, {addr}" if addr else name, s.get("eLoc")), "type": s.get("type")})
     return out
+
+
+async def textsearch(query: str) -> list[dict]:
+    """Mappls text search: villages and towns rank above businesses named after them."""
+    q = clip(query)
+    return _suggestions(await _get("/search/places/textsearch/json", {"query": q}, f"mappls:text:{q.lower()}"))
+
+
+async def autosuggest(query: str) -> list[dict]:
+    """Mappls autosuggest (used for "did you mean" lists): [{names, lat, lon, state, address, eloc, type}]."""
+    q = clip(query)
+    return _suggestions(await _get("/search/places/autosuggest/json", {"query": q}, f"mappls:suggest:{q.lower()}"))

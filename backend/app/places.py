@@ -123,7 +123,7 @@ async def suggestions(name: str, limit: int = 4) -> list[str]:
 
     if mappls._key():
         out: list[str] = []
-        for s in await mappls.autosuggest(name):
+        for s in await mappls.textsearch(name) + await mappls.autosuggest(name):
             label = f"{s['names'][0]}, {s['state']}" if s.get("state") else s["names"][0]
             if label not in out:
                 out.append(label)
