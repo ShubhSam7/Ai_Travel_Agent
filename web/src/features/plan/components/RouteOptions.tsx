@@ -73,7 +73,7 @@ export function RouteOptions({ legs, travelers }: { legs: TravelLeg[]; travelers
         <p className="empty">No train or bus route found automatically. Try a nearby city or check flights.</p>
       )}
       <p className="muted small">
-        Train timings come from an open 2016 timetable. Numbers and times may have changed, so check on IRCTC before booking. All fares are estimates.
+        Train times are live from RailRadar where marked, otherwise from a 2016 timetable, so check on IRCTC before booking. Flight times and all fares are estimates; use Book for live prices.
       </p>
     </div>
   );
