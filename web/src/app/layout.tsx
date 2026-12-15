@@ -7,7 +7,12 @@ import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-sans" });
 
+// Absolute URLs for link previews: the production domain on Vercel, localhost in development.
+const SITE = process.env.NEXT_PUBLIC_SITE_URL
+  ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3005");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: "TripPlanner",
   description: "Plan an India trip — routes, season, stays and things to do, on free open data.",
 };

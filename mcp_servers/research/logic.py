@@ -188,11 +188,32 @@ async def x_insights(place: str, limit: int = 5) -> list[Insight]:
 
 # ------------------------------------------------------------------ Reddit (keyless: search + public .json)
 
+_SNIPPET_DATE = re.compile(r"^\s*(?:\d{1,2} \w{3,9} \d{4}|\w{3,9} \d{1,2}, \d{4}|\d+ (?:days?|weeks?|months?|years?) ago)\s*[—–-]\s*")
+
+
+# The opening post of a "help me plan" thread: a question, not a tip.
+_ASKING = re.compile(r"^(?:hi|hey|hello)\b|\b(?:i'?m|we'?re|i am) planning\b|\bneed (?:help|suggestions?|advice)\b|\?", re.I)
+
+
+def _snippet_rows(found: list[dict]) -> list[dict]:
+    """Tips from the search engine's excerpt of each thread, for when Reddit itself can't be read
+    (it blocks most cloud servers, and the paid ScrapeCreators fallback may be out of credits)."""
+    rows = []
+    for f in found:
+        text = _SNIPPET_DATE.sub("", f.get("snippet") or "").strip().rstrip(".… ").strip()
+        if len(text) > 60 and not _ASKING.search(text[:90]):
+            rows.append({"text": text, "score": None, "url": f["url"], "author": None, "posted": None, "thread": f["title"]})
+    return rows
+
+
 def _reddit_rows(place: str) -> list[dict]:
     name = place.split(",")[0].strip()
-    found = reddit.search_reddit_urls(f"{name} trip tips", 3)
+    found = reddit.search_reddit_urls(f"{name} trip tips", 5)
+    threads = reddit.fetch_threads([f["url"] for f in found[:3]], max_comments=8)
+    if not threads:
+        return _snippet_rows(found)
     rows = []
-    for t in reddit.fetch_threads([f["url"] for f in found], max_comments=8):
+    for t in threads:
         for c in t["comments"]:
             if len(c["body"]) > 60 and (c.get("score") or 0) >= 1:
                 posted = dt.datetime.fromtimestamp(c["created_utc"], dt.UTC).date().isoformat() if c.get("created_utc") else None
@@ -203,7 +224,7 @@ def _reddit_rows(place: str) -> list[dict]:
 
 
 async def reddit_insights(place: str, limit: int = 6) -> list[Insight]:
-    key = f"reddit2:{place.lower()}"
+    key = f"reddit3:{place.lower()}"  # v3: search-snippet fallback
     rows = _cached(key)
     if rows is None:
         try:

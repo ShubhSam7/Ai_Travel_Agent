@@ -55,13 +55,15 @@ def _serpapi(query: str, key: str) -> list[dict]:
     r = requests.get("https://serpapi.com/search.json",
                      params={"engine": "google", "q": f"{query} reddit", "api_key": key}, timeout=TIMEOUT)
     r.raise_for_status()
-    return [{"title": o.get("title", ""), "url": o.get("link", "")} for o in r.json().get("organic_results", [])]
+    return [{"title": o.get("title", ""), "url": o.get("link", ""), "snippet": o.get("snippet", "")}
+            for o in r.json().get("organic_results", [])]
 
 
 def _ddg(q: str, n: int) -> list[dict]:
     from ddgs import DDGS
 
-    return [{"title": o.get("title", ""), "url": o.get("href", "")} for o in DDGS().text(q, max_results=max(n * 2, 10))]
+    return [{"title": o.get("title", ""), "url": o.get("href", ""), "snippet": o.get("body", "")}
+            for o in DDGS().text(q, max_results=max(n * 2, 10))]
 
 
 def canonical(url: str) -> str:
@@ -73,7 +75,7 @@ def canonical(url: str) -> str:
 def search_reddit_urls(query: str, max_results: int = 5) -> list[dict]:
     """[{title, url}] of Reddit discussion threads for `query`, best first."""
     q = f"site:reddit.com {query}"
-    key = f"search:{q.lower()}:{max_results}"
+    key = f"search2:{q.lower()}:{max_results}"  # v2: results keep the engine's snippet
     if (hit := _cached(key)) is not None:
         return hit
     serp_key = get_settings().serpapi_api_key
@@ -94,7 +96,7 @@ def search_reddit_urls(query: str, max_results: int = 5) -> list[dict]:
         url = canonical(r["url"])
         if url not in seen:
             seen.add(url)
-            out.append({"title": _TITLE_JUNK.sub("", r["title"]).strip(), "url": url})
+            out.append({"title": _TITLE_JUNK.sub("", r["title"]).strip(), "url": url, "snippet": r.get("snippet") or ""})
     out = out[:max_results]
     _store(key, out, WEEK if out else 3600)
     return out
