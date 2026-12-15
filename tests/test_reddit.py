@@ -135,3 +135,21 @@ async def test_snippets_also_used_when_threads_have_no_usable_comments(monkeypat
     monkeypatch.setattr(logic.reddit, "fetch_threads", lambda urls, max_comments=10: [thread])
     tips = await logic.reddit_insights("Kasol, Himachal Pradesh")
     assert len(tips) == 1 and tips[0].text.startswith("Don't stay in Kasol")
+
+
+def test_cache_is_safe_across_threads(tmp_path):
+    """Reddit research for several stops runs in worker threads at once, sharing one SQLite cache."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from mcp_servers.common.http import Cache
+
+    c = Cache(tmp_path / "c.db")
+
+    def work(i):
+        for j in range(200):
+            c.set(f"k{i}:{j}", {"v": j}, 60)
+            assert c.get(f"k{i}:{j}") == {"v": j}
+        return True
+
+    with ThreadPoolExecutor(8) as pool:
+        assert all(pool.map(work, range(8)))

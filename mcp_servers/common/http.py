@@ -14,6 +14,7 @@ import logging
 import os
 import re
 import sqlite3
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -54,20 +55,27 @@ class PermanentError(RuntimeError):
 
 
 class Cache:
+    """SQLite response cache. One connection shared by the event loop and worker threads (Reddit research
+    runs in asyncio.to_thread), so every use holds a lock: sqlite3 connections must not be used by two
+    threads at the same moment ("bad parameter or other API misuse")."""
+
     def __init__(self, path: Path = CACHE_PATH):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, check_same_thread=False)
+        self._lock = threading.Lock()
         self.db.execute("CREATE TABLE IF NOT EXISTS http (key TEXT PRIMARY KEY, value TEXT, expires REAL)")
 
     def get(self, key: str) -> Any | None:
-        row = self.db.execute("SELECT value, expires FROM http WHERE key=?", (key,)).fetchone()
+        with self._lock:
+            row = self.db.execute("SELECT value, expires FROM http WHERE key=?", (key,)).fetchone()
         if row and row[1] > time.time():
             return json.loads(row[0])
         return None
 
     def set(self, key: str, value: Any, ttl: float) -> None:
-        self.db.execute("REPLACE INTO http VALUES (?,?,?)", (key, json.dumps(value), time.time() + ttl))
-        self.db.commit()
+        with self._lock:
+            self.db.execute("REPLACE INTO http VALUES (?,?,?)", (key, json.dumps(value), time.time() + ttl))
+            self.db.commit()
 
 
 _cache: Cache | None = None
