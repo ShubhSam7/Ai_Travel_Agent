@@ -1,0 +1,115 @@
+"""Transit Architect: scores each route option for fatigue, writes the trade-offs, and picks the option the plan
+uses per leg (Cheapest unless another clearly suits this traveller and costs at most ~1.6x).
+
+Deterministic fatigue first; one LLM pass for the call and the notes. Legs it already judged (same from/to) are
+kept on the critic's revision pass, so a reorder only asks about the new legs."""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from langchain_core.runnables import RunnableConfig
+from pydantic import BaseModel, Field
+
+from backend.app import planner, prompts
+from backend.app.models import Mode, RouteOption
+
+from .common import judge, short, strip_lead, think
+from .research import by_key, chain
+
+MAX_COST_RATIO = 1.6
+LONG_MIN = 12 * 60
+
+
+class LegCall(BaseModel):
+    leg: int
+    choose: int = 0
+    notes: list[str] = Field(default_factory=list)
+
+
+class TransitJudgement(BaseModel):
+    legs: list[LegCall] = Field(default_factory=list)
+    thought: str = ""
+
+
+def fatigue(opt: RouteOption) -> int:
+    """0 easy … 10 brutal: hours on the move, changes, and nights spent on a bus or a late arrival."""
+    minutes = planner.total_minutes(opt)
+    score = minutes / 90 + max(len(opt.legs) - 2, 0)
+    for leg in opt.legs:
+        m = re.match(r"\D*(\d{1,2}):\d\d", leg.depart or "")
+        overnight = m and int(m.group(1)) >= 19 and (leg.duration_min or 0) >= 360
+        if overnight and leg.mode is Mode.bus:
+            score += 2  # sleeper buses: little real sleep
+        if "late" in (leg.notes or "").lower():
+            score += 1
+    return min(10, round(score))
+
+
+def _avoids_long(state: dict[str, Any]) -> bool:
+    words = " ".join((state.get("intent_brief") or {}).get("dealbreakers") or []).lower()
+    return any(w in words for w in ("overnight", "long", "bus", "tiring", "exhaust"))
+
+
+def leg_facts(state: dict[str, Any]) -> list[dict[str, Any]]:
+    res, ch, n = by_key(state), chain(state), state["request"].travelers
+    out = []
+    for i in range(len(ch) - 1):
+        opts: list[RouteOption] = res.get(f"leg{i}") or []
+        out.append({
+            "leg": i, "key": f"{ch[i][1].label}→{ch[i + 1][1].label}",
+            "from": short(ch[i][1].label), "to": short(ch[i + 1][1].label),
+            "options": [{"label": o.label, "modes": "+".join(x.mode.value for x in o.legs),
+                         "hours": round(planner.total_minutes(o) / 60, 1), "fatigue": fatigue(o),
+                         "group_cost": planner.group_cost(o, n).mid} for o in opts],
+        })
+    return out
+
+
+def default_choice(leg: dict[str, Any], avoid_long: bool) -> int:
+    opts = leg["options"]
+    if not opts or not avoid_long or opts[0]["hours"] * 60 <= LONG_MIN:
+        return 0
+    cheap = opts[0]["group_cost"] or 1
+    ok = [i for i, o in enumerate(opts) if o["group_cost"] <= cheap * MAX_COST_RATIO]
+    return min(ok, key=lambda i: (opts[i]["fatigue"], opts[i]["group_cost"]))
+
+
+def valid_choice(leg: dict[str, Any], choose: int) -> bool:
+    opts = leg["options"]
+    return 0 <= choose < len(opts) and opts[choose]["group_cost"] <= (opts[0]["group_cost"] or 1) * MAX_COST_RATIO
+
+
+async def transit(state: dict[str, Any], config: RunnableConfig) -> dict[str, Any]:
+    legs = leg_facts(state)
+    prev = {x["key"]: x for x in (state.get("transit_report") or {}).get("legs", [])}
+    if all(x["key"] in prev for x in legs) and prev:
+        return {}  # revision pass with the same legs
+    avoid = _avoids_long(state)
+    for x in legs:
+        x["choose"], x["notes"] = default_choice(x, avoid), []
+    todo = [x for x in legs if x["key"] not in prev and len(x["options"]) > 1]
+    brief = state.get("intent_brief") or {}
+    j = None
+    if todo:
+        req = state["request"]
+        j = await judge("transit", prompts.TRANSIT, json.dumps({
+            "pace": brief.get("pace"), "budget": brief.get("budget_note"), "dealbreakers": brief.get("dealbreakers"),
+            "travelers": req.travelers, "mission": (state.get("missions") or {}).get("transit"),
+            "legs": [{k: x[k] for k in ("leg", "from", "to", "options")} for x in todo]}, ensure_ascii=False), TransitJudgement)
+    calls = {c.leg: c for c in (j.legs if j else [])}
+    for x in legs:
+        if x["key"] in prev:
+            x["choose"], x["notes"] = prev[x["key"]]["choose"], prev[x["key"]]["notes"]
+        elif c := calls.get(x["leg"]):
+            if valid_choice(x, c.choose):
+                x["choose"] = c.choose
+            x["notes"] = [strip_lead(n, o["label"])[:160] for n, o in zip(c.notes, x["options"])]
+    picked = [f"{x['from']}→{x['to']}: {x['options'][x['choose']]['label']}" for x in legs if x["options"]]
+    hard = [x for x in legs if x["options"] and x["options"][x["choose"]]["fatigue"] >= 7]
+    thought = (j.thought if j and j.thought else
+               "Routes set — " + "; ".join(picked[:4]) + (f". {len(hard)} long, tiring leg(s) to watch." if hard else "."))
+    entry = await think(config, "transit", thought, legs=len(legs))
+    return {"transit_report": {"legs": legs}, "reasoning_log": [entry]}

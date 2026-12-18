@@ -41,3 +41,16 @@ def no_real_llm_or_mappls(monkeypatch):
 
     monkeypatch.setattr(get_settings(), "ai_enabled", False)
     monkeypatch.setattr(get_settings(), "mappls_api_key", None)
+
+
+@pytest.fixture(autouse=True)
+def no_real_llm_calls(monkeypatch):
+    """Even when a test switches AI on, a model call that the test didn't stub fails fast instead of reaching Groq.
+    (The agents treat that failure like an outage and keep their deterministic result.)"""
+    from backend.app import llm
+
+    class _Blocked:
+        async def acompletion(self, *a, **k):
+            raise RuntimeError("real LLM call blocked in tests")
+
+    monkeypatch.setattr(llm, "router", lambda: _Blocked())

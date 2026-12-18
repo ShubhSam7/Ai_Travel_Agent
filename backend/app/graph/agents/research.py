@@ -54,6 +54,12 @@ def chain(state: dict) -> list[tuple[str, Place]]:
     return [(req.origin, origin_p), *[(s.place, p) for s, p in zip(state["stop_reqs"], state["stop_ps"])], (req.origin, origin_p)]
 
 
+def by_key(state: dict) -> dict[str, Any]:
+    """This trip's research results by step key (leg0, stays1 …). Shared with the parent plan: don't mutate."""
+    results = state.get("results") or {}
+    return {s.key: results.get(s.cache) for s in steps_for(state)}
+
+
 def steps_for(state: dict) -> list[Step]:
     """Every research step for this trip, in the order the UI lists them."""
     req = state["request"]

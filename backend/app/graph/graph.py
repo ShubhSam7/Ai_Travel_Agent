@@ -1,7 +1,11 @@
-"""The planning graph.
+"""The planning graph: a Travel Brain, parallel research, three judging subagents and a Reality Critic.
 
-    destination → prepare ─(Send per research step that isn't reused)→ run_step ─┐
-                       └──────────────(nothing to run)────────────────────────────┴→ compose → narrate → END
+    brain → prepare ─(Send per research step not yet done)→ run_step ─┐
+                 └──────────────(nothing to run)────────────────────┴→ gather ─┬→ scout   ─┐
+                                                                               ├→ transit ─┼→ synthesize → critic
+                                                                               └→ stays   ─┘                  │
+      ┌──────────────────────────── approve ─────────────────────────────────────────────────────────────────┤
+      └→ narrate → END            revise (once) → synthesize, or → prepare when the stops were reordered ←──┘
 
 Progress events keep the format the UI already understands: (step, status, message, label).
 Emit is passed in `config["configurable"]["emit"]`.
@@ -21,9 +25,15 @@ from backend.app import llm, planner
 from backend.app.models import StopRequest, TripPlan, TripRequest
 from mcp_servers.common.geocode import geocode
 
+from .agents import brain as brain_agent
+from .agents import critic as critic_agent
+from .agents.common import think
 from .agents.composer import compose_plan
 from .agents.narrator import narrate
 from .agents.research import Step, dump_results, steps_for
+from .agents.scout import scout
+from .agents.stays import curator
+from .agents.transit import transit
 from .state import TripState
 
 log = logging.getLogger("travel.graph")
@@ -33,27 +43,52 @@ def _emit(config: RunnableConfig):
     return config["configurable"]["emit"]
 
 
-async def destination(state: TripState, config: RunnableConfig) -> dict:
+async def _try_geocode(name: str):
+    try:
+        return await geocode(name)
+    except Exception as e:  # noqa: BLE001 — an unplaceable suggestion is just dropped
+        log.info("brain route %r not placed: %s", name, e)
+        return None
+
+
+async def brain(state: TripState, config: RunnableConfig) -> dict:
+    """Read the intent and brief the subagents; place the stops (proposing a route when none was given)."""
     emit, req = _emit(config), state["request"]
     month = planner._month(req)
     stop_reqs = req.stop_list()
     await emit("destination", "running", "Choosing destination", "Choosing destination")
     suggestion = None
-    if not stop_reqs:
+    if stop_reqs:
+        intent, origin_p, *stop_ps = await asyncio.gather(
+            brain_agent.read_intent(req), geocode(req.origin), *(geocode(s.place) for s in stop_reqs))
+    else:
         per_pp = req.budget_inr // req.travelers // (req.days or 3) if req.budget_inr else None
-        top = planner.suggest_destinations(month, req.interests, per_pp, top=1)[0]
-        stop_reqs = [StopRequest(place=f"{top['place']}, {top['state']}")]
-        suggestion = f"Suggested {top['name']} — {'; '.join(top['reasons'][:2])}"
+        candidates = planner.suggest_destinations(month, req.interests, per_pp, top=5)
+        intent = await brain_agent.read_intent(req, candidates)
+        placed = [(n, p) for n, p in zip(intent.route, await asyncio.gather(*(_try_geocode(n) for n in intent.route))) if p]
+        if placed:
+            stop_reqs = [StopRequest(place=n) for n, _ in placed]
+            suggestion = f"Suggested {' → '.join(p.name for _, p in placed)}" + (f" — {intent.vibe}" if intent.vibe else "")
+        else:
+            top = candidates[0]
+            stop_reqs = [StopRequest(place=f"{top['place']}, {top['state']}")]
+            suggestion = f"Suggested {top['name']}" + (f" — {'; '.join(top['reasons'][:2])}" if top["reasons"] else "")
+        origin_p, *stop_ps = await asyncio.gather(geocode(req.origin), *(geocode(s.place) for s in stop_reqs))
     nights = planner.allocate_nights(stop_reqs, req.days)
-    origin_p, *stop_ps = await asyncio.gather(geocode(req.origin), *(geocode(s.place) for s in stop_reqs))
     await emit("destination", "done", suggestion or (f"{origin_p.label} → " + " → ".join(p.label for p in stop_ps)
                                                        + f" · {sum(nights)} nights"), "Choosing destination")
+    entry = await think(config, "brain", brain_agent.brief_thought(intent, [p.label for p in stop_ps]),
+                        missions=intent.missions.model_dump())
     return {"month": month, "stop_reqs": stop_reqs, "nights": nights, "origin_p": origin_p, "stop_ps": stop_ps,
-            "suggestion": suggestion}
+            "suggestion": suggestion, "traveler_dna": req.traveler_dna or {},
+            "intent_brief": intent.model_dump(exclude={"missions", "route", "thought"}),
+            "missions": intent.missions.model_dump(), "revision_count": 0, "adjustments": {}, "reasoning_log": [entry]}
 
 
 async def prepare(state: TripState, config: RunnableConfig) -> dict:
     """Announce the step count and carry over results the parent plan already has."""
+    if state.get("revision_count"):
+        return {}  # the critic reordered the stops: fan_out fetches only the new legs
     emit = _emit(config)
     steps = steps_for(state)
     prev = state.get("prev_results") or {}
@@ -69,7 +104,7 @@ async def prepare(state: TripState, config: RunnableConfig) -> dict:
 def fan_out(state: TripState) -> list[Send] | str:
     have = state.get("results") or {}
     todo = [s for s in steps_for(state) if s.cache not in have]
-    return [Send("run_step", {"step": s}) for s in todo] or "compose"
+    return [Send("run_step", {"step": s}) for s in todo] or "gather"
 
 
 async def run_step(payload: dict[str, Step], config: RunnableConfig) -> dict:
@@ -84,7 +119,12 @@ async def run_step(payload: dict[str, Step], config: RunnableConfig) -> dict:
         return {"results": {}}
 
 
-async def compose(state: TripState, config: RunnableConfig) -> dict:
+async def gather(state: TripState) -> dict:
+    """Research done: the three subagents start from here, in parallel."""
+    return {}
+
+
+async def synthesize(state: TripState, config: RunnableConfig) -> dict:
     emit = _emit(config)
     await emit("budget", "running", "Building itinerary & budget", "Building itinerary & budget")
     plan, extras = compose_plan(state)
@@ -92,6 +132,38 @@ async def compose(state: TripState, config: RunnableConfig) -> dict:
     await emit("budget", "done", f"Estimated ₹{plan.total_cost.low_inr:,}–{plan.total_cost.high_inr:,} for {req.travelers}",
                "Building itinerary & budget")
     return {"plan": plan, "extras": extras}
+
+
+async def critic(state: TripState, config: RunnableConfig) -> dict:
+    plan, revised = state["plan"], bool(state.get("revision_count"))
+    issues = critic_agent.review(plan, state)
+    if not revised and critic_agent.needs_revision(issues):
+        crit = [i["message"] for i in issues if i["severity"] == "critical"]
+        entry = await think(config, "critic", f"Found {len(crit)} problem(s): {'; '.join(crit[:3])}. Sending it back once.",
+                            issues=len(issues), verdict="revise")
+        return {"critic_feedback": issues, "reasoning_log": [entry]}
+    plan.review = critic_agent.verdict(state.get("critic_feedback") or issues if revised else issues, issues, revised)
+    entry = await think(config, "critic", plan.review.summary + ".", issues=len(plan.review.issues), verdict=plan.review.status)
+    return {"plan": plan, "critic_feedback": issues if not revised else state.get("critic_feedback") or [],
+            "reasoning_log": [entry]}
+
+
+def after_critic(state: TripState) -> str:
+    if state["plan"].review is None:
+        return "revise"
+    return "narrate" if llm.available() else END
+
+
+async def revise(state: TripState, config: RunnableConfig) -> dict:
+    upd, done = brain_agent.revise(state)
+    entry = await think(config, "brain", ("Revising: " + "; ".join(done) + ".") if done else "Nothing I can change safely.")
+    return {**upd, "reasoning_log": [entry]}
+
+
+def after_revise(state: TripState) -> str:
+    # A reorder changes the legs: back through research, which fetches only what's new.
+    return "prepare" if any(i.get("fix", {}) and i["fix"].get("action") == "reorder" and i["severity"] == "critical"
+                            for i in state.get("critic_feedback") or []) else "synthesize"
 
 
 async def narrate_node(state: TripState, config: RunnableConfig) -> dict:
@@ -107,24 +179,31 @@ async def narrate_node(state: TripState, config: RunnableConfig) -> dict:
     return {"plan": plan}
 
 
-def after_compose(state: TripState) -> str:
-    return "narrate" if llm.available() else END
-
-
-def build_plan_graph():
+def build_plan_graph(checkpointer=None):
     g = StateGraph(TripState)
-    g.add_node("destination", destination)
+    g.add_node("brain", brain)
     g.add_node("prepare", prepare)
     g.add_node("run_step", run_step)
-    g.add_node("compose", compose)
+    g.add_node("gather", gather)
+    g.add_node("scout", scout)
+    g.add_node("transit", transit)
+    g.add_node("stays", curator)
+    g.add_node("synthesize", synthesize)
+    g.add_node("critic", critic)
+    g.add_node("revise", revise)
     g.add_node("narrate", narrate_node)
-    g.add_edge(START, "destination")
-    g.add_edge("destination", "prepare")
-    g.add_conditional_edges("prepare", fan_out, ["run_step", "compose"])
-    g.add_edge("run_step", "compose")
-    g.add_conditional_edges("compose", after_compose, ["narrate", END])
+    g.add_edge(START, "brain")
+    g.add_edge("brain", "prepare")
+    g.add_conditional_edges("prepare", fan_out, ["run_step", "gather"])
+    g.add_edge("run_step", "gather")
+    for agent in ("scout", "transit", "stays"):
+        g.add_edge("gather", agent)
+    g.add_edge(["scout", "transit", "stays"], "synthesize")
+    g.add_edge("synthesize", "critic")
+    g.add_conditional_edges("critic", after_critic, ["revise", "narrate", END])
+    g.add_conditional_edges("revise", after_revise, ["prepare", "synthesize"])
     g.add_edge("narrate", END)
-    return g.compile()
+    return g.compile(checkpointer=checkpointer)
 
 
 _graph = None
