@@ -12,9 +12,10 @@ from __future__ import annotations
 import math
 import re
 import unicodedata
-from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Any
+
+from pydantic import BaseModel
 
 from . import mappls, ola
 from .http import cache, fetch_json
@@ -25,13 +26,23 @@ GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
 CACHE_TTL = 90 * 86_400
 
 
-@dataclass
-class Place:
+_PLACE_FIELDS = ("name", "lat", "lon", "state", "country_code")
+
+
+class Place(BaseModel):
+    """A resolved place. A Pydantic model (not a dataclass) so planning-graph state checkpoints cleanly;
+    still built positionally as before: Place("Jibhi", 31.58, 77.36, "Himachal Pradesh", "IN")."""
+
     name: str
     lat: float
     lon: float
-    state: str | None
-    country_code: str | None
+    state: str | None = None
+    country_code: str | None = None
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        if len(args) > len(_PLACE_FIELDS):
+            raise TypeError(f"Place takes at most {len(_PLACE_FIELDS)} positional arguments")
+        super().__init__(**dict(zip(_PLACE_FIELDS, args)), **kwargs)
 
     @property
     def label(self) -> str:
@@ -190,7 +201,7 @@ async def geocode(name: str, country_code: str | None = "IN") -> Place:
         found = await _open_meteo(query, None, None)  # not in India? (Kathmandu, Dubai)
     if found is None:
         raise ValueError(f"Could not find a place called {name!r}")
-    cache().set(ck, vars(found), CACHE_TTL)
+    cache().set(ck, found.model_dump(), CACHE_TTL)
     return found
 
 

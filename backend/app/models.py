@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 from enum import StrEnum
+from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -54,6 +55,8 @@ class TripRequest(BaseModel):
     interests: list[str] = Field(default_factory=list, description="e.g. trekking, beaches, water sports")
     pace: Pace = Pace.moderate
     description: str | None = Field(None, max_length=2000, description="The user's own words, if they described the trip")
+    # Cross-trip preferences kept in the browser (home city, pace, budget style, transit likes, dislikes)
+    traveler_dna: dict[str, Any] | None = Field(None, description="Traveller's saved preferences, if any")
 
     @model_validator(mode="after")
     def _fill_days(self) -> TripRequest:
@@ -106,6 +109,7 @@ class RouteOption(BaseModel):
     label: str  # "Cheapest", "Fastest", "Comfort"
     legs: list[Leg]
     group_cost: CostBand | None = None  # whole group: per-person fares × travellers, cabs per car
+    note: str | None = None  # the Transit agent's trade-off note ("overnight train saves Day 1")
 
     @property
     def total_cost(self) -> CostBand:
@@ -135,6 +139,7 @@ class Stay(BaseModel):
     price_per_night: CostBand | None = None
     booking_url: str | None = None
     source: str = "osm"
+    note: str | None = None  # the Stays agent's one-line reason ("quiet riverside stay, away from Mall Road")
 
 
 class InsightType(StrEnum):
@@ -237,6 +242,14 @@ class TravelLeg(BaseModel):
     to_name: str
     date: dt.date | None = None
     options: list[RouteOption] = Field(default_factory=list)
+    chosen: int = 0  # the option the plan uses (the Brain or the Critic may pick other than Cheapest)
+
+    @property
+    def pick(self) -> RouteOption | None:
+        """The option the plan uses: `chosen` when valid, else the first (Cheapest)."""
+        if not self.options:
+            return None
+        return self.options[self.chosen] if 0 <= self.chosen < len(self.options) else self.options[0]
 
 
 class TripPlan(BaseModel):
@@ -260,9 +273,25 @@ class TripPlan(BaseModel):
     # LLM layer
     ai: AiNotes | None = None
     parent: str | None = None  # slug of the plan this one was refined from
+    review: PlanReview | None = None  # the Reality Critic's audit
 
 
 # ---------------------------------------------------------------- LLM contracts
+
+class ReviewIssue(BaseModel):
+    kind: str          # budget | fatigue | season | geo | stay
+    severity: str      # critical | warning
+    message: str
+    fixed: bool = False
+
+
+class PlanReview(BaseModel):
+    """What the Reality Critic checked and what the one revision changed."""
+
+    status: str = "approved"  # approved | revised
+    issues: list[ReviewIssue] = Field(default_factory=list)
+    summary: str = ""
+
 
 class DayNote(BaseModel):
     day: int

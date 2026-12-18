@@ -363,7 +363,7 @@ def compose(req: TripRequest, stops: list[StopPlan], legs: list[TravelLeg], grou
     transport = ZERO
     for leg in legs:
         if leg.options:
-            transport = _add(transport, group_cost(leg.options[0], travelers))
+            transport = _add(transport, group_cost(leg.pick, travelers))
 
     food_tier = "budget"
     if req.budget_inr:
@@ -419,7 +419,7 @@ def compose(req: TripRequest, stops: list[StopPlan], legs: list[TravelLeg], grou
     for si, st in enumerate(stops):
         st.arrive = date_for(day_idx)
         leg = legs[si] if si < len(legs) else None
-        opt = leg.options[0] if leg and leg.options else None
+        opt = leg.pick if leg else None
         short = st.name.split(",")[0]
         full_days = max(st.nights - 1, 0)
         groups = _cluster_days(st.activities, max(full_days, 1), per_day)
@@ -444,7 +444,7 @@ def compose(req: TripRequest, stops: list[StopPlan], legs: list[TravelLeg], grou
             days.append(DayPlan(day=day_idx + 1, date=date_for(day_idx), title=title, items=its, stay=st.stay_pick,
                                 est_cost_inr=daily_food + daily_local + nightly))
             day_idx += 1
-    home = legs[-1].options[0] if legs and legs[-1].options else None
+    home = legs[-1].pick if legs else None
     days.append(DayPlan(day=day_idx + 1, date=date_for(day_idx), title="Head home",
                         items=["Check out"] + _leg_text(home, "Travel home"),
                         est_cost_inr=(group_cost(home, travelers).mid if home else 0) + daily_food))
