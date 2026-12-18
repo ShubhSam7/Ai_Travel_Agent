@@ -8,12 +8,13 @@ import { Chip } from "@/shared/ui/Chip";
 import { Icon } from "@/shared/ui/Icon";
 import { readTrip } from "../api/intakeApi";
 
-const PLACEHOLDER = "e.g., 'Delhi to Manali with 4 friends for 5 days, 40k budget in October, mountain views and trekking'";
+const PLACEHOLDER = "e.g., 'Delhi se 4 log, 5 din, 40k mein Himachal: Jibhi, Shoja, Tirthan'";
 
 /** One-tap starting points: they fill the box (not the form) so the user can tweak them before sending. */
 const QUICK = [
   { label: "Beach trip from Pune", text: "Beach trip from Pune for 3 friends in December, 4 days, 30k budget, beaches and food" },
-  { label: "10-day Northeast India trip", text: "10-day Northeast India trip from Delhi for 2 people in March, nature and culture" },
+  { label: "10-day Northeast India", text: "10-day Northeast India trip from Delhi for 2 people in March, nature and culture" },
+  { label: "Himachal valley loop", text: "Delhi se 2 log, 6 din, Himachal valley loop: Jibhi, Shoja, Tirthan Valley, April mein, nature aur trekking" },
 ];
 
 /**
@@ -124,7 +125,7 @@ export function DescribeTrip({ onDraft, onPlan, planning }: {
             ))}
           </div>
           <button type="submit" className="btn btn--primary" disabled={busy || !text.trim()}>
-            <Icon name="sparkle" size={16} /> {busy ? "Reading…" : messages.length ? "Send" : "Generate Itinerary"}
+            <Icon name="sparkle" size={16} /> {busy ? "Reading…" : messages.length ? "Send" : "Plan with AI"}
           </button>
         </div>
       </form>

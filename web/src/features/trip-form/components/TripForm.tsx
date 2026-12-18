@@ -165,9 +165,9 @@ export function TripForm() {
     <div className="planner">
       <div className="planner__main">
         <header className="planner__intro">
-          <span className="pill pill--accent"><Icon name="sparkle" size={12} /> AI-POWERED ITINERARY</span>
+          <span className="pill pill--accent">India route &amp; itinerary journal</span>
           <h1>Where to next?</h1>
-          <p className="muted">Tell us your starting point, destinations, and preferences. We&apos;ll handle stays, transit, and daily schedules.</p>
+          <p>Describe your trip in English, Hindi, or Hinglish, or build your route stop by stop.</p>
         </header>
 
         <DescribeTrip

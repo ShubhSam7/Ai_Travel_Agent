@@ -7,7 +7,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { duration, inr, inrRange, niceDate } from "@/shared/lib/format";
 import { MODE_ICON } from "../model/display";
 
-const TONE = { Cheapest: "good", Fastest: "accent", Comfort: "neutral" } as const;
+const TONE = { Cheapest: "good", Fastest: "accent", Comfort: "info" } as const;
 
 function RouteCard({ opt, travelers }: { opt: RouteOption; travelers: number }) {
   const mins = opt.legs.reduce((s, l) => s + (l.duration_min ?? 0), 0);
@@ -68,7 +68,7 @@ export function RouteOptions({ legs, travelers }: { legs: TravelLeg[]; travelers
         ))}
       </div>
       {leg.options.length ? (
-        <div className="stack">{leg.options.map((o) => <RouteCard key={o.label} opt={o} travelers={travelers} />)}</div>
+        <div className="routes">{leg.options.map((o) => <RouteCard key={o.label} opt={o} travelers={travelers} />)}</div>
       ) : (
         <p className="empty">No train or bus route found automatically. Try a nearby city or check flights.</p>
       )}

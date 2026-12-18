@@ -1,7 +1,9 @@
 import { API_BASE } from "@/shared/api/client";
 
 /** Ola Maps raster styles the API proxies (it holds the key and caches tiles; see backend/app/tiles.py). */
-export type OlaStyle = "default-dark-standard" | "default-light-standard" | "default-dark-standard-low-poi" | "default-earth-standard";
+export type OlaStyle =
+  | "default-dark-standard" | "default-light-standard" | "default-dark-standard-low-poi"
+  | "default-light-standard-low-poi" | "default-earth-standard";
 
 export const olaTileUrl = (style: OlaStyle) => `${API_BASE}/api/map/tiles/${style}/{z}/{x}/{y}.png`;
 

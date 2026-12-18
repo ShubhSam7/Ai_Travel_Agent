@@ -24,7 +24,7 @@ export default function PlanMap({ origin, stops }: { origin?: PlaceRef; stops: S
 
     const map = L.map(node, { scrollWheelZoom: false, attributionControl: true });
     // Ola Maps tiles through our API, which holds the key and caches them. The app is dark-only.
-    olaLayer("default-dark-standard").addTo(map);
+    olaLayer("default-light-standard").addTo(map);
 
     const pts: L.LatLngExpression[] = [];
     const dot = (lat: number, lon: number, color: string, radius: number, label: string, permanent = false) => {
@@ -35,13 +35,13 @@ export default function PlanMap({ origin, stops }: { origin?: PlaceRef; stops: S
     };
 
     for (const s of stops) {
-      for (const a of s.activities) if (a.lat != null && a.lon != null) dot(a.lat, a.lon, a.season_ok ? "#0e9f6e" : "#9aa1ad", 5, `${a.name} · ${a.category}`);
-      for (const x of s.stays) if (x.lat != null && x.lon != null) dot(x.lat, x.lon, "#3b5bdb", 5, `🛏 ${x.name}`);
+      for (const a of s.activities) if (a.lat != null && a.lon != null) dot(a.lat, a.lon, a.season_ok ? "#2E6F5E" : "#A8A29E", 5, `${a.name} · ${a.category}`);
+      for (const x of s.stays) if (x.lat != null && x.lon != null) dot(x.lat, x.lon, "#4A7FB5", 5, `🛏 ${x.name}`);
     }
     if (stops.length > 1) {
-      L.polyline(stops.map((s) => [s.lat, s.lon] as L.LatLngTuple), { color: "#e8590c", weight: 3, dashArray: "6 8" }).addTo(map);
+      L.polyline(stops.map((s) => [s.lat, s.lon] as L.LatLngTuple), { color: "#C85A32", weight: 3, dashArray: "6 8" }).addTo(map);
     }
-    stops.forEach((s, i) => dot(s.lat, s.lon, "#e8590c", 9, `${stops.length > 1 ? `${i + 1}. ` : ""}${s.name.split(",")[0]}`, true));
+    stops.forEach((s, i) => dot(s.lat, s.lon, "#C85A32", 9, `${stops.length > 1 ? `${i + 1}. ` : ""}${s.name.split(",")[0]}`, true));
     if (origin && stops.length === 1 && pts.length === 1) pts.push([origin.lat, origin.lon]);
 
     map.fitBounds(L.latLngBounds(pts).pad(0.08), { maxZoom: 14 });

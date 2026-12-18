@@ -97,12 +97,8 @@ export function PlanView({ slug }: { slug: string }) {
     <article className="plan">
       <header className="hero">
         <div>
-          <p className="route-chain">
-            <span>{short(req.origin)}</span>
-            {stops.map((s) => <span key={s.name}>→ <strong>{short(s.name)}</strong></span>)}
-            <span>→ {short(req.origin)}</span>
-          </p>
-          <h1 className="page-title">{multi ? `${stops.length}-stop trip` : plan.destination}</h1>
+          <p className="hero__kicker">{multi ? `${stops.length}-stop trip` : "Trip plan"}</p>
+          <h1 className="page-title">{[req.origin, ...stops.map((s) => s.name)].map(short).join(" → ")}</h1>
           <p className="muted">
             {niceDate(req.start_date)} – {niceDate(plan.days[plan.days.length - 1]?.date)} · {plan.days.length} days · {req.travelers} traveller
             {req.travelers > 1 ? "s" : ""}

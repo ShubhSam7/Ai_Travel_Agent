@@ -10,7 +10,7 @@ import { Icon } from "@/shared/ui/Icon";
 import { fetchPlanRecord } from "../api/budgetApi";
 import { breakdown, budgetStatus, chosenOption, perPerson, type CategoryKey, type LegChoice } from "../model/budget";
 
-const COLOR: Record<CategoryKey, string> = { transit: "#F97316", stays: "#3B82F6", food: "#10B981", local: "#A78BFA" };
+const COLOR: Record<CategoryKey, string> = { transit: "#C85A32", stays: "#4A7FB5", food: "#2E6F5E", local: "#A8957B" };
 const MODE: Record<string, string> = { train: "🚆", flight: "✈️", bus: "🚌", cab: "🚕", ferry: "⛴️", walk: "🚶" };
 const choiceKey = (slug: string) => `tripplanner:budget:${slug}`;
 

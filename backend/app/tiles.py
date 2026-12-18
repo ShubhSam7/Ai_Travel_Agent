@@ -24,7 +24,8 @@ router = APIRouter()
 
 STYLES = {
     "default-light-standard", "default-dark-standard",  # plan page, light/dark
-    "default-dark-standard-low-poi",                     # planner preview "Map": dark slate, few shop icons
+    "default-dark-standard-low-poi",                     # (earlier dark design)
+    "default-light-standard-low-poi",                    # planner preview "Map": light, few shop icons
     "default-earth-standard",                            # planner preview "Terrain"
 }
 OLA_TILE = "https://api.olamaps.io/tiles/v1/styles/{style}/{z}/{x}/{y}.png"

@@ -15,9 +15,9 @@ export interface PreviewPoint {
   lon: number;
 }
 
-const LAYERS: { key: string; label: string; style?: OlaStyle; note?: string }[] = [
+const LAYERS: { key: string; label: string; style: OlaStyle }[] = [
+  { key: "map", label: "Map", style: "default-light-standard-low-poi" },
   { key: "terrain", label: "Terrain", style: "default-earth-standard" },
-  { key: "map", label: "Map", style: "default-dark-standard-low-poi" },
 ];
 const INDIA: L.LatLngTuple = [22.6, 80.5];
 
@@ -42,7 +42,7 @@ export default function RoutePreview({ points }: { points: PreviewPoint[] }) {
       fadeAnimation: false, zoomAnimation: false, markerZoomAnimation: false,
     }).setView(INDIA, 4);
     m.attributionControl.setPrefix("");
-    tiles.current = olaLayer("default-dark-standard-low-poi").addTo(m);
+    tiles.current = olaLayer("default-light-standard-low-poi").addTo(m);
     route.current = L.layerGroup().addTo(m);
     map.current = m;
     // The card's size settles after layout (fonts, sticky column, window resize): re-measure, then re-fit the route.
@@ -70,7 +70,7 @@ export default function RoutePreview({ points }: { points: PreviewPoint[] }) {
     g.clearLayers();
     const ll = points.map((p) => [p.lat, p.lon] as L.LatLngTuple);
     if (ll.length > 1) {
-      L.polyline(ll, { color: "#F97316", weight: 3, opacity: 0.9, lineCap: "round", lineJoin: "round", smoothFactor: 1.5 }).addTo(g);
+      L.polyline(ll, { color: "#C85A32", weight: 3, opacity: 0.85, dashArray: "1 7", lineCap: "round", lineJoin: "round", smoothFactor: 1.5 }).addTo(g);
     }
     points.forEach((p) => {
       const icon = L.divIcon({ className: "mk", html: `<span>${p.n}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] });
@@ -97,8 +97,6 @@ export default function RoutePreview({ points }: { points: PreviewPoint[] }) {
             role="radio"
             aria-checked={layer === l.key}
             className={layer === l.key ? "on" : ""}
-            disabled={!l.style}
-            title={l.note}
             onClick={() => setLayer(l.key)}
           >
             {l.label}
