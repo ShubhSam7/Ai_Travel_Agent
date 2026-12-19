@@ -19,7 +19,7 @@ async function inter(weight: 400 | 700, text: string): Promise<ArrayBuffer | nul
   }
 }
 
-/** The card WhatsApp, X and Slack show for a shared plan, on the app's warm paper. */
+/** The card WhatsApp, X and Slack show for a shared plan, in the app's night theme. */
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const s = shareSummary(await fetchPlanForPreview(slug));
@@ -33,10 +33,10 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between",
-                    background: "#F6F2EA", color: "#1C1917", padding: "64px 72px", fontFamily: fonts ? "Inter" : "sans-serif" }}>
+                    background: "#0B101B", color: "#F8FAFC", padding: "64px 72px", fontFamily: fonts ? "Inter" : "sans-serif" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <div style={{ width: 56, height: 56, borderRadius: 14, background: "#C85A32", display: "flex", alignItems: "center",
-                        justifyContent: "center", fontSize: 34, color: "#fff", fontWeight: 700 }}>T</div>
+          <div style={{ width: 56, height: 56, borderRadius: 14, background: "#38BDF8", display: "flex", alignItems: "center",
+                        justifyContent: "center", fontSize: 34, color: "#06121D", fontWeight: 700 }}>T</div>
           <div style={{ display: "flex", fontSize: 34, fontWeight: 700 }}>
             TripPlanner
           </div>
@@ -45,7 +45,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
                       fontWeight: 700, lineHeight: 1.15 }}>
           {stops.map((p, i) => (
             <div key={i} style={{ display: "flex", alignItems: "center", gap: 14 }}>
-              {i > 0 && <span style={{ color: "#C85A32" }}>→</span>}
+              {i > 0 && <span style={{ color: "#38BDF8" }}>→</span>}
               <span>{p}</span>
             </div>
           ))}
@@ -53,11 +53,11 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         <div style={{ display: "flex", gap: 16 }}>
           {s.facts.map((f) => (
             <div key={f} style={{ display: "flex", padding: "12px 22px", borderRadius: 999, fontSize: 30,
-                                  background: "#FDFBF7", border: "2px solid #E4DDD0", color: "#57534E" }}>
+                                  background: "#1E293B", border: "2px solid #334155", color: "#CBD5E1" }}>
               {f}
             </div>
           ))}
-          <div style={{ display: "flex", marginLeft: "auto", alignItems: "center", fontSize: 26, color: "#78716C" }}>
+          <div style={{ display: "flex", marginLeft: "auto", alignItems: "center", fontSize: 26, color: "#94A3B8" }}>
             Trains · flights · stays · day plan
           </div>
         </div>

@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { niceDate } from "@/shared/lib/format";
+import { inr, niceDate } from "@/shared/lib/format";
 import { forgetTrip, listTrips, type SavedTrip } from "@/shared/lib/myTrips";
-import { clearDna, DNA_EVENT, hasDna, loadDna, type TravelerDna } from "@/shared/lib/travelerDna";
 import { Icon } from "@/shared/ui/Icon";
+import { PlaceFigure } from "@/shared/ui/PlacePhoto";
 
 const ago = (ms: number) => {
   const m = Math.round((Date.now() - ms) / 60_000);
@@ -16,23 +16,11 @@ const ago = (ms: number) => {
   const d = Math.round(h / 24);
   return d === 1 ? "yesterday" : `${d} days ago`;
 };
+const ends = (title: string) => { const p = title.split(" → "); return p.length > 1 ? `${p[0]} to ${p.at(-1)}` : title; };
 
-/** Trips planned or opened in this browser (no account needed; see shared/lib/myTrips). */
+/** Journeys planned or opened in this browser (no account needed; see shared/lib/myTrips). */
 export function MyTrips() {
   const [trips, setTrips] = useState<SavedTrip[] | null>(null); // null until read after mount
-  const [dna, setDna] = useState<TravelerDna | null>(null);
-
-  useEffect(() => {
-    const load = () => setDna(loadDna());
-    load();
-    window.addEventListener(DNA_EVENT, load);
-    window.addEventListener("storage", load);
-    return () => {
-      window.removeEventListener(DNA_EVENT, load);
-      window.removeEventListener("storage", load);
-    };
-  }, []);
-
   useEffect(() => {
     const load = () => setTrips(listTrips());
     load();
@@ -45,59 +33,28 @@ export function MyTrips() {
   }, []);
 
   return (
-    <div className="trips">
-      <header className="planner__intro">
-        <h1>My Trips</h1>
-        <p className="muted">Trips you&apos;ve planned or opened in this browser. They&apos;re saved on this device only; share a trip&apos;s link to open it elsewhere.</p>
-      </header>
-
-      {trips && !trips.length && (
-        <div className="card trips__empty">
-          <p className="muted">No trips yet.</p>
-          <Link href="/" className="btn btn--primary">Plan a trip <Icon name="arrow" size={16} /></Link>
-        </div>
-      )}
-
-      {trips && trips.length > 0 && (
-        <ul className="trips__list">
-          {trips.map((t) => (
-            <li key={t.slug} className="card trip">
-              <Link href={`/p/${t.slug}`} className="trip__link">
-                <span className="trip__title">{t.title}</span>
-                <span className="trip__meta num">
-                  {t.startDate ? niceDate(t.startDate) : "No date"}
-                  {t.days ? ` · ${t.days} days` : ""} · {t.travelers} traveller{t.travelers > 1 ? "s" : ""}
-                </span>
-                <span className="faint small">Saved {ago(t.savedAt)}</span>
-              </Link>
-              <button type="button" className="icon-btn icon-btn--ghost" aria-label={`Remove ${t.title} from My Trips`}
-                      title="Remove from this list (the shared link keeps working)"
-                      onClick={() => forgetTrip(t.slug)}>
-                <Icon name="close" size={16} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {dna && hasDna(dna) && (
-        <section className="card dna" aria-labelledby="dna-title">
-          <div>
-            <h2 id="dna-title">Your travel preferences</h2>
-            <p className="muted small">Saved on this device and used to start your next plans.</p>
-            <p className="dna__list">
-              {[
-                dna.homeCity && `From ${dna.homeCity}`,
-                dna.preferredPace && `${dna.preferredPace} pace`,
-                dna.budgetStyle && `${dna.budgetStyle} budget`,
-                ...dna.transitPreferences,
-                ...dna.dislikes.map((d) => `avoids ${d}`),
-              ].filter(Boolean).join(" · ")}
-            </p>
-          </div>
-          <button type="button" className="btn btn--ghost btn--small" onClick={clearDna}>Clear saved preferences</button>
-        </section>
-      )}
+    <div className="a-root a-wrap a-page">
+      <header><h1>My Trips</h1><p>Every journey you’ve planned, ready to reopen and change.</p></header>
+      <div className="a-trips">
+        {trips?.map((t, i) => (
+          <article key={t.slug} className="a-trip">
+            <Link href={`/p/${t.slug}`} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
+              <PlaceFigure place={t.place ?? t.title.split(" → ")[1] ?? t.title} ratio="16 / 9" seed={i} />
+              <div>
+                <span className="a-lab">{i === 0 ? "Latest" : "Saved"} {ago(t.savedAt)}</span>
+                <h3>{ends(t.title)}</h3>
+                <p className="a-mut a-num">{[t.startDate && niceDate(t.startDate, { day: "numeric", month: "short", year: "numeric" }), t.days && `${t.days} days`, t.stops && `${t.stops} stop${t.stops > 1 ? "s" : ""}`, `${t.travelers} traveller${t.travelers > 1 ? "s" : ""}`, t.cost && `about ${inr(Math.round(t.cost / 10) * 10)}`].filter(Boolean).join(" · ")}</p>
+              </div>
+            </Link>
+            <button type="button" className="a-del" aria-label={`Remove ${t.title} from My Trips`} title="Remove from this list (its link keeps working)" onClick={() => forgetTrip(t.slug)}><Icon name="close" size={16} /></button>
+          </article>
+        ))}
+        {trips && (
+          <Link className="a-trip" href="/" style={{ textDecoration: "none", color: "inherit", display: "grid", alignContent: "center", minHeight: 240 }}>
+            <div style={{ textAlign: "center" }}><Icon name="plus" /><h3>{trips.length ? "Plan another journey" : "Plan your first journey"}</h3><p className="a-mut">Your trips stay on this device.</p></div>
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

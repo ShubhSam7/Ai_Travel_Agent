@@ -1,7 +1,5 @@
-import type { Mode, SeasonVerdict, StayKind } from "@/shared/api/types";
+import type { SeasonVerdict, StayKind } from "@/shared/api/types";
 import type { Tone } from "@/shared/ui/Badge";
-
-export const MODE_ICON: Record<Mode, string> = { train: "🚆", flight: "✈️", bus: "🚌", cab: "🚕", ferry: "⛴️", walk: "🚶" };
 
 export const STAY_LABEL: Record<StayKind, string> = {
   hotel: "Hotel", hostel: "Hostel", guest_house: "Guest house", homestay: "Homestay", apartment: "Apartment", camp: "Camp",

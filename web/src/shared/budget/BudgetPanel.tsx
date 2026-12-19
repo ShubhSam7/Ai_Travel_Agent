@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 
 import type { RouteOption, TravelLeg, TripPlan } from "@/shared/api/types";
 import { duration, inr } from "@/shared/lib/format";
+import { Icon } from "@/shared/ui/Icon";
 import { breakdown, budgetStatus, chosenIndex, isChanged, perPerson, type CategoryKey, type LegChoice } from "./budget";
 
 /* The trip's costs, shared by the Budget screen and the plan page. Routes tried here are remembered per trip in
    this browser, so both show the same numbers; the plan itself doesn't change. */
 
-const COLOR: Record<CategoryKey, string> = { transit: "#C85A32", stays: "#4A7FB5", food: "#2E6F5E", local: "#A8957B" };
-const MODE: Record<string, string> = { train: "🚆", flight: "✈️", bus: "🚌", cab: "🚕", ferry: "⛴️", walk: "🚶" };
+const COLOR: Record<CategoryKey, string> = { transit: "var(--accent)", stays: "var(--good)", food: "var(--flight)", local: "var(--faint)" };
 const choiceKey = (slug: string) => `tripplanner:budget:${slug}`;
 const minutes = (o: RouteOption) => o.legs.reduce((n, l) => n + (l.duration_min ?? 0), 0);
 
@@ -117,7 +117,7 @@ export function LegPicker({ legs, travelers, choice, perHead, onPick, onReset }:
                     <button key={j} type="button" role="radio" aria-checked={j === chosen}
                             className={`legopt${j === chosen ? " legopt--on" : ""}`} onClick={() => onPick(i, j)}>
                       <span className="legopt__label">{o.label}{o.via && !o.label.startsWith("Via ") ? ` · via ${o.via}` : ""}{j === chosenIndex(leg) && leg.options.length > 1 ? " · in plan" : ""}</span>
-                      <span aria-hidden>{o.legs.map((l) => MODE[l.mode] ?? "•").join(" ")}</span>
+                      <span aria-hidden style={{ display: "inline-flex", gap: 6 }}>{o.legs.filter((l) => l.mode !== "walk").map((l, k) => <Icon key={k} name={l.mode} size={17} />)}</span>
                       <span className="faint small">{duration(minutes(o))}</span>
                       <strong className="num">{o.group_cost ? show(Math.round((o.group_cost.low_inr + o.group_cost.high_inr) / 2)) : "—"}</strong>
                     </button>

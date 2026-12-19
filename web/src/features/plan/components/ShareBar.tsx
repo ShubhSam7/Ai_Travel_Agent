@@ -1,41 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-export function ShareBar({ slug }: { slug: string }) {
+/** Share the trip's link (the phone's share sheet when there is one, else the clipboard), or save it as a PDF. */
+export function ShareButtons({ slug, title }: { slug: string; title: string }) {
   const [copied, setCopied] = useState(false);
-  // window only exists in the browser: start with the relative path (same on server and client), then upgrade.
-  const [url, setUrl] = useState(`/p/${slug}`);
-  useEffect(() => setUrl(`${window.location.origin}/p/${slug}`), [slug]);
-
-  async function copy() {
+  async function share() {
+    const url = `${window.location.origin}/p/${slug}`;
+    if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return; // closed the sheet
+      }
+    }
     try {
       await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
     } catch {
       window.prompt("Copy this link", url);
     }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   }
-
-  async function share() {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "Trip plan", url });
-        return;
-      } catch {
-        /* user cancelled */
-      }
-    }
-    copy();
-  }
-
   return (
-    <div className="share no-print">
-      <code className="share__url">{url.replace(/^https?:\/\//, "")}</code>
-      <button className="btn btn--small" onClick={copy}>{copied ? "Copied ✓" : "Copy link"}</button>
-      <button className="btn btn--small" onClick={share}>Share</button>
-      <button className="btn btn--small" onClick={() => window.print()}>Save PDF</button>
-    </div>
+    <>
+      <button type="button" className="a-btn" onClick={share}>{copied ? "Link copied ✓" : "Share trip"}</button>
+      <button type="button" className="a-btn" onClick={() => window.print()}>Save PDF</button>
+    </>
   );
 }

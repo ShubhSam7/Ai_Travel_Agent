@@ -70,7 +70,7 @@ export default function RoutePreview({ points }: { points: PreviewPoint[] }) {
     g.clearLayers();
     const ll = points.map((p) => [p.lat, p.lon] as L.LatLngTuple);
     if (ll.length > 1) {
-      L.polyline(ll, { color: "#C85A32", weight: 3, opacity: 0.85, dashArray: "1 7", lineCap: "round", lineJoin: "round", smoothFactor: 1.5 }).addTo(g);
+      L.polyline(ll, { color: "#1D4ED8", weight: 3, opacity: 0.85, dashArray: "1 7", lineCap: "round", lineJoin: "round", smoothFactor: 1.5 }).addTo(g);
     }
     points.forEach((p) => {
       const icon = L.divIcon({ className: "mk", html: `<span>${p.n}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] });

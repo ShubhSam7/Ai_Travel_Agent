@@ -128,6 +128,27 @@ place_coords:
   Srinagar: [34.0837, 74.7973, Jammu and Kashmir]
   Port Blair: [11.6683, 92.7378, Andaman and Nicobar]
   Aurangabad: [19.8773, 75.3390, Maharashtra]          # Chhatrapati Sambhajinagar, for Ajanta and Ellora
+  # Older names people still type; the 4th item is the name shown. Without these "Madras" is a town in Oregon.
+  Mysore: [12.3160, 76.6352, Karnataka, Mysuru]
+  Bombay: [19.1154, 72.8737, Maharashtra, Mumbai]
+  Calcutta: [22.5299, 88.3461, West Bengal, Kolkata]
+  Madras: [13.0652, 80.1687, Tamil Nadu, Chennai]
+  Trivandrum: [8.4855, 76.9492, Kerala, Thiruvananthapuram]
+  Cochin: [9.9399, 76.2602, Kerala, Kochi]
+  Calicut: [11.2596, 75.7878, Kerala, Kozhikode]
+  Mangalore: [12.9390, 74.8582, Karnataka, Mangaluru]
+  Pondicherry: [11.9258, 79.7980, Puducherry, Puducherry]
+  Baroda: [22.3189, 73.1728, Gujarat, Vadodara]
+  Banaras: [25.3134, 82.9854, Uttar Pradesh, Varanasi]
+  Benares: [25.3134, 82.9854, Uttar Pradesh, Varanasi]
+  Allahabad: [25.4291, 81.8544, Uttar Pradesh, Prayagraj]
+  Gurgaon: [28.4423, 77.0219, Haryana, Gurugram]
+  Simla: [31.1016, 77.1674, Himachal Pradesh, Shimla]
+  Poona: [18.5199, 73.8522, Maharashtra, Pune]
+  Vizag: [17.7039, 83.2266, Andhra Pradesh, Visakhapatnam]
+  Tanjore: [10.7573, 79.1268, Tamil Nadu, Thanjavur]
+  Chikmagalur: [13.3275, 75.7811, Karnataka, Chikkamagaluru]
+  Kodai: [10.2416, 77.4923, Tamil Nadu, Kodaikanal]
   Dharamshala: [32.2201, 76.3201, Himachal Pradesh]   # Open-Meteo only knows UP villages by this spelling
   Dharamsala: [32.2201, 76.3201, Himachal Pradesh]
   Bir: [32.0440, 76.7230, Himachal Pradesh]           # Bir (paragliding); not in Open-Meteo at all

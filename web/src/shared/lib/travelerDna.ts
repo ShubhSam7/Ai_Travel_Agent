@@ -8,6 +8,8 @@ export interface TravelerDna {
   homeCity?: string;
   preferredPace?: Pace;
   budgetStyle?: "shoestring" | "mid-range" | "comfort";
+  stayPreference?: string;
+  energy?: string;
   transitPreferences: string[];
   dislikes: string[];
   updatedAt: number;
@@ -31,7 +33,7 @@ export function loadDna(): TravelerDna {
 }
 
 export const hasDna = (d: TravelerDna) =>
-  Boolean(d.homeCity || d.preferredPace || d.budgetStyle || d.transitPreferences.length || d.dislikes.length);
+  Boolean(d.homeCity || d.preferredPace || d.budgetStyle || d.stayPreference || d.energy || d.transitPreferences.length || d.dislikes.length);
 
 function save(d: TravelerDna) {
   try {
@@ -83,6 +85,11 @@ export function learnHint(d: TravelerDna, hint: DnaHint): TravelerDna {
   if (hint.kind === "budget_style")
     return ["shoestring", "mid-range", "comfort"].includes(v) ? { ...d, budgetStyle: v as TravelerDna["budgetStyle"] } : d;
   return { ...d, dislikes: addTo(d.dislikes, v) };
+}
+
+/** Change saved preferences directly (the Traveler DNA page). */
+export function updateDna(change: Partial<Omit<TravelerDna, "updatedAt">>) {
+  save({ ...loadDna(), ...change });
 }
 
 export function rememberRequest(req: TripRequest) {

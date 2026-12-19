@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AgentName, ChatEntry, RefinePatch } from "@/shared/api/types";
 import { switchPlan } from "@/shared/lib/activePlan";
 import { rememberHint } from "@/shared/lib/travelerDna";
-import { applyPatch, getChat, sendChat, type ChatEvent } from "../api/chatApi";
+import { applyPatch, getChat, sendChat, type ChatEvent } from "@/shared/api/chat";
 
 interface Replan { summary: string; thoughts: { agent: AgentName; text: string }[] }
 const AGENT: Record<AgentName, string> = { brain: "Brain", scout: "Scout", transit: "Transit", stays: "Stays", critic: "Critic" };

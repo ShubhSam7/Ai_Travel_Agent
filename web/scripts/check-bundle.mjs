@@ -6,7 +6,9 @@ import { brotliCompressSync } from "node:zlib";
 
 const NEXT = resolve(import.meta.dirname, "..", ".next-build");
 const BUDGET_KB = {
-  "/page": 110,         // trip form (91 kB at first build)
+  "/page": 110,         // landing steps
+  "/plan/page": 115,    // stop-by-stop form
+  "/p/[slug]/atlas/page": 126, // three.js (about 130 kB more) is code-split and loads after the page is up
   "/p/[slug]/page": 120 // plan page, 94.5 kB at first build (the Leaflet map is code-split and loads on demand)
 };
 

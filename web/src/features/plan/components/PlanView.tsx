@@ -4,198 +4,143 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect } from "react";
 
-import type { TripRequest } from "@/shared/api/types";
-import { Badge } from "@/shared/ui/Badge";
-import { Section } from "@/shared/ui/Section";
-import { inr, inrRange, niceDate } from "@/shared/lib/format";
-import { ensureTrip } from "@/shared/lib/myTrips";
+import type { StopPlan, TravelLeg, TripPlan } from "@/shared/api/types";
+import { usePlan } from "@/shared/api/usePlan";
+import { chosenIndex } from "@/shared/budget/budget";
 import { useActiveSlug } from "@/shared/lib/activePlan";
-import { usePlan } from "../api/planApi";
-import { seasonTone } from "../model/display";
-import { AiSummary } from "./AiSummary";
+import { inr, MONTHS, niceDate } from "@/shared/lib/format";
+import { ensureTrip } from "@/shared/lib/myTrips";
+import { Icon } from "@/shared/ui/Icon";
+import { Credit, PlaceFigure, usePhoto } from "@/shared/ui/PlacePhoto";
+import { ProgressTimeline } from "@/shared/ui/ProgressTimeline";
+import { Shaping } from "@/shared/ui/Shaping";
+import { StayCard } from "@/shared/ui/StayCard";
 import { CriticNote } from "./CriticNote";
-import { PlanBudget } from "./PlanBudget";
 import { DayCard } from "./DayCard";
 import { GroupTrips } from "./GroupTrips";
-import { MetroBadge } from "./MetroBadge";
-import { ProgressTimeline } from "./ProgressTimeline";
+import { PlanBudget } from "./PlanBudget";
 import { RouteOptions } from "./RouteOptions";
-import { ShareBar } from "./ShareBar";
+import { ShareButtons } from "./ShareBar";
 import { StopSection } from "./StopSection";
 
 // Leaflet touches `window`, and it's heavy: load it only in the browser, only on this page.
 const PlanMap = dynamic(() => import("./PlanMap"), { ssr: false, loading: () => <div className="map map--loading">Loading map…</div> });
+const short = (n: string) => n.split(",")[0];
 
-/** Days for the "planning…" header: explicit days, else nights across stops + 1. */
-function requestDays(req: TripRequest): number | string {
-  if (req.days) return req.days;
-  const nights = req.stops?.map((s) => s.nights);
-  return nights?.length && nights.every((n) => n != null) ? nights.reduce((a, n) => a + (n ?? 0), 0) + 1 : "a few";
-}
-
+/** The complete written guide to a trip: every day, ride, stay, sight, the weather and the costs. */
 export function PlanView({ slug: initialSlug }: { slug: string }) {
   const slug = useActiveSlug(initialSlug); // a chat edit switches the page to the new version in place
   const { record, events, error } = usePlan(slug);
-  const req0 = record?.slug === slug ? (record.plan?.request ?? record.request) : undefined; // not the old version's, right after a switch
-  useEffect(() => {
-    if (req0) ensureTrip(slug, req0); // opened from a link: show it in My Trips too
-  }, [slug, req0]);
+  if (error) return <div className="a-root a-wrap"><header><h1>Couldn’t load this trip</h1><p>{error}</p></header><Link className="a-btn pri" href="/">Plan a new trip</Link></div>;
+  if (!record) return <div className="a-root a-wrap"><p className="a-mut" role="status"><span className="a-spin" />Opening your itinerary…</p></div>;
+  if (!record.plan) return <div className="a-root"><Shaping slug={slug} record={record} events={events} /></div>;
 
-  if (error) {
-    return (
-      <div className="card center">
-        <h2>Couldn’t load this plan</h2>
-        <p className="muted">{error}</p>
-        <Link className="btn" href="/">Plan a new trip</Link>
-      </div>
-    );
-  }
-  if (!record) return <div className="card center muted">Loading…</div>;
-
-  const req = record.request;
-  const reqStops = req.stops?.length ? req.stops.map((s) => s.place) : req.destination ? [req.destination] : [];
-  if (record.status === "running" || !record.plan) {
-    return (
-      <div className="narrow">
-        <h1 className="page-title">
-          {req.origin} → {reqStops.length ? reqStops.join(" → ") : "somewhere great"}
-        </h1>
-        <p className="muted">
-          {niceDate(req.start_date)} · {requestDays(req)} days · {req.travelers} traveller{req.travelers > 1 ? "s" : ""}
-          {req.budget_inr ? ` · ${inr(req.budget_inr)}` : ""}
-        </p>
-        {record.status === "failed" ? (
-          <div className="card">
-            <h2>Planning failed</h2>
-            <p className="muted">{record.error}</p>
-            <Link className="btn" href={`/?from=${encodeURIComponent(slug)}`}>Edit and try again</Link>
-          </div>
-        ) : (
-          <div className="card"><ProgressTimeline events={events} live /></div>
-        )}
-      </div>
-    );
-  }
-
-  const plan = record.plan;
-  const extras = record.extras ?? {};
-  const stops = plan.stops ?? [];
-  const multi = stops.length > 1;
+  const plan = record.plan, req = plan.request;
   // Plans saved before multi-stop support have outbound/inbound but no legs.
-  const legs = plan.legs?.length
-    ? plan.legs
-    : [
-        { from_name: req.origin, to_name: plan.destination, date: req.start_date, options: plan.outbound },
-        { from_name: plan.destination, to_name: req.origin, date: plan.days[plan.days.length - 1]?.date, options: plan.inbound },
-      ];
-  const short = (n: string) => n.split(",")[0];
-  const budgetPP = req.budget_inr ? Math.round(req.budget_inr / req.travelers) : null;
-  const toc = [
-    ["travel", "Travel"], ["itinerary", "Itinerary"], ["map", "Map"],
-    ...stops.map((s, i) => [`stop-${i + 1}`, short(s.name)]),
-    ["group-trips", "Group trips"], ["budget", "Budget"],
+  const legs: TravelLeg[] = plan.legs?.length ? plan.legs : [
+    { from_name: req.origin, to_name: plan.destination, date: req.start_date, options: plan.outbound },
+    { from_name: plan.destination, to_name: req.origin, date: plan.days.at(-1)?.date, options: plan.inbound },
   ];
+  return <Feed slug={record.slug} plan={plan} legs={legs} origin={record.extras?.origin} progress={<ProgressTimeline events={events} live={false} />} />;
+}
+
+function Feed({ slug, plan, legs, origin, progress }: { slug: string; plan: TripPlan; legs: TravelLeg[]; origin?: { name: string; lat: number; lon: number }; progress: React.ReactNode }) {
+  const stops = plan.stops ?? [], people = plan.request.travelers, cost = plan.total_cost, mid = cost ? Math.round((cost.low_inr + cost.high_inr) / 20) * 10 : null;
+  const from = short(legs[0]?.from_name ?? plan.request.origin), title = `${from} to ${short(stops.at(-1)?.name ?? plan.destination)}`;
+  const trip = { slug, title: [plan.request.origin, ...stops.map((s) => s.name)].map(short).join(" → ") };
+  useEffect(() => { ensureTrip(slug, plan.request, { place: stops[0]?.name, stops: stops.length, days: plan.days.length, cost: mid }); }, [slug, plan, stops, mid]);
+  const cover = usePhoto(stops.length ? stops[stops.length > 1 ? 1 : 0].name : plan.destination), start = plan.days[0]?.date, end = plan.days.at(-1)?.date;
+
+  // "Travel to …" days take the legs in order; the last day goes home.
+  let leg = -1;
+  const days = plan.days.map((d, i) => {
+    const moving = d.title.startsWith("Travel to ") || i === plan.days.length - 1;
+    if (moving) leg = i === plan.days.length - 1 ? legs.length - 1 : leg + 1;
+    const l = moving ? legs[leg] : undefined, stop = moving && i < plan.days.length - 1 ? stops[leg] : undefined;
+    return { d, route: l?.options[chosenIndex(l)], title: l ? `${short(l.from_name)} to ${short(l.to_name)}` : d.title, photo: stop?.name };
+  });
+  const sights = [...new Map(stops.flatMap((s) => s.activities.filter((a) => a.season_ok && a.category !== "food").slice(0, 3).map((a) => [a.name, { a, s }] as const))).values()].slice(0, 6);
+  const reddit = [...new Map(stops.flatMap((s) => s.insights).filter((i) => i.source === "reddit" && i.source_url).map((i) => [i.text, i])).values()].slice(0, 4);
+  const month = stops.find((s) => s.season)?.season?.month;
 
   return (
-    <article className="plan">
-      <header className="hero">
-        <div>
-          <p className="hero__kicker">{multi ? `${stops.length}-stop trip` : "Trip plan"}</p>
-          <h1 className="page-title">{[req.origin, ...stops.map((s) => s.name)].map(short).join(" → ")}</h1>
-          <p className="muted">
-            {niceDate(req.start_date)} – {niceDate(plan.days[plan.days.length - 1]?.date)} · {plan.days.length} days · {req.travelers} traveller
-            {req.travelers > 1 ? "s" : ""}
-          </p>
-        </div>
-        <div className="hero__stats">
-          <div className="stat">
-            <span className="muted small">Season</span>
-            <span className="stat__badges">
-              {stops.map((s) => s.season && (
-                <Badge key={s.name} tone={seasonTone(s.season)}>{multi ? `${short(s.name)}: ` : ""}{s.season.label} {s.season.score}/10</Badge>
-              ))}
-            </span>
+    <div className="a-root">
+      <div className="a-cover" style={cover ? { backgroundImage: `url("${cover.src}")` } : undefined}>
+        <div className="in">
+          <span className="a-lab">{stops.length > 1 ? `${stops.length}-stop journey` : "Your journey"}</span>
+          <h1>{title}</h1>
+          <div className="a-meta a-num">
+            {start && <span>{niceDate(start, { day: "numeric", month: "short" })} – {niceDate(end, { day: "numeric", month: "short", year: "numeric" })}</span>}
+            <span>{plan.days.length} days</span><span>{people} traveller{people > 1 ? "s" : ""}</span>{mid != null && <span>about {inr(mid)}</span>}
           </div>
-          {plan.total_cost && (
-            <div className="stat">
-              <span className="muted small">Estimated total</span>
-              <strong className="big">{inrRange(plan.total_cost.low_inr, plan.total_cost.high_inr)}</strong>
-              {req.budget_inr ? <span className="muted small">budget {inr(req.budget_inr)}</span> : null}
-            </div>
-          )}
+          <div className="a-row">
+            <Link className="a-btn pri" href={`/p/${slug}/atlas`}><Icon name="peak" /> Explore in 3D</Link>
+            <ShareButtons slug={slug} title={title} />
+            <Link className="a-btn" href={`/p/${slug}/atlas#ask`}>Edit itinerary</Link>
+          </div>
         </div>
-      </header>
-
-      <div className="metro-row small">
-        <span className="muted">Metro:</span>
-        <MetroBadge metro={plan.origin_metro} />
-        {plan.origin_metro && <span className="muted">in {plan.origin_metro.city}</span>}
-        {stops.map((s) => s.metro && (
-          <span key={s.name}><MetroBadge metro={s.metro} /> <span className="muted">in {short(s.name)}</span></span>
-        ))}
+        {cover && <span className="a-credit"><Credit photo={cover} /></span>}
       </div>
 
-      <ShareBar slug={slug} />
+      <div className="a-feed">
+        <div style={{ minWidth: 0 }}>
+          <p className="a-intro">{plan.ai?.overview ?? `${plan.days.length} days from ${from} to ${stops.map((s) => short(s.name)).join(", ")}.`}</p>
+          {plan.parent && <p className="a-sm a-mut" style={{ marginTop: 14 }}>Updated from <Link href={`/p/${plan.parent}`}>the previous version</Link>.</p>}
+          <div style={{ marginTop: 18 }}><CriticNote review={plan.review} /></div>
+          {(plan.warnings.length > 0 || (plan.ai?.watch_outs.length ?? 0) > 0) && (
+            <div className="a-card a-ice"><div className="a-h"><Icon name="alert" /> Good to know before you go</div>
+              <ul className="a-list">{[...new Set([...(plan.ai?.watch_outs ?? []), ...plan.warnings])].map((w) => <li key={w}>{w}</li>)}</ul></div>
+          )}
 
-      {plan.parent && (
-        <p className="muted small">
-          Updated from <Link href={`/p/${plan.parent}`}>the previous version</Link>
-        </p>
-      )}
+          {days.map((x) => <DayCard key={x.d.day} day={x.d} people={people} route={x.route} title={x.title} photo={x.photo} note={plan.ai?.day_notes.find((n) => n.day === x.d.day)?.note} />)}
 
-      <AiSummary ai={plan.ai} />
-      <CriticNote review={plan.review} />
+          <section className="a-blk" id="travel"><h2>Other ways to travel</h2><RouteOptions legs={legs} travelers={people} /></section>
 
-      {plan.warnings.length > 0 && (
-        <div className="alert" role="note">
-          {plan.warnings.map((w) => <p key={w}>⚠️ {w}</p>)}
+          {stops.some((s) => s.stays.length) && (
+            <section className="a-blk" id="stays"><h2>Stays chosen for you</h2><div className="a-figs">
+              {stops.map((s, i) => { const stay = s.stays.find((x) => x.name === s.stay_pick) ?? s.stays[0]; return stay && <StayCard key={s.name} stay={stay} city={s.name} trip={trip} seed={i + 1} />; })}
+            </div></section>
+          )}
+
+          {sights.length > 0 && (
+            <section className="a-blk" id="sights"><h2>Worth your time</h2><div className="a-figs">
+              {sights.map(({ a, s }, i) => (
+                <article key={a.name} className="a-fig"><PlaceFigure place={`${a.name}, ${s.name.split(",").slice(1).join(",").trim() || "India"}`} seed={i} caption />
+                  <div><h3>{a.source_url ? <a href={a.source_url} target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>{a.name}</a> : a.name}</h3><p>{a.category[0].toUpperCase() + a.category.slice(1)}{a.distance_km != null && `, ${a.distance_km} km from ${short(s.name)}`}.{a.season_note ? ` ${a.season_note}` : ""}</p></div></article>
+              ))}
+            </div></section>
+          )}
+
+          {stops.some((s) => s.season) && (
+            <section className="a-blk" id="weather"><h2>Weather{month ? ` in ${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month - 1]}` : ""}</h2><div className="a-wx">{stops.map((s) => s.season && <Weather key={s.name} stop={s} />)}</div></section>
+          )}
+
+          {(plan.ai?.top_tips.length ?? 0) > 0 && <section className="a-blk"><h2>Best tips</h2><ul className="a-list">{plan.ai!.top_tips.map((t) => <li key={t.text}>{t.text}{t.source_url && <> <a href={t.source_url} target="_blank" rel="noopener noreferrer">Source</a></>}</li>)}</ul></section>}
+          {(plan.ai?.savings.length ?? 0) > 0 && <section className="a-blk"><h2>Ways to save</h2><ul className="a-list">{plan.ai!.savings.map((t) => <li key={t}>{t}</li>)}</ul></section>}
+          {reddit.length > 0 && <section className="a-blk"><h2>From travellers on Reddit</h2>{reddit.map((t) => <blockquote key={t.text} className="a-quote">{t.text.length > 190 ? `${t.text.slice(0, 190).replace(/\s\S*$/, "")}…` : t.text} <a href={t.source_url!} target="_blank" rel="noopener noreferrer">Read the thread</a></blockquote>)}</section>}
+
+          {stops.length > 0 && <section className="a-blk no-print" id="map"><h2>Street map</h2><PlanMap origin={origin} stops={stops} /></section>}
+
+          <section className="a-blk" id="places"><h2>Everything we found</h2>
+            {stops.map((s, i) => <details key={s.name} className="a-more"><summary>{short(s.name)}: all stays, sights and tips</summary><StopSection stop={s} index={i} multi={stops.length > 1} save={{ slug, tripTitle: trip.title }} /></details>)}
+            <details className="a-more"><summary>Group trips you could join</summary><GroupTrips trips={plan.group_trips ?? []} budgetPerPerson={plan.request.budget_inr ? Math.round(plan.request.budget_inr / people) : null} /></details>
+            <details className="a-more no-print"><summary>How this plan was made</summary>{progress}</details>
+          </section>
         </div>
-      )}
 
-      <nav className="toc no-print">
-        {toc.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
-      </nav>
+        {cost && <aside className="a-aside" id="budget"><div className="a-card" style={{ margin: 0, padding: "22px 24px" }}><PlanBudget slug={slug} plan={plan} legs={legs} /></div></aside>}
+      </div>
+    </div>
+  );
+}
 
-      <Section id="travel" title={multi ? "Getting around: every leg" : "Getting there & back"}>
-        <RouteOptions legs={legs} travelers={req.travelers} />
-      </Section>
-
-      <Section id="itinerary" title="Day by day">
-        <div className="stack">
-          {plan.days.map((d) => <DayCard key={d.day} day={d} note={plan.ai?.day_notes.find((n) => n.day === d.day)?.note} />)}
-        </div>
-      </Section>
-
-      {stops.length > 0 && (
-        <Section id="map" title={multi ? "Your route" : `Around ${short(stops[0].name)}`}
-          aside={<span className="legend small"><i className="dot dot--dest" /> stops <i className="dot dot--stay" /> stays <i className="dot dot--act" /> things to do</span>}>
-          <PlanMap origin={extras.origin} stops={stops} />
-        </Section>
-      )}
-
-      {stops.map((s, i) => (
-        <StopSection key={s.name} stop={s} index={i} multi={multi}
-                     save={{ slug, tripTitle: [plan.request.origin, ...stops.map((x) => x.name)].map((n) => n.split(",")[0]).join(" → ") }} />
-      ))}
-
-      <Section id="group-trips" title="Join a group trip">
-        <GroupTrips trips={plan.group_trips ?? []} budgetPerPerson={budgetPP} />
-      </Section>
-
-      {plan.total_cost && (
-        <Section id="budget" title="Budget">
-          <PlanBudget slug={slug} plan={plan} legs={legs} />
-        </Section>
-      )}
-
-      <details className="card no-print">
-        <summary>How this plan was made</summary>
-        <ProgressTimeline events={events} live={false} />
-      </details>
-
-      <p className="center no-print">
-        <Link className="btn btn--primary" href="/">Plan another trip</Link>
-      </p>
-    </article>
+function Weather({ stop }: { stop: StopPlan }) {
+  const s = stop.season!, closed = stop.activities.filter((a) => !a.season_ok).slice(0, 3).map((a) => a.name);
+  return (
+    <div className="a-card a-ice" style={{ margin: 0 }}>
+      <div className="a-h"><Icon name={(s.avg_min_c ?? 99) <= 4 ? "snow" : "sun"} /> {short(stop.name)}</div>
+      {s.avg_min_c != null && s.avg_max_c != null && <strong className="a-num">{Math.round(s.avg_min_c)}° to {Math.round(s.avg_max_c)}°C</strong>}
+      <p>{MONTHS[s.month - 1]}: {s.label.toLowerCase()}, {s.score}/10.{s.avg_rain_mm != null ? ` About ${Math.round(s.avg_rain_mm)} mm of rain.` : ""} {s.reasons.slice(0, 2).join(". ")}{s.reasons.length ? "." : ""}{closed.length ? ` Closed now: ${closed.join(", ")}.` : ""}</p>
+    </div>
   );
 }

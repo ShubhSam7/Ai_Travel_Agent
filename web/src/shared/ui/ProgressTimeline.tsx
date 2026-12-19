@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import type { ProgressEvent } from "@/shared/api/types";
-import { AGENT_LABEL, stepStates, thoughts } from "../model/steps";
+import { AGENT_LABEL, stepStates, thoughts } from "@/shared/lib/steps";
 
 const ICON = { pending: "○", running: "", done: "✓", warn: "!", error: "✕" } as const;
 

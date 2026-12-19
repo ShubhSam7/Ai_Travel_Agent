@@ -2,81 +2,70 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
-import { Icon, type IconName } from "./Icon";
+import { listTrips } from "@/shared/lib/myTrips";
+import { Icon } from "./Icon";
 import { Logo } from "./Logo";
 import { ServerWake } from "./ServerWake";
+import { setTheme, useTheme } from "./theme";
 
-/** The four screens; the top bar on desktop, the bottom bar on phones. Budget opens the trip being viewed. */
-const NAV: { label: string; short: string; icon: IconName; href: string }[] = [
-  { label: "Planner", short: "Planner", icon: "overview", href: "/" },
-  { label: "My Trips", short: "Trips", icon: "routes", href: "/trips" },
-  { label: "Saved Stays", short: "Stays", icon: "stays", href: "/stays" },
-  { label: "Budget", short: "Budget", icon: "budget", href: "/budget" },
-];
+/** Where the atlas page puts its own buttons (Play tour, Reset view), next to the theme switch. */
+export const CONTROLS_ID = "atlas-controls";
 
-/** "+ Create New Trip": forget the saved form and conversation (kept per tab in sessionStorage) and start fresh. */
-function startNewTrip() {
-  try {
-    Object.keys(sessionStorage).filter((k) => k.startsWith("trip-")).forEach((k) => sessionStorage.removeItem(k));
-  } catch {
-    /* storage blocked: nothing saved anyway */
-  }
-  window.location.assign("/");
+/** The trip "Atlas", "Itinerary" and "Budget" open: the one on screen, else the latest in this browser. */
+function useCurrentTrip(path: string): string | null {
+  const here = path.startsWith("/p/") ? path.split("/")[2] : null;
+  const [latest, setLatest] = useState<string | null>(null);
+  useEffect(() => {
+    const read = () => setLatest(listTrips()[0]?.slug ?? null);
+    read();
+    window.addEventListener("tripplanner:trips", read);
+    return () => window.removeEventListener("tripplanner:trips", read);
+  }, []);
+  return here ?? latest;
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const path = usePathname();
-  const onPlan = path.startsWith("/p/");
-  const slug = onPlan ? path.split("/")[2] : "";
-  const hrefFor = (href: string) => (href === "/budget" && onPlan ? `/budget?trip=${slug}` : href);
-
+  const path = usePathname(), trip = useCurrentTrip(path), theme = useTheme();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+  const atlas = path.endsWith("/atlas") || path === "/atlas";
+  const nav = [
+    { label: "Discover", href: "/", on: path === "/" || path === "/plan" },
+    { label: "Atlas", href: trip ? `/p/${trip}/atlas` : "/atlas", on: atlas },
+    { label: "Itinerary", href: trip ? `/p/${trip}` : "/itinerary", on: !atlas && (path.startsWith("/p/") || path === "/itinerary") },
+    { label: "My Trips", href: "/trips", on: path === "/trips" },
+    { label: "Saved Stays", href: "/stays", on: path === "/stays" },
+    { label: "Budget", href: path.startsWith("/p/") && trip ? `/budget?trip=${trip}` : "/budget", on: path === "/budget" },
+    { label: "Traveler DNA", href: "/dna", on: path === "/dna" },
+  ];
   return (
-    <div className="shell">
-      <header className="topbar no-print">
-        <Link href="/" className="brand" aria-label="TripPlanner home">
-          <Logo size={28} title="" />
-          <span className="brand__name">TripPlanner</span>
-          <span className="pill pill--version">India</span>
-        </Link>
-        <nav className="topnav" aria-label="Main">
-          {NAV.map((n) => {
-            const on = path === n.href || (n.href === "/trips" && onPlan);
-            return (
-              <Link key={n.href} href={hrefFor(n.href)} className={`topnav__tab${on ? " topnav__tab--on" : ""}`}
-                    aria-current={path === n.href ? "page" : undefined}>{n.label}</Link>
-            );
-          })}
-        </nav>
-        <div className="topbar__right">
-          <span className="pill topbar__data">India · open data</span>
-          <button type="button" className="btn btn--primary btn--small topbar__new" onClick={startNewTrip}>
-            <Icon name="plus" size={16} /> <span>New Trip</span>
+    <>
+      <header className="a-root a-top no-print">
+        <div className={`a-brand a-glass${open ? " open" : ""}`}>
+          <Link className="a-logo" href="/"><Logo />TripPlanner</Link>
+          <nav aria-label="Main" id="main-nav">
+            {nav.map((n) => <Link key={n.label} href={n.href} aria-current={n.on ? "page" : undefined}>{n.label}</Link>)}
+          </nav>
+          <button type="button" className="a-btn s a-menu a-quiet" aria-label="Menu" aria-expanded={open} aria-controls="main-nav" onClick={() => setOpen(!open)}>
+            <Icon name={open ? "close" : "menu"} />
+          </button>
+        </div>
+        <div className="a-ctrls a-glass">
+          <div id={CONTROLS_ID} style={{ display: "contents" }} />
+          <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
+            <Icon name={theme === "dark" ? "sun" : "moon"} />
           </button>
         </div>
       </header>
-
-      <nav className="sidenav no-print" aria-label="Main">
-        {NAV.map((n) => {
-          const on = path === n.href || (n.href === "/trips" && onPlan);
-          return (
-            <Link key={n.href} href={hrefFor(n.href)} className={`sidenav__item${on ? " sidenav__item--on" : ""}`}
-                  aria-current={path === n.href ? "page" : undefined}>
-              <Icon name={n.icon} size={20} />
-              <span>{n.short}</span>
-            </Link>
-          );
-        })}
-      </nav>
-
-      <main className="workspace">
-        <ServerWake />
-        {children}
-        <footer className="footer">
-          Data: Ola Maps, OpenStreetMap, Open-Meteo, Wikivoyage, RailRadar, datameet railways. Prices are estimates — confirm before booking.
+      <main>{children}</main>
+      <div className="a-wake"><ServerWake /></div>
+      {!atlas && (
+        <footer className="a-foot2">
+          Data: Ola Maps, OpenStreetMap, Open-Meteo, Wikivoyage, RailRadar, datameet railways. Photos: Wikimedia Commons. Prices are estimates; confirm before booking.
         </footer>
-      </main>
-    </div>
+      )}
+    </>
   );
 }

@@ -69,13 +69,13 @@ export function TripForm() {
   useEffect(() => {
     if (!ready) return;
     setF((s) => (s.startDate ? s : { ...s, startDate: defaultStartDate() }));
-    // "/?from=<slug>": edit the trip a plan was made from (the plan page's "Edit and try again").
+    // "/plan?from=<slug>": edit the trip a plan was made from (the plan page's "Edit and try again").
     const from = new URLSearchParams(window.location.search).get("from");
     if (from) {
       fetchPlanRequest(from)
         .then((req) => setF(fromRequest(req)))
         .catch(() => { /* plan gone: keep the form as it is */ })
-        .finally(() => router.replace("/"));
+        .finally(() => router.replace("/plan"));
     }
   }, [ready, setF, router]);
 
@@ -153,7 +153,7 @@ export function TripForm() {
       const { slug } = await createPlan(req);
       rememberTrip(slug, req);
       rememberRequest(req);
-      router.push(`/p/${slug}`);
+      router.push(`/p/${slug}/atlas`);
     } catch (err) {
       const found = err instanceof ApiError ? (err.data?.unknown as UnknownPlace[] | undefined) : undefined;
       setUnknown(found ?? []);
@@ -168,9 +168,8 @@ export function TripForm() {
     <div className="planner">
       <div className="planner__main">
         <header className="planner__intro">
-          <span className="pill pill--accent">India route &amp; itinerary journal</span>
-          <h1>Where to next?</h1>
-          <p>Describe your trip in English, Hindi, or Hinglish, or build your route stop by stop.</p>
+          <h1>Build it stop by stop</h1>
+          <p>Choose every place, night and date yourself. Or describe the trip and we’ll fill this in.</p>
         </header>
 
         <DescribeTrip

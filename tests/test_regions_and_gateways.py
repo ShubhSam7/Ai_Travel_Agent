@@ -227,3 +227,9 @@ def test_summary_adds_the_hub_only_when_it_was_left_out():
     assert "faster way" not in tell_gateway(AiNotes(overview="A fine winter trip to Pune."), plan).overview
     for said in ("You go through Bhopal to save time.", "Yeh trip bahut badhiya hai, aur kharcha kam hai."):
         assert tell_gateway(AiNotes(overview=said), plan).overview == said
+
+
+async def test_older_city_names_are_the_indian_cities(maps):
+    for old, new in (("Mysore", "Mysuru"), ("Madras", "Chennai"), ("Bombay", "Mumbai"), ("Calcutta", "Kolkata"), ("Cochin", "Kochi")):
+        p = await geocode(old)
+        assert (p.name, p.country_code) == (new, "IN")

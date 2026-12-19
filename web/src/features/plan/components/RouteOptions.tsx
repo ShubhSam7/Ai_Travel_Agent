@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { RouteOption, TravelLeg } from "@/shared/api/types";
 import { Badge } from "@/shared/ui/Badge";
 import { duration, inr, inrRange, niceDate } from "@/shared/lib/format";
-import { MODE_ICON } from "../model/display";
+import { Icon } from "@/shared/ui/Icon";
 
 const TONE = { Cheapest: "good", Fastest: "accent", Comfort: "info" } as const;
 
@@ -18,7 +18,7 @@ function RouteCard({ opt, travelers, inPlan }: { opt: RouteOption; travelers: nu
         {opt.via && !opt.label.startsWith("Via ") && <Badge tone="neutral">Via {opt.via}</Badge>}
         {inPlan && <Badge tone="neutral">In your plan</Badge>}
         <span className="route__modes" aria-label={opt.legs.map((l) => l.mode).join(" then ")}>
-          {opt.legs.map((l) => MODE_ICON[l.mode]).join(" → ")}
+          {opt.legs.map((l, i) => <Icon key={i} name={l.mode} size={17} />)}
         </span>
         <span className="route__sum">
           {opt.group_cost && <strong>{inrRange(opt.group_cost.low_inr, opt.group_cost.high_inr)}</strong>}
@@ -29,7 +29,7 @@ function RouteCard({ opt, travelers, inPlan }: { opt: RouteOption; travelers: nu
       <ol className="legs">
         {opt.legs.map((l, i) => (
           <li key={i} className="leg">
-            <span className="leg__icon">{MODE_ICON[l.mode]}</span>
+            <span className="leg__icon"><Icon name={l.mode} size={18} /></span>
             <div className="leg__body">
               <div className="leg__route">
                 {l.from_place} → {l.to_place}

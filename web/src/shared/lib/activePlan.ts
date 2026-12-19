@@ -8,8 +8,10 @@ const EVENT = "tripplanner:active-plan";
 
 export function switchPlan(from: string, slug: string) {
   // The user may have moved to another page while the new version was being planned: leave that page alone.
-  if (typeof window === "undefined" || window.location.pathname !== `/p/${from}`) return;
-  window.history.replaceState(window.history.state, "", `/p/${slug}`);
+  if (typeof window === "undefined") return;
+  const [, p, at, view] = window.location.pathname.split("/");
+  if (p !== "p" || at !== from) return;
+  window.history.replaceState(window.history.state, "", `/p/${slug}${view ? `/${view}` : ""}`); // itinerary or atlas, as it was
   window.dispatchEvent(new CustomEvent<string>(EVENT, { detail: slug }));
 }
 

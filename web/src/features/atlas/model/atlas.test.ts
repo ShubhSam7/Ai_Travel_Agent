@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+
+import type { Leg, TripPlan } from "@/shared/api/types";
+import { lead, suggestions, tripNodes, type AtlasData } from "./nodes";
+import { clusters, frame, heightAt, kmBetween, rivers, snowline } from "./terrain";
+
+const leg = (mode: Leg["mode"], a: string, b: string): Leg => ({ mode, from_place: a, to_place: b, cost: { low_inr: 1, high_inr: 1 } });
+const stop = (name: string, lon: number, lat: number) => ({ name, lon, lat, nights: 2, activities: [], stays: [], insights: [], web_finds: [], booking_links: {} });
+const plan = {
+  request: { origin: "Lalitpur" }, stops: [stop("Jibhi, Himachal Pradesh", 77.36, 31.59), stop("Shoja, Himachal Pradesh", 77.37, 31.56)],
+  days: ["Travel to Jibhi", "Lake", "Travel to Shoja", "Forest", "Head home"].map((title, i) => ({ day: i + 1, title, items: [], est_cost_inr: 0 })),
+  legs: [
+    { from_name: "Lalitpur, Uttar Pradesh", to_name: "Jibhi", options: [{ label: "Cheapest", legs: [] }, { label: "Fastest", legs: [leg("train", "Lalitpur (LAR)", "Sirhind Jn (SIR)"), leg("bus", "Sirhind Jn", "Jibhi")] }], chosen: 1 },
+    { from_name: "Jibhi", to_name: "Shoja", options: [{ label: "Cheapest", legs: [leg("cab", "Jibhi", "Shoja")] }] },
+    { from_name: "Shoja", to_name: "Lalitpur", options: [{ label: "Cheapest", legs: [leg("cab", "Shoja", "Jibhi Halt"), leg("flight", "X (A)", "Y (B)")] }] },
+  ],
+} as unknown as TripPlan;
+const L: [number, number] = [78.42, 24.69];
+const data: AtlasData = { origin: L, complete: true, segments: [
+  { leg: 0, i: 0, mode: "train", from: "Lalitpur", to: "Sirhind", a: L, b: [76.39, 30.63] },
+  { leg: 0, i: 1, mode: "bus", from: "Sirhind", to: "Jibhi", a: [76.39, 30.63], b: [77.36, 31.59] },
+  { leg: 1, i: 0, mode: "cab", from: "Jibhi", to: "Shoja", a: [77.36, 31.59], b: [77.37, 31.56] },
+  { leg: 2, i: 0, mode: "cab", from: "Shoja", to: "Jibhi Halt", a: [77.37, 31.56], b: [77.4, 31.6] },
+  { leg: 2, i: 1, mode: "flight", from: "Jibhi Halt", to: "Lalitpur", a: [77.4, 31.6], b: L },
+] };
+
+describe("the trip as a timeline", () => {
+  const nodes = tripNodes(plan, data);
+  it("lists the start, real changes of transport, every stop and home", () => {
+    expect(nodes.map((n) => `${n.no} ${n.kind} ${n.name}`)).toEqual([
+      " overview Overview", "01 origin Lalitpur", "02 gateway Sirhind", "03 stop Jibhi", "04 stop Shoja", "05 home Lalitpur"]); // the halt next to Shoja is not a place of its own
+  });
+  it("uses the route in the plan, and gives each stop its days", () => {
+    expect([nodes[2].inn?.mode, nodes[2].out?.mode]).toEqual(["train", "bus"]);
+    expect(nodes[3].days.map((d) => d.day)).toEqual([1, 2]);
+    expect(nodes[4].days.map((d) => d.day)).toEqual([3, 4]);
+    expect(nodes[3].order).toEqual([1, 2]);
+  });
+  it("cuts a note at a sentence, not at a decimal point", () => {
+    expect(lead("Walk to the lake (7.5 km). Pack lunch. Then rest.", 40)).toBe("Walk to the lake (7.5 km). Pack lunch.");
+  });
+  it("suggests changes that make sense for this trip", () => {
+    expect(suggestions(plan)).toContain("Take the train on the way home");
+    expect(suggestions(plan).some((s) => s.startsWith("Drop"))).toBe(false); // only two stops
+  });
+});
+
+describe("terrain", () => {
+  it("frames a route with room around it, never a sliver", () => {
+    const b = frame([[77, 10], [77, 30]], 0.1, 1);
+    const k = Math.cos((20 * Math.PI) / 180);
+    expect(((b.e - b.w) * k) / (b.n - b.s)).toBeCloseTo(1 / 1.7, 2);
+    expect(b.n).toBeGreaterThan(31);
+  });
+  it("groups stops that share a valley", () => {
+    const g = clusters([{ at: [77.36, 31.59] }, { at: [72.87, 19.07] }, { at: [77.43, 31.64] }] as { at: [number, number] }[], 35);
+    expect(g.map((x) => x.length).sort()).toEqual([1, 2]);
+    expect(Math.round(kmBetween([72.87, 19.07], [73.85, 18.52]))).toBe(120);
+  });
+  it("runs rivers along the valley floor, and not in the sea", () => {
+    const nx = 41, ny = 41, h = Array.from({ length: nx * ny }, (_, c) => Math.abs((c % nx) - 20) * 10 + (ny - Math.floor(c / nx)));
+    const r = rivers(h, nx, ny);
+    expect(r[30 * nx + 20]).toBeGreaterThan(0.3);
+    expect(r[30 * nx + 5]).toBeLessThan(0.1);
+    expect(Math.max(...rivers(h.map(() => -5), nx, ny))).toBe(0);
+  });
+  it("reads heights between grid points, and knows where snow falls", () => {
+    const g = { b: { w: 0, e: 1, s: 0, n: 1 }, nx: 2, ny: 2, h: new Float32Array([0, 100, 0, 100]), river: new Float32Array(4), lo: 0, hi: 100 };
+    expect(heightAt(g, [0.5, 0.5])).toBeCloseTo(50, 0);
+    expect(snowline(31, 1)).toBeLessThan(snowline(31, 7));
+    expect(snowline(18, 1)).toBeGreaterThan(9000);
+  });
+});
