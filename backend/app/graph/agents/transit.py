@@ -82,6 +82,29 @@ def valid_choice(leg: dict[str, Any], choose: int) -> bool:
     return 0 <= choose < len(opts) and opts[choose]["group_cost"] <= (opts[0]["group_cost"] or 1) * MAX_COST_RATIO
 
 
+def uses_mode(opt: dict[str, Any], mode: str) -> bool:
+    """Is this a "flight" / "train" / "bus" / "cab" option? (cab+flight+cab is a flight; only all-cab is a cab)."""
+    modes = set(opt["modes"].split("+"))
+    if mode == "flight":
+        return "flight" in modes
+    if mode == "train":
+        return "train" in modes and "flight" not in modes
+    if mode == "bus":
+        return "bus" in modes and not modes & {"train", "flight"}
+    return modes <= {mode, "walk"}
+
+
+def apply_prefs(legs: list[dict[str, Any]], prefs: list[Any]) -> None:
+    """The traveller's explicit transport wish decides the option, whatever it costs (the critic then reports the
+    budget). Where no option has it, `unmet` says so instead of pretending."""
+    for p in prefs:
+        for x in legs if p.leg == "all" else legs[:1] if p.leg == "outbound" else legs[-1:]:
+            match = [i for i, o in enumerate(x["options"]) if uses_mode(o, p.mode.value)]
+            x["forced"], x["unmet"] = bool(match), None if match else p.mode.value
+            if match:
+                x["choose"] = min(match, key=lambda i: x["options"][i]["group_cost"])
+
+
 async def transit(state: dict[str, Any], config: RunnableConfig) -> dict[str, Any]:
     legs = leg_facts(state)
     prev = {x["key"]: x for x in (state.get("transit_report") or {}).get("legs", [])}
@@ -100,16 +123,24 @@ async def transit(state: dict[str, Any], config: RunnableConfig) -> dict[str, An
             "travelers": req.travelers, "mission": (state.get("missions") or {}).get("transit"),
             "legs": [{k: x[k] for k in ("leg", "from", "to", "options")} for x in todo]}, ensure_ascii=False), TransitJudgement)
     calls = {c.leg: c for c in (j.legs if j else [])}
+    overruled = False  # the model's own sentence is only used when the plan really does what it says
     for x in legs:
         if x["key"] in prev:
             x["choose"], x["notes"] = prev[x["key"]]["choose"], prev[x["key"]]["notes"]
         elif c := calls.get(x["leg"]):
             if valid_choice(x, c.choose):
                 x["choose"] = c.choose
+            elif c.choose != x["choose"]:
+                overruled = True
             x["notes"] = [strip_lead(n, o["label"])[:160] for n, o in zip(c.notes, x["options"])]
+    before = [x["choose"] for x in legs]
+    apply_prefs(legs, state["request"].route_prefs)
+    overruled = overruled or before != [x["choose"] for x in legs]
+    unmet = [f"no {x['unmet']} found for {x['from']}→{x['to']}" for x in legs if x.get("unmet")]
     picked = [f"{x['from']}→{x['to']}: {x['options'][x['choose']]['label']}" for x in legs if x["options"]]
     hard = [x for x in legs if x["options"] and x["options"][x["choose"]]["fatigue"] >= 7]
-    thought = (j.thought if j and j.thought else
-               "Routes set — " + "; ".join(picked[:4]) + (f". {len(hard)} long, tiring leg(s) to watch." if hard else "."))
+    thought = (j.thought if j and j.thought and not overruled and not unmet else
+               "Routes set — " + "; ".join(picked[:4]) + (f". {len(hard)} long, tiring leg(s) to watch." if hard else ".")
+               + (f" Asked for, but {'; '.join(unmet)}." if unmet else ""))
     entry = await think(config, "transit", thought, legs=len(legs))
     return {"transit_report": {"legs": legs}, "reasoning_log": [entry]}

@@ -463,14 +463,14 @@ def compose(req: TripRequest, stops: list[StopPlan], legs: list[TravelLeg], grou
 
 
 async def plan_trip(req: TripRequest, emit: Emit, *, prev_results: dict[str, Any] | None = None, parent: str | None = None,
-                    day_overrides: list | None = None, think=None) -> tuple[TripPlan, dict[str, Any]]:
+                    day_overrides: list | None = None, think=None, thread_id: str | None = None) -> tuple[TripPlan, dict[str, Any]]:
     """Plan a (multi-stop) trip with the LangGraph planning graph (backend/app/graph).
 
     Emits progress per step; one failing source never sinks the plan. `extras["results"]` carries the raw tool
     results so a refined plan can reuse them (`prev_results`)."""
     from backend.app.graph.graph import run_plan  # the graph imports this module's helpers
 
-    return await run_plan(req, emit, prev_results=prev_results, parent=parent, day_overrides=day_overrides, think=think)
+    return await run_plan(req, emit, prev_results=prev_results, parent=parent, day_overrides=day_overrides, think=think, thread_id=thread_id)
 
 
 async def _group_trips(places: list[str], origin: str, month: int, budget_pp: int | None) -> list[GroupTrip]:

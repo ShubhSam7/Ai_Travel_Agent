@@ -12,6 +12,7 @@ from mcp_servers.common.geocode import Place
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "store", PlanStore(tmp_path / "app.db"))
+    monkeypatch.setattr(main, "STATE_DIR", tmp_path)  # agent checkpoints go here, not into data/
 
     async def fake_plan_trip(req: TripRequest, emit, think=None, **_):
         await emit("season", "running", "Checking season")
@@ -110,3 +111,42 @@ async def test_live_thought_events_keep_their_kind(tmp_path):
     await store.add_event(slug, main.thought_event({"agent": "scout", "thought": "Kheerganga is closed in Feb"}))
     msg = q.get_nowait()
     assert msg["type"] == "progress" and msg["kind"] == "agent_thought" and msg["agent"] == "scout"
+
+
+def test_chat_change_applies_itself_as_a_new_version(client, monkeypatch):
+    from backend.app.models import RefinePatch, TripRequestDraft
+
+    monkeypatch.setattr(main.llm, "available", lambda: True)
+    seen_notes = []
+
+    async def fake_turn(plan, history, user, notes=""):
+        seen_notes.append(notes)
+        yield {"type": "tool", "name": "propose_change", "label": "Preparing the change"}
+        yield {"type": "dna_hint", "kind": "dislike", "value": "overnight buses"}
+        patch = RefinePatch(summary="5 days instead of 3", request_changes=TripRequestDraft(days=5))
+        yield {"type": "proposal", "patch": patch.model_dump(mode="json")}
+        yield {"type": "done", "content": "Done: making it 5 days.", "proposal": patch.model_dump(mode="json")}
+
+    monkeypatch.setattr(main.chat_agent, "chat_turn", fake_turn)
+    slug = client.post("/api/plans", json={"origin": "Delhi", "destination": "Mussoorie", "days": 3, "travelers": 2}).json()["slug"]
+    _wait_done(client, slug)
+    with client.stream("POST", f"/api/plans/{slug}/chat", json={"message": "make it 5 days"}) as r:
+        text = "".join(r.iter_text())
+    events = [line.split(": ", 1)[1] for line in text.splitlines() if line.startswith("event: ")]
+    assert events[:3] == ["tool", "dna_hint", "proposal"] and "done" in events
+    assert events.index("replanning") > events.index("done")
+    assert "agent_thought" in events and "critic_check" in events and events[-1] == "plan_updated"
+    import json as _json
+    updated = _json.loads(text.rstrip().splitlines()[-1].split("data: ", 1)[1])
+    new = updated["slug"]
+    assert new != slug and updated["parent"] == slug and updated["plan"]["request"]["days"] == 5
+    rec = client.get(f"/api/plans/{new}").json()
+    assert rec["status"] == "done" and rec["parent"] == slug and rec["plan"]["request"]["days"] == 5  # persisted
+    assert client.get(f"/api/plans/{slug}").json()["plan"]["request"]["days"] == 3  # the old link is unchanged
+    chat_new = client.get(f"/api/plans/{new}/chat").json()  # the conversation continues on the new version
+    assert [m["role"] for m in chat_new] == ["user", "assistant"] and chat_new[1]["applied"]["summary"] == "5 days instead of 3"
+    assert "proposal" not in chat_new[1]
+    # The stated preference shapes the new version, but a shared link never shows it.
+    assert main.store.get(new)["request"]["traveler_dna"] == {"dislikes": ["overnight buses"]}
+    assert "traveler_dna" not in rec["request"] and "traveler_dna" not in rec["plan"]["request"]
+    assert "traveler_dna" not in updated["plan"]["request"]

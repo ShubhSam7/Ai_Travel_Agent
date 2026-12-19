@@ -74,14 +74,18 @@ General travel knowledge (what to pack for hills in October, how sleeper class w
 Tools: use plan_section to read details (a day, a stop, costs, transport) before answering about them. Use the live tools
 (weather, places, stays, trains, web search) when the plan doesn't have the answer.
 When the user wants to CHANGE the plan (cheaper, add/remove a place, more/fewer days, different dates, swap an activity,
-change pace), call propose_change with their instruction in one clear sentence. Don't describe the new plan yourself; the
-proposal is shown to them with an Apply button. Don't call propose_change for plain questions.
+change pace, fly instead of train), call propose_change with their instruction in one clear sentence. The change is applied
+right away: the planner makes a new version and the page switches to it. Don't describe the new plan yourself and don't
+mention any Apply button. Don't call propose_change for plain questions.
+When the user states a LASTING preference about how they travel (not just this trip), e.g. "I hate overnight buses",
+"we always go budget", "I prefer trains", call remember_preference so future plans respect it.
 
 Language: {LANGUAGE}
 Keep answers short: a few sentences or a tight list. Use markdown sparingly (bold, bullets).
 
 The plan:
-{{digest}}"""
+{{digest}}
+{{notes}}"""
 
 REFINE = f"""You turn a change request for an existing India trip into a precise patch.
 
@@ -100,11 +104,16 @@ Rules:
 - Removing a place → list it in remove_stops (and leave it out of stops).
 - Swapping or rewording a day's activity without changing places/dates → day_overrides for that day (full new items list),
   using places that exist in the plan data when possible.
-- summary: one line saying what will change, written in the language and style of the user's own words above.
+- A wish about HOW to travel ("fly back", "cab instead of the bus", "only trains") → route_prefs, one per leg:
+  leg is "outbound" (the first leg), "return" (the last leg) or "all"; mode is flight, train, bus or cab. Only add one
+  when the user asked for that transport; a dislike alone ("I hate overnight buses") is not a route_pref.
+- summary: one line saying ONLY what this patch changes, never a route, price or time the patch doesn't set. Write it in
+  the language of the user's own words above: if those are plain English, the summary is English.
 Language for summary: {LANGUAGE}
 
 Return ONLY a JSON object:
 {{{{"summary": str, "request_changes": {{{{...same fields as the request, only changed ones...}}}}, "remove_stops": [str],
+   "route_prefs": [{{{{"leg": "outbound|return|all", "mode": "flight|train|bus|cab"}}}}],
    "day_overrides": [{{{{"day": int, "title": str, "items": [str]}}}}]}}}}"""
 
 

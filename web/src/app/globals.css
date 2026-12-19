@@ -574,3 +574,13 @@ details summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
   body { background: #fff; color: #000; }
   .section, .card, .stat { box-shadow: none; break-inside: avoid; }
 }
+
+/* Chat: a change being planned as a new version, and the traveller's saved preferences */
+.chat__replan { border: 1px solid var(--border); background: var(--surface-2); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+.chat__replan p { margin: 0; }
+.chat__replan .spinner { display: inline-block; vertical-align: -2px; margin-right: 4px; }
+.chat__replan .agent { margin-right: 6px; }
+.chat__applied, .chat__notice { color: var(--good); margin: 6px 0 0; }
+.dna { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 24px; flex-wrap: wrap; }
+.dna h2 { font-size: 1.15rem; margin: 0 0 4px; }
+.dna__list { margin: 6px 0 0; font-family: var(--serif); }

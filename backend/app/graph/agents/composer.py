@@ -56,6 +56,10 @@ def compose_plan(state: dict) -> tuple[TripPlan, dict[str, Any]]:
                       options=get(f"leg{i}") or []) for i in range(len(ch) - 1)]
     apply_transit(legs, state.get("transit_report") or {}, cheapest=bool(adj.get("cheapest_legs")))
     plan = planner.compose(req, stop_plans, legs, get("groups") or [], get("metro_origin"))
+    for x in (state.get("transit_report") or {}).get("legs", []):
+        if x.get("unmet"):
+            plan.warnings.append(f"You asked for a {x['unmet']} from {x['from']} to {x['to']}, but none was found; "
+                                 "the plan uses the best alternative.")
     for w in (state.get("scout_report") or {}).get("warnings", []):
         if w not in plan.warnings:
             plan.warnings.append(w)
@@ -93,7 +97,7 @@ def apply_transit(legs: list[TravelLeg], report: dict[str, Any], cheapest: bool 
         if len(r["options"]) == len(leg.options):
             for opt, note in zip(leg.options, r.get("notes") or []):
                 opt.note = note or None
-            leg.chosen = 0 if cheapest else r.get("choose", 0)
+            leg.chosen = 0 if cheapest and not r.get("forced") else r.get("choose", 0)
 
 
 def rest_after_long_transit(plan: TripPlan) -> None:

@@ -3,8 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import type { ChatEntry, RefinePatch } from "@/shared/api/types";
+import type { AgentName, ChatEntry, RefinePatch } from "@/shared/api/types";
+import { switchPlan } from "@/shared/lib/activePlan";
+import { rememberHint } from "@/shared/lib/travelerDna";
 import { applyPatch, getChat, sendChat, type ChatEvent } from "../api/chatApi";
+
+interface Replan { summary: string; thoughts: { agent: AgentName; text: string }[] }
+const AGENT: Record<AgentName, string> = { brain: "Brain", scout: "Scout", transit: "Transit", stays: "Stays", critic: "Critic" };
 
 const STARTERS = ["Is any day too tiring?", "What should I pack?", "Make it cheaper", "Kya khana try karein?"];
 
@@ -29,23 +34,35 @@ export default function ChatPanel({ slug, onClose }: { slug: string; onClose: ()
   const [streaming, setStreaming] = useState<{ text: string; tool?: string; proposal?: RefinePatch } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
+  const [replan, setReplan] = useState<Replan | null>(null); // a change being planned as a new version
+  const [notice, setNotice] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  // The history follows the active version: after an edit the server copied this conversation to the new slug.
   useEffect(() => {
-    getChat(slug).then(setEntries).catch(() => setEntries([]));
-    return () => abortRef.current?.abort();
+    let off = false;
+    getChat(slug).then((h) => !off && setEntries(h)).catch(() => !off && setEntries([]));
+    return () => {
+      off = true;
+    };
   }, [slug]);
+  const replanning = useRef(false);
+  // Closing the drawer stops an answer, but not an update in progress: the page still switches when it's ready.
+  useEffect(() => () => {
+    if (!replanning.current) abortRef.current?.abort();
+  }, []);
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
-  }, [entries, streaming]);
+  }, [entries, streaming, replan]);
 
   async function send(message: string) {
     const text = message.trim();
-    if (!text || streaming) return;
+    if (!text || streaming || replan) return;
     setDraft("");
     setError(null);
+    setNotice(null);
     setEntries((e) => [...e, { role: "user", content: text }]);
     setStreaming({ text: "" });
     const abort = new AbortController();
@@ -56,11 +73,25 @@ export default function ChatPanel({ slug, onClose }: { slug: string; onClose: ()
         if (ev.type === "token") setStreaming((s) => ({ ...s, text: (s?.text ?? "") + ev.text, tool: undefined }));
         else if (ev.type === "tool") setStreaming((s) => ({ text: s?.text ?? "", proposal: s?.proposal, tool: ev.label }));
         else if (ev.type === "proposal") setStreaming((s) => ({ text: s?.text ?? "", tool: s?.tool, proposal: ev.patch }));
-        else if (ev.type === "done") {
+        else if (ev.type === "dna_hint") {
+          rememberHint(ev);
+          setNotice(`Saved to your preferences: ${ev.value}`);
+        } else if (ev.type === "done") {
           finished = true;
-          setEntries((e) => [...e, { role: "assistant", content: ev.content, proposal: ev.proposal }]);
+          setStreaming(null);
+          setEntries((e) => [...e, { role: "assistant", content: ev.content }]);
+        } else if (ev.type === "replanning") {
+          replanning.current = true;
+          setReplan({ summary: ev.summary, thoughts: [] });
+        } else if (ev.type === "agent_thought" || ev.type === "critic_check") {
+          setReplan((r) => r && { ...r, thoughts: [...r.thoughts, { agent: ev.agent, text: ev.message }].slice(-4) });
+        } else if (ev.type === "plan_updated") {
+          setReplan(null);
+          setNotice("Your plan is updated. The previous version keeps its own link.");
+          switchPlan(slug, ev.slug); // page, URL and this drawer move to the new version
         } else if (ev.type === "error") {
           finished = true;
+          setReplan(null);
           setError(ev.error);
         }
       }, abort.signal);
@@ -68,7 +99,9 @@ export default function ChatPanel({ slug, onClose }: { slug: string; onClose: ()
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      replanning.current = false;
       setStreaming(null);
+      setReplan(null);
     }
   }
 
@@ -114,6 +147,7 @@ export default function ChatPanel({ slug, onClose }: { slug: string; onClose: ()
         {entries.map((m, i) => (
           <div key={i} className={`bubble bubble--${m.role}`}>
             {m.role === "assistant" ? <Rich text={m.content} /> : m.content}
+            {m.applied && <p className="chat__applied small">✓ Applied as a new version: {m.applied.summary}</p>}
             {m.proposal && proposalCard(m.proposal)}
           </div>
         ))}
@@ -123,6 +157,15 @@ export default function ChatPanel({ slug, onClose }: { slug: string; onClose: ()
             {streaming.text ? <Rich text={streaming.text} /> : !streaming.tool && <p className="muted small">Thinking…</p>}
           </div>
         )}
+        {replan && (
+          <div className="chat__replan" role="status">
+            <p><span className="spinner" aria-hidden /> <strong>Updating your plan</strong> · {replan.summary}</p>
+            {replan.thoughts.map((th, i) => (
+              <p key={i} className="small"><span className={`agent agent--${th.agent}`}>{AGENT[th.agent]}</span> {th.text}</p>
+            ))}
+          </div>
+        )}
+        {notice && !replan && <p className="chat__notice small" role="status">{notice}</p>}
         {error && <p className="form__error" role="alert">{error}</p>}
       </div>
 
@@ -135,7 +178,7 @@ export default function ChatPanel({ slug, onClose }: { slug: string; onClose: ()
       >
         <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask or request a change…" maxLength={2000}
           aria-label="Message" />
-        <button type="submit" className="btn btn--primary" disabled={!draft.trim() || !!streaming}>Send</button>
+        <button type="submit" className="btn btn--primary" disabled={!draft.trim() || !!streaming || !!replan}>Send</button>
       </form>
     </aside>
   );

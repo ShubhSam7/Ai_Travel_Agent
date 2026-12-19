@@ -71,6 +71,12 @@ class PlanStore:
                         (slug, n, role, content, json.dumps(meta, default=str) if meta else None, time.time()))
         self.db.commit()
 
+    def copy_chat(self, src: str, dst: str) -> None:
+        """A chat edit makes a new version: its conversation carries on there."""
+        for m in self.chat(src):
+            role, content = m.pop("role"), m.pop("content")
+            self.add_chat(dst, role, content, m or None)
+
     async def add_event(self, slug: str, event: dict[str, Any]) -> None:
         events = json.loads(self.db.execute("SELECT events FROM plans WHERE slug=?", (slug,)).fetchone()[0] or "[]")
         event = {**event, "i": len(events), "t": round(time.time(), 2)}  # i = sequence number for SSE de-dup

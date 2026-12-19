@@ -177,3 +177,56 @@ async def test_brain_proposes_a_route_when_none_given(tools, models, monkeypatch
     assert [s.name for s in state["plan"].stops] == ["Jibhi, Himachal Pradesh"]   # Atlantis couldn't be placed
     assert any(s == "destination" and "Suggested Jibhi" in m for s, _, m in events)
     assert state["intent_brief"]["vibe"] == "quiet valleys"
+
+
+async def test_checkpoint_round_trip(tools, models, tmp_path):  # noqa: F811
+    import warnings
+
+    from backend.app.graph import memory
+    from backend.app.models import TripPlan
+
+    await memory.open_checkpointer(tmp_path / "agent_checkpoints.sqlite")
+    try:
+        events = []
+
+        async def emit(*a, **k):
+            events.append(a)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")  # e.g. msgpack refusing to load an unregistered type
+            plan, _ = await G.run_plan(REQ, emit, thread_id="abc123")
+            state = await memory.recall("abc123")
+        assert state and isinstance(state["plan"], TripPlan) and state["plan"].destination == plan.destination
+        assert state["stop_ps"][0].label == "Mussoorie, Uttarakhand" and state["intent_brief"]["vibe"] == "quiet hills"
+        assert {"scout_report", "transit_report", "stays_report", "reasoning_log"} <= set(state)
+        assert "quiet hills" in memory.agent_notes(state)
+        assert await memory.recall("nope00") is None
+        rows = await (await memory._conn.execute("SELECT COUNT(*) FROM checkpoints WHERE thread_id='abc123'")).fetchone()
+        assert rows[0] == 1  # durability="exit": one checkpoint per plan
+        jm = await (await memory._conn.execute("PRAGMA journal_mode")).fetchone()
+        assert jm[0] == "wal"
+    finally:
+        await memory.close_checkpointer()
+    plan2, _ = await G.run_plan(REQ, emit, thread_id="xyz")  # memory off: still plans
+    assert plan2.days
+
+
+async def test_asked_for_flight_home_beats_cost_and_the_critic(tools, models, monkeypatch):  # noqa: F811
+    from backend.app.graph.agents import refine
+    from backend.app.models import RefinePatch
+
+    answers, _ = models
+    two = lambda: [opt("Cheapest", Mode.bus, 300, 800), opt("Fastest", Mode.flight, 120, 9000)]
+    monkeypatch.setattr(planner, "transport_options", lambda *a, **k: asyncio.sleep(0, two()))
+    answers[TransitJudgement] = TransitJudgement(legs=[{"leg": 0, "choose": 1}], thought="I chose to fly both ways.")
+    req = refine.apply_patch(REQ, RefinePatch(summary="fly back", route_prefs=[{"leg": "return", "mode": "flight"}]))
+    state, _, thoughts = await run(req)
+    assert [lg.pick.label for lg in state["plan"].legs] == ["Cheapest", "Fastest"]  # over budget, still their call
+    from backend.app.digest import plan_digest
+    assert plan_digest(state["plan"]).count("[IN THE PLAN] Fastest") == 1  # the summary and chat know the real route
+    said = next(t["thought"] for t in thoughts if t["agent"] == "transit")
+    assert "fly both ways" not in said and "Fastest" in said  # never claims a pick that was overruled
+    assert refine.apply_patch(req, RefinePatch(summary="5 days", request_changes={"days": 5})).route_prefs == req.route_prefs
+
+    trains = refine.apply_patch(REQ, RefinePatch(summary="train", route_prefs=[{"leg": "all", "mode": "train"}]))
+    state, _, _ = await run(trains)
+    assert sum("You asked for a train" in w for w in state["plan"].warnings) == 2

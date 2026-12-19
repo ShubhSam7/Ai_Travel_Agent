@@ -25,6 +25,18 @@ async def make_patch(plan: TripPlan, instruction: str, said: str | None = None) 
                                    RefinePatch, temperature=0.1, max_tokens=900)
 
 
+def learn(req: TripRequest, hints: list[dict]) -> TripRequest:
+    """Lasting preferences stated in the same message apply to this new version too, not just to future trips."""
+    if not hints:
+        return req
+    dna = dict(req.traveler_dna or {})
+    for h in hints:
+        key = {"dislike": "dislikes", "transit": "transitPreferences"}.get(h["kind"])
+        if key:
+            dna[key] = list(dict.fromkeys([h["value"], *(dna.get(key) or [])]))[:8]
+    return req.model_copy(update={"traveler_dna": dna})
+
+
 def _same_place(a: str, b: str) -> bool:
     return a.split(",")[0].strip().lower() == b.split(",")[0].strip().lower()
 
@@ -40,6 +52,10 @@ def apply_patch(req: TripRequest, patch: RefinePatch) -> TripRequest:
     merged = changes.merged_into(base)
     if patch.remove_stops:
         merged["stops"] = [s for s in merged["stops"] if not any(_same_place(s["place"], r) for r in patch.remove_stops)]
+    if patch.route_prefs:  # the newest wish for a leg wins; "all" replaces everything said before
+        legs = {p.leg for p in patch.route_prefs}
+        kept = [] if "all" in legs else [p for p in base.get("route_prefs") or [] if p["leg"] not in legs]
+        merged["route_prefs"] = kept + [p.model_dump(mode="json") for p in patch.route_prefs]
     added = len(merged["stops"]) - len(base["stops"])
     if added > 0 and not changes.days and not changes.return_date:
         # "Add Hampi" means a longer trip, not squeezing the old stops: ~2 nights per new stop.

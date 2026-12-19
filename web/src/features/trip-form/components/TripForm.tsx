@@ -9,6 +9,7 @@ import { Chip } from "@/shared/ui/Chip";
 import { Icon } from "@/shared/ui/Icon";
 import { rememberTrip } from "@/shared/lib/myTrips";
 import { useSessionState } from "@/shared/lib/useSessionState";
+import { dnaPayload, rememberRequest } from "@/shared/lib/travelerDna";
 import { createPlan, fetchPlanRequest, fetchSuggestions, type Suggestion } from "../api/tripApi";
 import {
   defaultStartDate, EMPTY, filledStops, fromRequest, INTERESTS, newStop, nightsFixed, PACES, returnDate, reviveForm,
@@ -147,9 +148,11 @@ export function TripForm() {
     setUnknown([]);
     setSubmitting(true);
     try {
-      const req = toRequest(f);
+      const dna = dnaPayload(); // what earlier trips and chats taught us about this traveller
+      const req = { ...toRequest(f), ...(dna ? { traveler_dna: dna } : {}) };
       const { slug } = await createPlan(req);
       rememberTrip(slug, req);
+      rememberRequest(req);
       router.push(`/p/${slug}`);
     } catch (err) {
       const found = err instanceof ApiError ? (err.data?.unknown as UnknownPlace[] | undefined) : undefined;

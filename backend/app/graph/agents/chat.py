@@ -1,10 +1,11 @@
 """Plan-page chat: answers questions about the plan, looks things up with the same tools the planner uses,
-and turns change requests into a proposal (RefinePatch) the user can apply.
+and turns change requests into a patch (RefinePatch) that the API applies right away as a new version of the plan.
 
 `chat_turn` is an async generator of events:
   {"type": "tool", "name", "label"}            a tool is running ("Checking trains…")
   {"type": "token", "text"}                     streamed answer text
-  {"type": "proposal", "patch": RefinePatch}    a change ready to apply
+  {"type": "proposal", "patch": RefinePatch}    a change the API applies once the answer is done
+  {"type": "dna_hint", "kind", "value"}         a lasting preference for the browser's Traveler DNA
   {"type": "done", "content", "proposal"?}      the final answer
 """
 
@@ -50,12 +51,14 @@ TOOLS = [
     _fn("trains_between", "Direct trains between two Indian cities with class-wise fares (2016 timetable snapshot).",
         {"origin": S, "destination": S}, ["origin", "destination"]),
     _fn("web_search", "Search the web (operators, opening hours, permits, events, prices).", {"query": S}, ["query"]),
-    _fn("propose_change", "The user wants to change the plan. Pass their request as one clear instruction.",
-        {"instruction": S}, ["instruction"]),
+    _fn("propose_change", "The user wants to change the plan. Pass their request as one clear instruction; it is applied "
+        "right away as a new version of the plan.", {"instruction": S}, ["instruction"]),
+    _fn("remember_preference", "Save a lasting travel preference the user stated, for their future trips.",
+        {"kind": {"type": "string", "enum": ["dislike", "transit", "pace", "budget_style"]}, "value": S}, ["kind", "value"]),
 ]
 LABELS = {"plan_section": "Reading the plan", "weather_forecast": "Checking the forecast", "nearby_places": "Looking for places",
           "find_stays": "Looking for stays", "trains_between": "Checking trains", "web_search": "Searching the web",
-          "propose_change": "Preparing the change"}
+          "propose_change": "Preparing the change", "remember_preference": "Saving your preference"}
 
 
 async def run_tool(plan: TripPlan, name: str, args: dict[str, Any]) -> str:
@@ -82,8 +85,10 @@ async def run_tool(plan: TripPlan, name: str, args: dict[str, Any]) -> str:
     return f"Unknown tool {name}"
 
 
-async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str) -> AsyncIterator[dict[str, Any]]:
-    messages: list[dict[str, Any]] = [{"role": "system", "content": prompts.CHAT.format(digest=plan_digest(plan))}]
+async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str, notes: str = "") -> AsyncIterator[dict[str, Any]]:
+    """`notes`: what the planner's agents concluded (from the plan's checkpoint), when available."""
+    notes = f"\nWhat the planner's agents concluded (use it to explain choices):\n{notes}" if notes else ""
+    messages: list[dict[str, Any]] = [{"role": "system", "content": prompts.CHAT.format(digest=plan_digest(plan), notes=notes)}]
     messages += [{"role": m["role"], "content": m["content"]} for m in history[-10:]]
     messages.append({"role": "user", "content": user})
     proposal = None
@@ -115,8 +120,14 @@ async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str) ->
                     patch = await make_patch(plan, str(args.get("instruction") or user), said=user)
                     proposal = patch.model_dump(mode="json")
                     yield {"type": "proposal", "patch": proposal}
-                    result = (f"Proposal shown to the user with an Apply button: {patch.summary}. "
-                              "Tell them briefly what will change and that they can press Apply. Don't repeat the whole plan.")
+                    result = (f"Change accepted and being applied now: {patch.summary}. A new version is being planned "
+                              "and the page will switch to it in about a minute. Reply in ONE short sentence saying what "
+                              "you're changing. The new routes, prices, stays and dates aren't known yet, so don't state any.")
+                elif name == "remember_preference":
+                    kind, value = str(args.get("kind") or "dislike"), str(args.get("value") or "").strip()[:80]
+                    if value:
+                        yield {"type": "dna_hint", "kind": kind, "value": value}
+                    result = "Saved: their future plans will take this into account." if value else "Nothing to save."
                 else:
                     result = await run_tool(plan, name, args)
             except Exception as e:

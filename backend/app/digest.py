@@ -71,7 +71,7 @@ def plan_digest(plan: TripPlan, max_chars: int = 6000) -> str:
         out.append(f"Estimated total: {_inr(plan.total_cost)} — " + ", ".join(f"{k} {_inr(v)}" for k, v in plan.cost_breakdown.items()))
     for leg in plan.legs:
         head = f"Leg {_short(leg.from_name)} → {_short(leg.to_name)}" + (f" on {leg.date.isoformat()}" if leg.date else "")
-        out.append(head + ": " + (" | ".join(_route(o, req.travelers) for o in leg.options[:3]) or "no route found"))
+        out.append(head + ": " + (" | ".join(("[IN THE PLAN] " if o is leg.pick else "") + _route(o, req.travelers) for o in leg.options[:3]) or "no route found"))
     out.append("")
     out.append("# Days")
     for d in plan.days:
@@ -109,7 +109,7 @@ def section(plan: TripPlan, name: str) -> str:
                           *(f"Day {d.day}: ~₹{d.est_cost_inr:,}" for d in plan.days)])
     if key in ("transport", "routes", "legs"):
         return "\n".join(f"{_short(l.from_name)} → {_short(l.to_name)}:\n" + "\n".join(
-            "  " + _route(o, plan.request.travelers) + "".join(
+            "  " + ("[IN THE PLAN] " if o is l.pick else "") + _route(o, plan.request.travelers) + "".join(
                 f"\n    {x.mode.value} {x.from_place} → {x.to_place} {x.operator or ''} {x.depart or ''} {_inr(x.cost)}"
                 + (f" book: {x.booking_url}" if x.booking_url else "") for x in o.legs)
             for o in l.options) for l in plan.legs) or "No routes."

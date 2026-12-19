@@ -9,6 +9,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { Section } from "@/shared/ui/Section";
 import { inr, inrRange, niceDate } from "@/shared/lib/format";
 import { ensureTrip } from "@/shared/lib/myTrips";
+import { useActiveSlug } from "@/shared/lib/activePlan";
 import { usePlan } from "../api/planApi";
 import { seasonTone } from "../model/display";
 import { AiSummary } from "./AiSummary";
@@ -32,9 +33,10 @@ function requestDays(req: TripRequest): number | string {
   return nights?.length && nights.every((n) => n != null) ? nights.reduce((a, n) => a + (n ?? 0), 0) + 1 : "a few";
 }
 
-export function PlanView({ slug }: { slug: string }) {
+export function PlanView({ slug: initialSlug }: { slug: string }) {
+  const slug = useActiveSlug(initialSlug); // a chat edit switches the page to the new version in place
   const { record, events, error } = usePlan(slug);
-  const req0 = record?.request;
+  const req0 = record?.slug === slug ? record.request : undefined; // not the old version's, right after a switch
   useEffect(() => {
     if (req0) ensureTrip(slug, req0); // opened from a link: show it in My Trips too
   }, [slug, req0]);
@@ -137,7 +139,7 @@ export function PlanView({ slug }: { slug: string }) {
 
       {plan.parent && (
         <p className="muted small">
-          Refined from <Link href={`/p/${plan.parent}`}>an earlier version</Link>
+          Updated from <Link href={`/p/${plan.parent}`}>the previous version</Link>
         </p>
       )}
 

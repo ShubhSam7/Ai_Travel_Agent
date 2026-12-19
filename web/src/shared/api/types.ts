@@ -21,6 +21,7 @@ export interface TripRequest {
   interests: string[];
   pace: Pace;
   description?: string | null; // the user's own words, if they described the trip
+  traveler_dna?: Record<string, unknown> | null; // saved preferences from this browser (shared/lib/travelerDna)
 }
 
 export interface CostBand {
@@ -279,9 +280,11 @@ export interface RefinePatch {
   summary: string;
   request_changes: TripRequestDraft;
   remove_stops: string[];
+  route_prefs?: { leg: "all" | "outbound" | "return"; mode: string }[];
   day_overrides: { day: number; title?: string | null; items: string[] }[];
 }
 
 export interface ChatEntry extends ChatMessage {
-  proposal?: RefinePatch;
+  proposal?: RefinePatch; // chats from before edits applied themselves
+  applied?: RefinePatch;  // the change this answer made (a new version of the plan)
 }

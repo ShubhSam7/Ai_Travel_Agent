@@ -51,7 +51,9 @@ def review(plan: TripPlan, state: dict[str, Any]) -> list[dict[str, Any]]:
     # budget
     if req.budget_inr and plan.total_cost and plan.total_cost.mid > req.budget_inr:
         over = plan.total_cost.mid - req.budget_inr
-        dearer = [lg for lg in plan.legs if lg.options and lg.chosen != 0]
+        forced = {x["key"] for x in (state.get("transit_report") or {}).get("legs", []) if x.get("forced")}
+        # A route the traveller asked for is theirs to change, not a saving for the critic to make.
+        dearer = [lg for lg in plan.legs if lg.options and lg.chosen != 0 and f"{lg.from_name}→{lg.to_name}" not in forced]
         severe = plan.total_cost.mid > req.budget_inr * 1.1
         issues.append(_issue(
             "budget", "critical" if severe and dearer else "warning",

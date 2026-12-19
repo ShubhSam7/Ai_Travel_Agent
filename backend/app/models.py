@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -41,6 +41,13 @@ class StopRequest(BaseModel):
     nights: int | None = Field(None, ge=0, le=30, description="None = let the planner split the days")
 
 
+class RoutePref(BaseModel):
+    """How the traveller asked to travel ("fly back", "cab everywhere"): beats the agents' own pick."""
+
+    leg: Literal["all", "outbound", "return"] = "all"
+    mode: Mode
+
+
 class TripRequest(BaseModel):
     """What the Intake agent extracts from the user's free text."""
 
@@ -57,6 +64,7 @@ class TripRequest(BaseModel):
     description: str | None = Field(None, max_length=2000, description="The user's own words, if they described the trip")
     # Cross-trip preferences kept in the browser (home city, pace, budget style, transit likes, dislikes)
     traveler_dna: dict[str, Any] | None = Field(None, description="Traveller's saved preferences, if any")
+    route_prefs: list[RoutePref] = Field(default_factory=list, max_length=6, description="Transport the user asked for")
 
     @model_validator(mode="after")
     def _fill_days(self) -> TripRequest:
@@ -362,6 +370,7 @@ class RefinePatch(BaseModel):
     summary: str  # one line, in the user's language: what will change
     request_changes: TripRequestDraft = Field(default_factory=TripRequestDraft)
     remove_stops: list[str] = Field(default_factory=list)
+    route_prefs: list[RoutePref] = Field(default_factory=list)
     day_overrides: list[DayOverride] = Field(default_factory=list)
 
 

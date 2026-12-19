@@ -208,21 +208,33 @@ def build_plan_graph(checkpointer=None):
     return g.compile(checkpointer=checkpointer)
 
 
-_graph = None
+_graphs: dict[bool, Any] = {}
 
 
-def plan_graph():
-    global _graph
-    if _graph is None:
-        _graph = build_plan_graph()
-    return _graph
+def plan_graph(checkpointed: bool = False):
+    """The compiled graph; the checkpointed one saves each plan's final state under its slug."""
+    from .memory import checkpointer
+
+    saver = checkpointer() if checkpointed else None
+    key = saver is not None
+    if key not in _graphs or (key and _graphs[key].checkpointer is not saver):
+        _graphs[key] = build_plan_graph(saver)
+    return _graphs[key]
 
 
 async def run_plan(req: TripRequest, emit, *, prev_results: dict[str, Any] | None = None, parent: str | None = None,
-                   day_overrides=None, think=None) -> tuple[TripPlan, dict[str, Any]]:
-    state = await plan_graph().ainvoke(
-        {"request": req, "prev_results": prev_results or {}, "parent": parent, "day_overrides": day_overrides or [], "results": {}},
-        config={"configurable": {"emit": emit, "think": think}, "recursion_limit": 60},
+                   day_overrides=None, think=None, thread_id: str | None = None) -> tuple[TripPlan, dict[str, Any]]:
+    from .memory import checkpointer
+
+    remember = bool(thread_id and checkpointer())
+    configurable: dict[str, Any] = {"emit": emit, "think": think}
+    if remember:
+        configurable["thread_id"] = thread_id
+    state = await plan_graph(checkpointed=remember).ainvoke(
+        {"request": req, "prev_results": prev_results or {}, "parent": parent, "day_overrides": day_overrides or [], "results": {},
+         "traveler_dna": req.traveler_dna or {}},
+        config={"configurable": configurable, "recursion_limit": 60},
+        **({"durability": "exit"} if remember else {}),  # one checkpoint per plan (its final state), not one per step
     )
     extras = dict(state["extras"])
     extras["results"] = dump_results(state.get("results") or {})  # PlanStore keeps this apart, for refine

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { niceDate } from "@/shared/lib/format";
 import { forgetTrip, listTrips, type SavedTrip } from "@/shared/lib/myTrips";
+import { clearDna, DNA_EVENT, hasDna, loadDna, type TravelerDna } from "@/shared/lib/travelerDna";
 import { Icon } from "@/shared/ui/Icon";
 
 const ago = (ms: number) => {
@@ -19,6 +20,18 @@ const ago = (ms: number) => {
 /** Trips planned or opened in this browser (no account needed; see shared/lib/myTrips). */
 export function MyTrips() {
   const [trips, setTrips] = useState<SavedTrip[] | null>(null); // null until read after mount
+  const [dna, setDna] = useState<TravelerDna | null>(null);
+
+  useEffect(() => {
+    const load = () => setDna(loadDna());
+    load();
+    window.addEventListener(DNA_EVENT, load);
+    window.addEventListener("storage", load);
+    return () => {
+      window.removeEventListener(DNA_EVENT, load);
+      window.removeEventListener("storage", load);
+    };
+  }, []);
 
   useEffect(() => {
     const load = () => setTrips(listTrips());
@@ -65,6 +78,25 @@ export function MyTrips() {
             </li>
           ))}
         </ul>
+      )}
+
+      {dna && hasDna(dna) && (
+        <section className="card dna" aria-labelledby="dna-title">
+          <div>
+            <h2 id="dna-title">Your travel preferences</h2>
+            <p className="muted small">Saved on this device and used to start your next plans.</p>
+            <p className="dna__list">
+              {[
+                dna.homeCity && `From ${dna.homeCity}`,
+                dna.preferredPace && `${dna.preferredPace} pace`,
+                dna.budgetStyle && `${dna.budgetStyle} budget`,
+                ...dna.transitPreferences,
+                ...dna.dislikes.map((d) => `avoids ${d}`),
+              ].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+          <button type="button" className="btn btn--ghost btn--small" onClick={clearDna}>Clear saved preferences</button>
+        </section>
       )}
     </div>
   );

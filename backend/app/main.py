@@ -3,6 +3,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -20,13 +22,29 @@ from .config import get_settings
 from .graph.agents import chat as chat_agent
 from .graph.agents import intake as intake_agent
 from .graph.agents import refine as refine_agent
+from .graph import memory
 from .graph.agents.research import load_results
 from .models import ChatMessage, RefinePatch, TripPlan, TripRequest, TripRequestDraft
 from .store import PlanStore
 
 log = logging.getLogger("travel")
-app = FastAPI(title="AI Travel Agent", version="0.2.0")
 _s = get_settings()
+STATE_DIR = Path(_s.app_db_path).parent if _s.app_db_path else Path(__file__).resolve().parents[2] / "data"
+REPLAN_TIMEOUT_S = 240
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """One checkpointer for the app's lifetime (WAL + busy timeout), on the same volume as app.db."""
+    try:
+        await memory.open_checkpointer(STATE_DIR / "agent_checkpoints.sqlite")
+    except Exception:  # memory is a bonus: plans still work without it
+        log.exception("agent checkpoints unavailable")
+    yield
+    await memory.close_checkpointer()
+
+
+app = FastAPI(title="AI Travel Agent", version="0.3.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip().rstrip("/") for o in _s.cors_origins.split(",") if o.strip()],
@@ -96,7 +114,7 @@ async def _run(slug: str, req: TripRequest, **refine: Any) -> None:
         await store.add_event(slug, thought_event(entry))
 
     try:
-        plan, extras = await planner.plan_trip(req, emit, think=think, **refine)
+        plan, extras = await planner.plan_trip(req, emit, think=think, thread_id=slug, **refine)
         await store.finish(slug, plan.model_dump(mode="json"), extras)
     except Exception as e:
         log.exception("plan %s failed", slug)
@@ -218,27 +236,90 @@ class ChatBody(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
 
 
+def _sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, default=str, ensure_ascii=False)}\n\n"
+
+
+def _new_version(slug: str, plan: TripPlan, patch: RefinePatch) -> tuple[str, TripRequest]:
+    """Start planning a new version of `slug` with the patch applied; unchanged tool results are reused."""
+    new_req = refine_agent.apply_patch(plan.request, patch)
+    new_slug = store.create(new_req.model_dump(mode="json"), parent=slug)
+    _start(new_slug, new_req, prev_results=load_results(store.results(slug)), parent=slug,
+           day_overrides=patch.day_overrides)
+    return new_slug, new_req
+
+
+async def _follow_replan(new_slug: str, queue: asyncio.Queue) -> AsyncIterator[str]:
+    """Forward the new version's agent thoughts, then the finished plan (or the failure)."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + REPLAN_TIMEOUT_S
+    while loop.time() < deadline:
+        try:
+            msg = await asyncio.wait_for(queue.get(), timeout=15)
+        except TimeoutError:
+            yield ": keep-alive\n\n"
+            continue
+        if msg["type"] == "progress":
+            if msg.get("kind") in ("agent_thought", "critic_check"):
+                yield _sse(msg["kind"], {k: v for k, v in msg.items() if k not in ("type", "kind")})
+            continue
+        rec = _public(store.get(new_slug) or {})
+        if msg["type"] == "done" and rec.get("plan"):
+            yield _sse("plan_updated", {"slug": new_slug, "parent": rec.get("parent"), "plan": rec["plan"]})
+        else:
+            yield _sse("error", {"error": f"The new version couldn't be planned ({(msg.get('error') or 'unknown')[:160]}).",
+                                 "slug": new_slug})
+        return
+    yield _sse("error", {"error": "The new version is still being planned. Open /p/" + new_slug + " in a minute.", "slug": new_slug})
+
+
 @app.post("/api/plans/{slug}/chat")
 async def chat(slug: str, body: ChatBody) -> StreamingResponse:
-    """One chat turn as server-sent events: tool, token, proposal, then done (or error)."""
+    """One chat turn as server-sent events: tool, token, dna_hint, proposal, done; then, when the user asked for a
+    change, the re-plan: replanning, agent_thought / critic_check, and plan_updated {slug, plan} (or error).
+    The change is a new version (new slug, parent = this one), so links already shared never change."""
     _need_llm()
     plan = _done_plan(slug)
     history = store.chat(slug)
 
-    def sse(event: str, data: dict) -> str:
-        return f"event: {event}\ndata: {json.dumps(data, default=str, ensure_ascii=False)}\n\n"
-
     async def stream():
         store.add_chat(slug, "user", body.message)
+        notes = memory.agent_notes(await memory.recall(slug))
+        patch: RefinePatch | None = None
+        hints: list[dict[str, Any]] = []
         try:
-            async for ev in chat_agent.chat_turn(plan, history, body.message):
-                yield sse(ev["type"], ev)
+            async for ev in chat_agent.chat_turn(plan, history, body.message, notes):
+                if ev["type"] == "proposal":
+                    patch = RefinePatch.model_validate(ev["patch"])
+                if ev["type"] == "dna_hint":
+                    hints.append(ev)
                 if ev["type"] == "done":
+                    ev = {k: v for k, v in ev.items() if k != "proposal"}
                     store.add_chat(slug, "assistant", ev["content"],
-                                   {"proposal": ev["proposal"]} if ev.get("proposal") else None)
+                                   {"applied": patch.model_dump(mode="json")} if patch else None)
+                yield _sse(ev["type"], ev)
         except Exception as e:
             log.exception("chat failed for %s", slug)
-            yield sse("error", {"error": f"The AI couldn't answer just now ({str(e)[:120]}). Try again in a minute."})
+            yield _sse("error", {"error": f"The AI couldn't answer just now ({str(e)[:120]}). Try again in a minute."})
+            return
+        if patch is None:
+            return
+        try:
+            new_req = refine_agent.learn(refine_agent.apply_patch(plan.request, patch), hints)
+        except ValueError as e:
+            yield _sse("error", {"error": f"That change doesn't make a valid trip: {str(e)[:200]}"})
+            return
+        new_slug = store.create(new_req.model_dump(mode="json"), parent=slug)
+        store.copy_chat(slug, new_slug)  # the conversation continues on the new version
+        queue = store.subscribe(new_slug)  # before starting, so no event slips past
+        try:
+            _start(new_slug, new_req, prev_results=load_results(store.results(slug)), parent=slug,
+                   day_overrides=patch.day_overrides)
+            yield _sse("replanning", {"slug": new_slug, "summary": patch.summary})
+            async for chunk in _follow_replan(new_slug, queue):
+                yield chunk
+        finally:
+            store.unsubscribe(new_slug, queue)
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -262,13 +343,18 @@ async def refine(slug: str, body: RefineBody) -> dict:
         except Exception as e:
             raise HTTPException(502, f"The AI couldn't work out that change ({str(e)[:120]})") from e
     try:
-        new_req = refine_agent.apply_patch(plan.request, body.patch)
+        new_slug, _ = _new_version(slug, plan, body.patch)
     except ValueError as e:
         raise HTTPException(422, f"That change doesn't make a valid trip: {str(e)[:200]}") from e
-    new_slug = store.create(new_req.model_dump(mode="json"), parent=slug)
-    _start(new_slug, new_req, prev_results=load_results(store.results(slug)), parent=slug,
-           day_overrides=body.patch.day_overrides)
     return {"slug": new_slug, "summary": body.patch.summary}
+
+
+def _public(rec: dict[str, Any]) -> dict[str, Any]:
+    """A plan as anyone with its link may see it: without the planner's saved personal preferences."""
+    for req in (rec.get("request"), (rec.get("plan") or {}).get("request")):
+        if req:
+            req.pop("traveler_dna", None)
+    return rec
 
 
 @app.get("/api/plans/{slug}")
@@ -276,7 +362,7 @@ async def get_plan(slug: str) -> dict:
     p = store.get(slug)
     if not p:
         raise HTTPException(404, "Plan not found")
-    return p
+    return _public(p)
 
 
 @app.get("/api/plans/{slug}/events")
