@@ -88,7 +88,9 @@ async def run_tool(plan: TripPlan, name: str, args: dict[str, Any]) -> str:
 async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str, notes: str = "") -> AsyncIterator[dict[str, Any]]:
     """`notes`: what the planner's agents concluded (from the plan's checkpoint), when available."""
     notes = f"\nWhat the planner's agents concluded (use it to explain choices):\n{notes}" if notes else ""
-    messages: list[dict[str, Any]] = [{"role": "system", "content": prompts.CHAT.format(digest=plan_digest(plan), notes=notes)}]
+    said = [m["content"] for m in reversed(history) if m["role"] == "user"][:3]
+    messages: list[dict[str, Any]] = [{"role": "system", "content": prompts.CHAT.format(
+        digest=plan_digest(plan), notes=notes, language_rule=prompts.reply_language(user, *said))}]
     messages += [{"role": m["role"], "content": m["content"]} for m in history[-10:]]
     messages.append({"role": "user", "content": user})
     proposal = None

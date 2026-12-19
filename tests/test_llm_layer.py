@@ -264,3 +264,26 @@ async def test_one_short_second_try_when_both_providers_are_busy(monkeypatch):
     monkeypatch.setattr(llm, "router", lambda: Busy())
     monkeypatch.setattr(llm, "BUSY_WAIT_S", 0)
     assert await llm.complete("fast", []) == "ok" and len(calls) == 2
+
+
+@pytest.mark.parametrize("text,lang", [
+    ("Make it one day shorter", "english"), ("Drop Tirthan Valley and take a cab home", "english"),
+    ("Is any day too tiring for my parents?", "english"), ("What should I do in Leh for a day?", "english"),
+    ("Kya khana try karein?", "hinglish"), ("Delhi se 4 log, 5 din, 40k mein Himachal", "hinglish"),
+    ("sasta karo", "hinglish"), ("ek din kam kardo", "hinglish"), ("इसे सस्ता करो", "hindi"),
+    ("இதை மலிவாக மாற்று", "other"), ("ok", None), ("", None),
+])
+def test_detects_the_users_language(text, lang):
+    from backend.app import prompts
+
+    assert prompts.detect_language(text) == lang
+
+
+def test_reply_language_follows_the_latest_message_that_tells():
+    from backend.app import prompts
+
+    assert "ONLY in English" in prompts.reply_language("Make it cheaper please", "Kitna kharcha hoga?")
+    assert "Hinglish (Hindi in Latin" in prompts.reply_language("ok", "Kitna kharcha hoga?")
+    assert "ONLY in English" in prompts.reply_language(None)
+    for p in (prompts.CHAT, prompts.REFINE, prompts.INTAKE):
+        assert "{language_rule}" in p and "kitna" not in p

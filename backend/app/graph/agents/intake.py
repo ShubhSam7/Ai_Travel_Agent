@@ -21,7 +21,8 @@ async def intake(messages: list[ChatMessage], draft: TripRequestDraft | None = N
                  today: dt.date | None = None) -> IntakeResult:
     today = today or dt.date.today()
     draft = draft or TripRequestDraft()
-    system = prompts.INTAKE.format(today=f"{today.isoformat()} ({today:%A})") + \
+    said = [m.content for m in reversed(messages) if m.role == "user"]
+    system = prompts.INTAKE.format(today=f"{today.isoformat()} ({today:%A})", language_rule=prompts.reply_language(*said)) + \
         "\n\nCurrent draft: " + json.dumps(draft.model_dump(mode="json", exclude_none=True), ensure_ascii=False)
     msgs = [{"role": "system", "content": system}] + [m.model_dump() for m in messages[-12:]]
     res = await llm.complete_json("reasoner", msgs, IntakeResult, temperature=0.2, max_tokens=1000)

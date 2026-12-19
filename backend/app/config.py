@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     opentripmap_api_key: str | None = None
     serpapi_api_key: str | None = None   # Google results for Reddit search (250 free/month); else DuckDuckGo
     youtube_api_key: str | None = None
+    # A public page about this site, sent only to Wikipedia / Wikivoyage: their policy asks automated clients for a
+    # contact, and they block cloud servers without one.
+    wikimedia_contact: str | None = None
     searxng_url: str = "http://localhost:8888"
     # ScrapeCreators (Instagram / X / Reddit comments). ~1 credit per call; results cached 30 days.
     scrapecreators_api_key: str | None = None

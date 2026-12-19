@@ -105,6 +105,16 @@ async def _throttle(host: str) -> None:
         _last_call[host] = time.monotonic()
 
 
+def _agent_for(host: str) -> dict[str, str]:
+    """Wikimedia asks for "client/version (contact)"; nobody else is sent the contact."""
+    if not re.search(r"(^|\.)(wikipedia|wikivoyage|wikimedia|wikidata)\.org$", host):
+        return {}
+    from backend.app.config import get_settings
+
+    contact = get_settings().wikimedia_contact
+    return {"User-Agent": f"TripPlannerBot/1.0 ({contact}) httpx/{httpx.__version__}"} if contact else {}
+
+
 async def fetch_json(
     url: str | list[str],
     *,
@@ -131,9 +141,11 @@ async def fetch_json(
     try:
         for attempt in range(retries):
             for u in urls:
-                await _throttle(urlparse(u).hostname or "")
+                host = urlparse(u).hostname or ""
+                await _throttle(host)
                 try:
-                    r = await client.request(method, u, params=params, data=data, headers=headers)
+                    r = await client.request(method, u, params=params, data=data,
+                                             headers={**_agent_for(host), **(headers or {})} or None)
                     if r.status_code in (400, 401, 402, 403, 404):  # caller errors: retrying won't help
                         raise PermanentError(r.status_code, r.text[:200])
                     if r.status_code in (429, 502, 503, 504):

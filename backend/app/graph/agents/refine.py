@@ -19,7 +19,7 @@ async def make_patch(plan: TripPlan, instruction: str, said: str | None = None) 
     system = prompts.REFINE.format(
         request=json.dumps(req.model_dump(mode="json", exclude={"description"}), ensure_ascii=False),
         digest=plan_digest(plan, max_chars=4000), instruction=instruction.replace('"', "'")[:500],
-        said=(said or instruction).replace('"', "'")[:500])
+        said=(said or instruction).replace('"', "'")[:500], language_rule=prompts.reply_language(said or instruction))
     return await llm.complete_json("reasoner", [{"role": "system", "content": system},
                                                 {"role": "user", "content": instruction[:500]}],
                                    RefinePatch, temperature=0.1, max_tokens=900)

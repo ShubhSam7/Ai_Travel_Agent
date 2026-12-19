@@ -3,11 +3,45 @@ and use only facts that come from the plan data or the tools (never invent price
 
 from __future__ import annotations
 
-LANGUAGE = (
-    "Reply in the same language and style the user writes in: English → English; Hindi (Devanagari) → Hindi; "
-    "Hinglish (Hindi in Latin script, e.g. 'kitna kharcha hoga') → Hinglish. Keep it warm, short and practical, like a friend "
-    "who knows India well. Amounts in ₹ with Indian grouping (₹1,20,000)."
-)
+import re
+
+TONE = ("Keep it warm, short and practical, like a friend who knows India well. Amounts in ₹ with Indian grouping (₹1,20,000).")
+# Common Hindi words as people type them in Latin letters. Left out: words that are also English (me, to, do, the, log,
+# din, is, par, hi) and place-name parts. Two of these, or one in a very short message, make it Hinglish.
+HINGLISH = frozenset("""hai hain hoga hogi hoon tha thi nahi nahin kya kyu kyun kaise kaisa kitna kitne kitni kahan kab kaun
+    mein mera meri mere hum humko hume hamara hamare aap aapka tum karo karna karke kar kardo karein krna kro chahiye
+    chaiye jana jaana jao chalo chalein wala wale wali aur bhi lekin magar thoda thodi zyada jyada sasta saste mehnga
+    accha acha achha badhiya se ka ki ke ko ek teen char paanch raat subah shaam khana kharcha paisa ghumna ghoomna
+    batao bata bolo hatao hata badlo dedo haan theek thik sab bas abhi phir agar wahan yahan""".split())
+
+
+def detect_language(text: str | None) -> str | None:
+    """hindi | hinglish | english | other, or None when there is too little to tell ("ok", "Jibhi?")."""
+    text = text or ""
+    if re.search(r"[\u0900-\u097F]", text):
+        return "hindi"
+    letters = [c for c in text if c.isalpha()]
+    if letters and sum(c > "\u024F" for c in letters) > len(letters) / 2:
+        return "other"  # Tamil, Bengali, Kannada …
+    words = re.findall(r"[a-z]+", text.lower())
+    hits = sum(w in HINGLISH for w in words)
+    if hits >= 2 or (hits and len(words) <= 4):
+        return "hinglish"
+    return "english" if len(words) >= 3 else None
+
+
+def reply_language(*said: str | None) -> str:
+    """The language instruction, decided here rather than left to the model (which drifted into Hinglish on plain
+    English). `said`: the user's messages, newest first; a message too short to tell defers to the one before."""
+    lang = next((x for x in map(detect_language, said) if x), "english")
+    return {
+        "english": "The user writes in English. Write ONLY in English: no Hindi or Hinglish words or greetings. ",
+        "hindi": "The user writes in Hindi. Write in Hindi (Devanagari script). ",
+        "hinglish": "The user writes in Hinglish. Write in Hinglish (Hindi in Latin letters). ",
+        "other": "Write in the same language and script as the user's latest message. ",
+    }[lang] + TONE
+
+
 GROUNDED = (
     "Use ONLY facts from the trip data and tool results you are given. Never invent prices, train numbers, timings, hotels "
     "or places. If something isn't in the data, say you don't know or suggest checking the linked source."
@@ -53,7 +87,7 @@ Required before planning: origin, at least one stop OR interests (so we can sugg
 Nice to have (ask once, together, then stop asking): budget_inr, travelers.
 Ask at most 3 questions per turn, most important first. Give 2-4 short "options" for a question when that makes answering a tap.
 
-Language: {LANGUAGE}
+Language: {{language_rule}}
 
 Return ONLY a JSON object:
 {{{{
@@ -80,7 +114,7 @@ mention any Apply button. Don't call propose_change for plain questions.
 When the user states a LASTING preference about how they travel (not just this trip), e.g. "I hate overnight buses",
 "we always go budget", "I prefer trains", call remember_preference so future plans respect it.
 
-Language: {LANGUAGE}
+Language: {{language_rule}}
 Keep answers short: a few sentences or a tight list. Use markdown sparingly (bold, bullets).
 
 The plan:
@@ -109,7 +143,7 @@ Rules:
   when the user asked for that transport; a dislike alone ("I hate overnight buses") is not a route_pref.
 - summary: one line saying ONLY what this patch changes, never a route, price or time the patch doesn't set. Write it in
   the language of the user's own words above: if those are plain English, the summary is English.
-Language for summary: {LANGUAGE}
+Language for summary: {{language_rule}}
 
 Return ONLY a JSON object:
 {{{{"summary": str, "request_changes": {{{{...same fields as the request, only changed ones...}}}}, "remove_stops": [str],
@@ -173,7 +207,5 @@ Reply with JSON only:
 
 
 def language_rule(sample: str | None) -> str:
-    """For agents with no user message in front of them (narrator): follow the style the user used at intake."""
-    if sample:
-        return f"{LANGUAGE}\nThe user's own words when describing this trip were: \"{sample[:300]}\" — match that style."
-    return "Write in clear, simple English."
+    """For agents with no user message in front of them (narrator): the language the user described the trip in."""
+    return reply_language(sample)

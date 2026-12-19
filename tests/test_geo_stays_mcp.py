@@ -159,3 +159,20 @@ async def test_find_stays_dedups_same_place():
     respx.post(OVERPASS_MIRRORS[0]).mock(return_value=_overpass(
         _node(1, "Bunkotel", 30.46, 78.07, tourism="hostel"), _node(2, "Bunkotel", 30.46, 78.07, tourism="hostel")))
     assert [s.name for s in await stays.find_stays(MUSSOORIE, 5, None, False, 10)] == ["Bunkotel"]
+
+
+@respx.mock
+async def test_only_wikimedia_gets_the_contact(monkeypatch):
+    from backend.app.config import get_settings
+    from mcp_servers.common.http import fetch_json
+
+    wiki = respx.get("https://en.wikivoyage.org/w/api.php").mock(return_value=httpx.Response(200, json={}))
+    other = respx.get("https://wikipedia.org.example.com/x").mock(return_value=httpx.Response(200, json={}))
+    monkeypatch.setattr(get_settings(), "wikimedia_contact", "https://trip.example")
+    await fetch_json("https://en.wikivoyage.org/w/api.php", ttl=0)
+    await fetch_json("https://wikipedia.org.example.com/x", ttl=0)
+    assert "(https://trip.example)" in wiki.calls[0].request.headers["user-agent"]
+    assert "trip.example" not in other.calls[0].request.headers["user-agent"]
+    monkeypatch.setattr(get_settings(), "wikimedia_contact", None)
+    await fetch_json("https://en.wikivoyage.org/w/api.php", ttl=0)
+    assert "trip" not in wiki.calls[1].request.headers["user-agent"].lower()
