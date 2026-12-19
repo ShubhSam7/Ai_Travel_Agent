@@ -214,18 +214,53 @@ async def transport_options(origin: str, origin_p: Place, dest: str, dest_p: Pla
     gone = ("not in RailRadar's current timetable", "no longer runs between these stations")
     current = [o for o in candidates if not any(g in (l.notes or "") for l in o.legs for g in gone)]
     candidates = current or candidates
+
+    # A small town with a poor direct train: think like a local and go through the nearest big city.
+    from . import gateways  # it uses this module's helpers
+
+    # Direct = one train that really serves both places; a train to a far junction plus a long bus is not.
+    direct = [l.duration_min or 0 for o in candidates for l in o.legs if l.mode is Mode.train
+              and sum(x.mode is Mode.train for x in o.legs) == 1 and total_minutes(o) - (l.duration_min or 0) <= 90]
+    by_train = min((total_minutes(o) for o in candidates if o.label == "train"), default=None)
+    featured = None
+    if why := gateways.why_not_direct(origin_p.title, dest_p.title, direct,
+                                      [t["days_per_week"] for t in rail_res["trains"] if t.get("days_per_week")]):
+        try:
+            found = await gateways.options(origin, origin_p, dest, dest_p, on, travelers, why, hub_option)
+            await railradar.verify_options(found, on)
+            found = [o for o in found if not any(g in (l.notes or "") for l in o.legs for g in gone)
+                     and (o.label == "flight" or by_train is None or total_minutes(o) <= by_train)]  # no slower train changes
+            # The plain two-train search may have found the same trains: keep the one that explains itself.
+            trains = lambda o: [l.operator for l in o.legs if l.mode is Mode.train]  # noqa: E731
+            same = [trains(o) for o in found if o.label != "flight"]
+            candidates = [o for o in candidates if not trains(o) or trains(o) not in same]
+        except Exception as e:  # an extra idea, never a reason to lose the leg
+            log.warning("gateway search failed for %s → %s: %s", origin, dest, e)
+            found = []
+        if found:
+            best = min(found, key=total_minutes)
+            rare = bool(direct) and min(direct) <= gateways.SLOW_MIN  # fast enough, but not every day
+            if by_train is None or rare or total_minutes(best) <= by_train - gateways.SAVES_MIN:
+                featured = best
+                # The plain flight option through the same idea, only slower (a long bus to the airport), adds nothing.
+                candidates = [o for o in candidates if not (o.label == "flight" and best.label == "flight"
+                                                            and total_minutes(o) >= total_minutes(best))]
+            candidates += found
     picked: dict[str, RouteOption] = {}
     cheapest = min(candidates, key=lambda o: group_cost(o, travelers).mid)
     picked["Cheapest"] = cheapest
     fastest = min(candidates, key=total_minutes)
     if fastest is not cheapest:
         picked["Fastest"] = fastest
-    comfort = min((o for o in candidates if o is not cheapest and o is not fastest
+    comfort = min((o for o in candidates if o is not cheapest and o is not fastest and not o.via
                    and (o.label in ("cab", "flight") or any("2A" in (l.notes or "") or "3A" in (l.notes or "") for l in o.legs))),
                   key=total_minutes, default=None)
     if comfort:
         picked["Comfort"] = comfort
-    return [RouteOption(label=k, legs=v.legs, group_cost=group_cost(v, travelers)) for k, v in picked.items()]
+    if featured and not any(o is featured for o in picked.values()):
+        picked[f"Via {featured.via}"] = featured
+    return [RouteOption(label=k, legs=v.legs, group_cost=group_cost(v, travelers), via=v.via, note=v.note)
+            for k, v in picked.items()]
 
 
 # ---------------------------------------------------------------- plan

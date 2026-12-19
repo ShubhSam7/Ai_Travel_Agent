@@ -92,7 +92,11 @@ def estimate(a: Place, b: Place, on: dt.date | None = None, travelers: int = 1,
     fa, fb = best_airport(a), best_airport(b)
     if not fa or not fb or fa[0].code == fb[0].code:
         return None
-    o, d = fa[0], fb[0]
+    return between(fa[0], fb[0], on, travelers)
+
+
+def between(o: Airport, d: Airport, on: dt.date | None = None, travelers: int = 1) -> FlightEstimate:
+    """Time, fare band and booking link for a flight between two given airports."""
     km = haversine_km(o.lat, o.lon, d.lat, d.lon)
     stops = 0 if _nonstop_likely(o, d) else 1
     air = km / CRUISE_KMPH * 60 + 25

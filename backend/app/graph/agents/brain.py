@@ -12,9 +12,10 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from backend.app import prompts
+from backend.app import places, prompts
 from backend.app.models import TripRequest
 
+from . import critic
 from .common import judge, short
 
 
@@ -86,6 +87,12 @@ async def read_intent(req: TripRequest, candidates: list[dict] | None = None) ->
     return got
 
 
+def region_note(stops: list[Any]) -> str:
+    """Say which town stands in for a region the traveller named."""
+    picked = [f"{p.name} as the base for {p.region}" for p in stops if p.region]
+    return f" Using {' and '.join(picked)}." if picked else ""
+
+
 def brief_thought(brief: IntentBrief, stops: list[str]) -> str:
     if brief.thought:
         return brief.thought
@@ -99,12 +106,15 @@ def brief_thought(brief: IntentBrief, stops: list[str]) -> str:
 
 # ---------------------------------------------------------------- revise (the critic's one loop)
 
-def revise(state: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+async def revise(state: dict[str, Any], lookup: places.Lookup | None = None) -> tuple[dict[str, Any], list[str]]:
     """Apply the critic's fixes. Returns the state update and what was done (for the reasoning log).
-    No tool calls here: a reorder only changes which legs the research step then fetches."""
-    adj = dict(state.get("adjustments") or {})
+    A stop in the wrong place is looked up again in the trip's own state. `refetch` then sends the graph back
+    through research, which only runs what's new: that stop's weather, stays and sights, and the legs touching it."""
+    adj = {**(state.get("adjustments") or {}), "refetch": False}
     upd: dict[str, Any] = {"revision_count": (state.get("revision_count") or 0) + 1}
     done: list[str] = []
+    stop_reqs, stop_ps, nights = list(state["stop_reqs"]), list(state["stop_ps"]), list(state["nights"])
+    order: list[int] | None = None
     for issue in state.get("critic_feedback") or []:
         fix = issue.get("fix") or {}
         if issue.get("severity") != "critical" or not fix:
@@ -119,13 +129,27 @@ def revise(state: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
         elif action == "avoid_stay" and fix.get("name"):
             adj["avoid_stays"] = sorted({*adj.get("avoid_stays", []), fix["name"]})
             done.append(f"swapped out {fix['name']}")
-        elif action == "reorder" and "stop_ps" not in upd:
-            order: list[int] = fix["order"]
-            stop_reqs, stop_ps, nights = state["stop_reqs"], state["stop_ps"], state["nights"]
-            upd["stop_reqs"] = [stop_reqs[i] for i in order]
-            upd["stop_ps"] = [stop_ps[i] for i in order]
-            upd["nights"] = [nights[i] for i in order]
-            upd["request"] = state["request"].model_copy(update={"stops": upd["stop_reqs"], "destination": None})
-            done.append("reordered the stops to stop backtracking: " + " → ".join(p.name for p in upd["stop_ps"]))
+        elif action == "reresolve":
+            i = fix["index"]
+            others = [p for j, p in enumerate(stop_ps) if j != i]
+            found = await places.reresolve(fix["name"], stop_ps[i], others, lookup)
+            if not found:
+                done.append(f"couldn't find a better match for {fix['name']}, so it's flagged to check")
+                continue
+            used, p = found
+            stop_reqs[i], stop_ps[i] = stop_reqs[i].model_copy(update={"place": used}), p
+            adj["refetch"] = True
+            done.append(f"moved {p.title} to {p.state}, where the rest of the trip is")
+        elif action == "reorder":
+            order = fix["order"]
+    if adj["refetch"] and (found_order := critic.better_order(state["origin_p"], stop_ps)):
+        order = found_order[0]  # only now, with every stop in its real place, does the order mean something
+    if order:
+        stop_reqs, stop_ps, nights = ([xs[i] for i in order] for xs in (stop_reqs, stop_ps, nights))
+        adj["refetch"] = True
+        done.append("reordered the stops to stop backtracking: " + " → ".join(p.title for p in stop_ps))
+    if adj["refetch"]:
+        upd |= {"stop_reqs": stop_reqs, "stop_ps": stop_ps, "nights": nights,
+                "request": state["request"].model_copy(update={"stops": stop_reqs, "destination": None})}
     upd["adjustments"] = adj
     return upd, done

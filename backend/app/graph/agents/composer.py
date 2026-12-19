@@ -96,7 +96,8 @@ def apply_transit(legs: list[TravelLeg], report: dict[str, Any], cheapest: bool 
             continue
         if len(r["options"]) == len(leg.options):
             for opt, note in zip(leg.options, r.get("notes") or []):
-                opt.note = note or None
+                if not opt.via:  # a gateway route explains itself from the real timetable
+                    opt.note = note or None
             leg.chosen = 0 if cheapest and not r.get("forced") else r.get("choose", 0)
 
 

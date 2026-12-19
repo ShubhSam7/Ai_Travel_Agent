@@ -38,7 +38,8 @@ def learn(req: TripRequest, hints: list[dict]) -> TripRequest:
 
 
 def _same_place(a: str, b: str) -> bool:
-    return a.split(",")[0].strip().lower() == b.split(",")[0].strip().lower()
+    names = lambda s: {x.strip(" )").lower() for x in s.split(",")[0].split(" (")}  # "Konkan (Ratnagiri)" is both
+    return bool(names(a) & names(b))
 
 
 def apply_patch(req: TripRequest, patch: RefinePatch) -> TripRequest:

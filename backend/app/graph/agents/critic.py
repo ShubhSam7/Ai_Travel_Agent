@@ -4,7 +4,9 @@ problem it can solve. Deterministic, so it's fast, testable and never invents a 
   budget    typical total above the budget (fix: cheapest option on every leg)
   fatigue   10h+ on the move and still an evening out, or a full day straight after (fix: rest after long journeys)
   season    a stop rated "Avoid" this month (warning only: changing the destination is the traveller's call)
-  geo       the stop order backtracks (fix: reorder with planner.best_order), or two stops 700+ km apart (warning)
+  geo       a stop that landed away from the rest of the trip, like a same-named village in another state (fix: find it
+            again in the trip's own state); else the stop order backtracks (fix: reorder with planner.best_order);
+            two stops 700+ km apart on purpose are only a warning
   stay      the picked stay isn't a real stay (fix: swap it for the next one)
 
 The graph allows one revision: issues found → revise → compose again → critic again → approve."""
@@ -13,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.app import planner
+from backend.app import places, planner
 from backend.app.models import PlanReview, ReviewIssue, TripPlan
 from mcp_servers.common.geocode import haversine_km
 
@@ -42,6 +44,17 @@ def travel_days(plan: TripPlan) -> list[tuple[int, int]]:
 def _route_km(origin, stops) -> float:
     pts = [origin, *stops, origin]
     return sum(haversine_km(a.lat, a.lon, b.lat, b.lon) for a, b in zip(pts, pts[1:]))
+
+
+def better_order(origin_p: Any, stop_ps: list[Any]) -> tuple[list[int], int] | None:
+    """(visiting order, km saved) when the stops clearly backtrack, else None."""
+    if not origin_p or len(stop_ps) < 2:
+        return None
+    order = planner.best_order(origin_p, stop_ps)
+    now, best = _route_km(origin_p, stop_ps), _route_km(origin_p, [stop_ps[i] for i in order])
+    if order == list(range(len(stop_ps))) or now <= best * 1.2 or now - best <= 80:
+        return None
+    return order, round(now - best)
 
 
 def review(plan: TripPlan, state: dict[str, Any]) -> list[dict[str, Any]]:
@@ -93,13 +106,20 @@ def review(plan: TripPlan, state: dict[str, Any]) -> list[dict[str, Any]]:
 
     # geography
     origin_p, stop_ps = state.get("origin_p"), state.get("stop_ps") or []
-    if origin_p and len(stop_ps) >= 2:
-        order = planner.best_order(origin_p, stop_ps)
-        now, best = _route_km(origin_p, stop_ps), _route_km(origin_p, [stop_ps[i] for i in order])
-        if order != list(range(len(stop_ps))) and now > best * 1.2 and now - best > 80:
+    typed = [s.place for s in state.get("stop_reqs") or []]
+    lost = places.misplaced(typed, stop_ps) if len(typed) == len(stop_ps) else []
+    for i, far, st_name in lost:
+        p = stop_ps[i]
+        issues.append(_issue("geo", "critical",
+                             f"{p.title} was placed in {p.state or p.country_code or 'the wrong region'}, ~{round(far):,} km "
+                             f"from the other stops" + (f" in {st_name}" if st_name else ""), f"place:{i}",
+                             {"action": "reresolve", "index": i, "name": typed[i]}))
+    if origin_p and len(stop_ps) >= 2 and not lost:  # an order worked out from a wrong place means nothing
+        if found := better_order(origin_p, stop_ps):
+            order, saved = found
             issues.append(_issue("geo", "critical",
-                                 f"The stop order backtracks: ~{round(now - best):,} km more than "
-                                 + " → ".join(stop_ps[i].name for i in order), "order",
+                                 f"The stop order backtracks: ~{saved:,} km more than "
+                                 + " → ".join(stop_ps[i].title for i in order), "order",
                                  {"action": "reorder", "order": order}))
         for a, b in zip(stop_ps, stop_ps[1:]):
             km = haversine_km(a.lat, a.lon, b.lat, b.lon)

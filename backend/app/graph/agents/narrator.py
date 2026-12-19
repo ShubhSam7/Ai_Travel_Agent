@@ -41,7 +41,20 @@ async def narrate(plan: TripPlan) -> AiNotes:
     notes: AiNotes = res[0]
     if len(res) > 1 and not isinstance(res[1], BaseException):
         notes.savings = res[1].savings[:3]
-    return ground(notes, plan)
+    return tell_gateway(ground(notes, plan), plan)
+
+
+def tell_gateway(notes: AiNotes, plan: TripPlan) -> AiNotes:
+    """The way out of a small town is the advice people need most: if the summary left it out, add the planner's
+    own sentence. English only: a summary in another language keeps its own voice, and the route card has the note."""
+    for leg in plan.legs:
+        for o in leg.options:
+            if not (o.via and o.note):
+                continue
+            if o.via not in notes.overview and prompts.detect_language(notes.overview) == "english":
+                notes.overview = f"{notes.overview.rstrip()} {'' if o is leg.pick else 'If the budget allows, there is a faster way: '}{o.note}"
+            return notes
+    return notes
 
 
 def ground(notes: AiNotes, plan: TripPlan) -> AiNotes:

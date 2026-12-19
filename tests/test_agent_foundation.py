@@ -73,4 +73,5 @@ def test_tool_results_are_plain_json(monkeypatch):
     monkeypatch.setattr(tools.places, "resolve", fake_resolve)
     out = asyncio.run(tools.resolve_indian_place("jibhi"))
     assert out["ok"] and out["label"] == "Jibhi, Himachal Pradesh"
-    assert out["place"] == {"name": "Jibhi", "lat": 31.58, "lon": 77.36, "state": "Himachal Pradesh", "country_code": "IN"}
+    assert out["place"] == {"name": "Jibhi", "lat": 31.58, "lon": 77.36, "state": "Himachal Pradesh", "country_code": "IN",
+                            "region": None}

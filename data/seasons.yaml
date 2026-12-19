@@ -123,6 +123,11 @@ state_anchors:
   Kashmir: Srinagar
 # Places the free geocoders get wrong or don't know: [lat, lon, state]. Checked against Ola Maps reverse geocoding.
 place_coords:
+  # Big cities whose bare name the geocoders give to a smaller namesake (Udaipur in Tripura, Aurangabad in Bihar).
+  Udaipur: [24.5787, 73.6863, Rajasthan]
+  Srinagar: [34.0837, 74.7973, Jammu and Kashmir]
+  Port Blair: [11.6683, 92.7378, Andaman and Nicobar]
+  Aurangabad: [19.8773, 75.3390, Maharashtra]          # Chhatrapati Sambhajinagar, for Ajanta and Ellora
   Dharamshala: [32.2201, 76.3201, Himachal Pradesh]   # Open-Meteo only knows UP villages by this spelling
   Dharamsala: [32.2201, 76.3201, Himachal Pradesh]
   Bir: [32.0440, 76.7230, Himachal Pradesh]           # Bir (paragliding); not in Open-Meteo at all

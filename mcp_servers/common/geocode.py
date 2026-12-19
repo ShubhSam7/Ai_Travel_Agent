@@ -24,9 +24,12 @@ from .ola import STATES
 
 GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
 CACHE_TTL = 90 * 86_400
+# An Indian name India's own maps don't know, matched by a hamlet across the border ("Konkan" → Azad Kashmir), is a
+# wrong match and not a trip abroad: better "not found", which asks the LLM or the traveller.
+NOT_ABROAD = ("PK",)
 
 
-_PLACE_FIELDS = ("name", "lat", "lon", "state", "country_code")
+_PLACE_FIELDS = ("name", "lat", "lon", "state", "country_code", "region")
 
 
 class Place(BaseModel):
@@ -38,6 +41,7 @@ class Place(BaseModel):
     lon: float
     state: str | None = None
     country_code: str | None = None
+    region: str | None = None  # the travel region this town stands in for: "Konkan" for Ratnagiri
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         if len(args) > len(_PLACE_FIELDS):
@@ -45,7 +49,17 @@ class Place(BaseModel):
         super().__init__(**dict(zip(_PLACE_FIELDS, args)), **kwargs)
 
     @property
+    def title(self) -> str:
+        """What the traveller sees: "Konkan (Ratnagiri)", or just the town."""
+        return f"{self.region} ({self.name})" if self.region else self.name
+
+    @property
     def label(self) -> str:
+        return f"{self.title}, {self.state}" if self.state else self.title
+
+    @property
+    def query(self) -> str:
+        """The town itself, for searches and timetables: "Ratnagiri, Maharashtra"."""
         return f"{self.name}, {self.state}" if self.state else self.name
 
 
@@ -92,6 +106,29 @@ def state_of(text: str | None) -> str | None:
     """The Indian state named in `text`, if any ("Kullu, Himachal Pradesh" → "Himachal Pradesh")."""
     t = norm(text or "")
     return next((s for s in sorted(STATES, key=len, reverse=True) if norm(s) in t), None)
+
+
+def region_of(name: str) -> str | None:
+    """The travel region (data/regions.yaml) `name` stands for: "konkan", "Spiti Valley", "Konkan, Maharashtra"."""
+    q = re.sub(r" (region|valley|belt|coast|area|side)$", "", norm(name.partition(",")[0]))
+    return next((r for r in load_yaml("regions.yaml") if norm(r) == q), None)
+
+
+def region_place(name: str, near: tuple[float, float] | None = None, state: str | None = None) -> Place | None:
+    """The base town for a region, in `state` (or the state typed with it) when the region has one there. The usual
+    base is kept unless the rest of the trip (`near`) is over 400 km away and another base is closer."""
+    region = region_of(name)
+    if not region:
+        return None
+    bases = [Place(town, lat, lon, st, "IN", region) for town, lat, lon, st in load_yaml("regions.yaml")[region]]
+    typed = state_of(name.partition(",")[2])
+    for want in (typed, state):
+        bases = [b for b in bases if want and _state_ok(want, b.state)] or bases
+    if near:
+        km = [haversine_km(b.lat, b.lon, *near) for b in bases]
+        if km[0] > 400 >= min(km):  # everything is far from Delhi: no reason to leave the usual base
+            return bases[km.index(min(km))]
+    return bases[0]
 
 
 def _state_ok(wanted: str | None, got: str | None) -> bool:
@@ -176,6 +213,17 @@ async def geocode(name: str, country_code: str | None = "IN") -> Place:
     """Resolve a place name ("Jibhi", "Shoja, Kullu, Himachal Pradesh", "Goa"). Raises ValueError when
     no source returns a place whose name and state match."""
     seasons = load_yaml("seasons.yaml")
+    if m := re.match(r"^(.+?) \(([^)]+)\)(?:,\s*(.+))?$", name.strip()):  # our own "Konkan (Ratnagiri), Maharashtra"
+        outer, town, st = m.groups()
+        base = next((b for b in load_yaml("regions.yaml").get(region_of(outer) or "", []) if norm(b[0]) == norm(town)), None)
+        if base:
+            return Place(*base, "IN", region_of(outer))
+        if not any(norm(outer) == norm(a) for a in seasons.get("place_coords", {})):
+            found = await geocode(f"{town}, {st}" if st else town, country_code)
+            return found.model_copy(update={"region": outer})
+        name = f"{outer}, {st}" if st else outer
+    if country_code == "IN" and (base := region_place(name)):
+        return base
     query, _, hint = (part.strip() for part in name.partition(","))
     anchors = seasons.get("state_anchors", {})
     if query in anchors:  # "Goa" -> search "Panjim" inside Goa
@@ -186,7 +234,7 @@ async def geocode(name: str, country_code: str | None = "IN") -> Place:
             return Place(proper[0] if proper else alias, lat, lon, st, "IN")  # "Sohja" shows as "Shoja"
 
     ck = f"place:{norm(name)}"
-    if (hit := cache().get(ck)) is not None:
+    if (hit := cache().get(ck)) is not None and hit.get("country_code") not in NOT_ABROAD:
         return Place(**hit)
     full = ", ".join(x for x in (query, hint or state) if x)
     found = None
@@ -199,6 +247,8 @@ async def geocode(name: str, country_code: str | None = "IN") -> Place:
         found = await _open_meteo(query, None, None)
     if found is None and country_code == "IN" and not state:
         found = await _open_meteo(query, None, None)  # not in India? (Kathmandu, Dubai)
+        if found and found.country_code in NOT_ABROAD:
+            found = None
     if found is None:
         raise ValueError(f"Could not find a place called {name!r}")
     cache().set(ck, found.model_dump(), CACHE_TTL)

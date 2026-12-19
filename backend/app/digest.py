@@ -21,7 +21,8 @@ def _route(o: RouteOption, travelers: int) -> str:
     mins = sum(l.duration_min or 0 for l in o.legs)
     legs = " + ".join(f"{l.mode.value}" + (f" {l.operator}" if l.operator else "") for l in o.legs)
     cost = o.group_cost or o.total_cost
-    return f"{o.label}: {legs} · {_inr(cost)} for {travelers}" + (f" · ~{mins // 60}h{mins % 60:02d}m" if mins else "")
+    return f"{o.label}: {legs} · {_inr(cost)} for {travelers}" + (f" · ~{mins // 60}h{mins % 60:02d}m" if mins else "")\
+        + (f" · VIA {o.via}: {o.note}" if o.via else "")
 
 
 def request_line(req: TripRequest) -> str:
@@ -71,7 +72,7 @@ def plan_digest(plan: TripPlan, max_chars: int = 6000) -> str:
         out.append(f"Estimated total: {_inr(plan.total_cost)} — " + ", ".join(f"{k} {_inr(v)}" for k, v in plan.cost_breakdown.items()))
     for leg in plan.legs:
         head = f"Leg {_short(leg.from_name)} → {_short(leg.to_name)}" + (f" on {leg.date.isoformat()}" if leg.date else "")
-        out.append(head + ": " + (" | ".join(("[IN THE PLAN] " if o is leg.pick else "") + _route(o, req.travelers) for o in leg.options[:3]) or "no route found"))
+        out.append(head + ": " + (" | ".join(("[IN THE PLAN] " if o is leg.pick else "") + _route(o, req.travelers) for o in leg.options[:4]) or "no route found"))
     out.append("")
     out.append("# Days")
     for d in plan.days:

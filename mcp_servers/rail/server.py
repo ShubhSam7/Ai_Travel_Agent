@@ -38,7 +38,7 @@ async def _resolve(place_or_code: str, radius_km: float = 25) -> list[logic.Stat
     p = await geocode(place_or_code)
     query = place_or_code.split(",")[0].strip().lower()
     curated = next((codes for name, codes in load_yaml("seasons.yaml").get("railheads", {}).items()
-                    if name.lower() in (query, p.name.lower())), [])
+                    if name.lower() in (query, p.name.lower(), (p.region or "").lower())), [])
     heads = [_with_distance(s, p) for c in curated if (s := src().get(c)) and s.lat is not None]
     near = src().near(p, radius_km)
     if not heads and max((s.halting_trains for s in near), default=0) < 15:
@@ -119,6 +119,36 @@ async def _hub_trains(from_st: logic.Station, from_live: str, to_st: logic.Stati
     return src().trains_between(_city_codes(from_st), _city_codes(to_st), 15)
 
 
+def pair_trains(first: list[dict], second: list[dict], hub: str, classes: list[str] | None, on: dt.date | None) -> list[dict]:
+    """Up to three train pairs that connect at `hub`, quickest first: a comfortable wait when there is one, else a long one."""
+    for lo, hi in (WAIT_OK, WAIT_MAX):
+        pairs = []
+        for t1 in first[:8]:
+            arrive = t1["dep"] + t1["duration_min"]  # minutes after midnight of the boarding day
+            for t2 in second[:12]:
+                wait = (t2["dep"] - arrive) % 1440
+                if not lo <= wait <= hi:
+                    continue
+                if on and t2.get("board_days"):
+                    leaves = on + dt.timedelta(days=(arrive + wait) // 1440)
+                    if railradar.DAYS[leaves.weekday()] not in t2["board_days"]:
+                        continue
+                pairs.append((t1["duration_min"] + wait + t2["duration_min"], wait, t1, t2))
+        if pairs:
+            pairs.sort(key=lambda p: p[0])
+            out, seen = [], set()
+            for total, wait, t1, t2 in pairs:
+                if (t1["num"], t2["num"]) in seen:
+                    continue
+                seen.add((t1["num"], t2["num"]))
+                out.append({"hub": hub, "wait_min": wait, "long_wait": lo == WAIT_MAX[0],
+                            "total_min": total, "trains": logic.to_legs(src(), [t1, t2], classes)})
+                if len(out) == 3:
+                    break
+            return out
+    return []
+
+
 async def _via_hubs(origin_stations: list[logic.Station], dest_stations: list[logic.Station],
                     classes: list[str] | None, on: dt.date | None, max_hubs: int = 2) -> list[dict]:
     """No direct train (e.g. Lalitpur → Kaziranga): two trains with one change at a big junction that
@@ -157,31 +187,8 @@ async def _via_hubs(origin_stations: list[logic.Station], dest_stations: list[lo
         second = await _hub_trains(hub, hub_live, b, b.code, None)  # its date depends on the first train
         if not second:
             continue
-        for lo, hi in (WAIT_OK, WAIT_MAX):
-            pairs = []
-            for t1 in first[:8]:
-                arrive = t1["dep"] + t1["duration_min"]  # minutes after midnight of the boarding day
-                for t2 in second[:12]:
-                    wait = (t2["dep"] - arrive) % 1440
-                    if not lo <= wait <= hi:
-                        continue
-                    if on and t2.get("board_days"):
-                        leaves = on + dt.timedelta(days=(arrive + wait) // 1440)
-                        if railradar.DAYS[leaves.weekday()] not in t2["board_days"]:
-                            continue
-                    pairs.append((t1["duration_min"] + wait + t2["duration_min"], wait, t1, t2))
-            if pairs:
-                pairs.sort(key=lambda p: p[0])
-                out, seen = [], set()
-                for total, wait, t1, t2 in pairs:
-                    if (t1["num"], t2["num"]) in seen:
-                        continue
-                    seen.add((t1["num"], t2["num"]))
-                    out.append({"hub": f"{hub.name} ({hub.code})", "wait_min": wait, "long_wait": lo == WAIT_MAX[0],
-                                "total_min": total, "trains": logic.to_legs(src(), [t1, t2], classes)})
-                    if len(out) == 3:
-                        break
-                return out
+        if out := pair_trains(first, second, f"{hub.name} ({hub.code})", classes, on):
+            return out
     return []
 
 

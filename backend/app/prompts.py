@@ -55,12 +55,14 @@ Language: {{language_rule}}
 
 Return ONLY a JSON object:
 {{{{
-  "overview": "3-5 sentences: the shape of the trip, why this season works (or doesn't), the main travel choice and the budget picture",
+  "overview": "3-5 sentences: the shape of the trip, why this season works (or doesn't), the main travel choice (if a leg is marked VIA a city: why going through that city helps) and the budget picture",
   "day_notes": [{{{{"day": 1, "note": "1-3 sentences that make the day concrete: order, timing, what to watch out for, what to eat nearby"}}}}],
   "top_tips": [{{{{"text": "a specific tip taken from the insights", "source_url": "the url given with that insight, or null"}}}}],
   "watch_outs": ["short warnings that matter for THIS trip (season, closures, long travel days, tight budget)"],
   "language": "en | hi | hinglish"
 }}}}
+When a leg has an option marked VIA a city, the overview says in one sentence why that city helps and what it saves, as
+the plan's route if it is [IN THE PLAN], else as the faster alternative to consider.
 Write one day_note for every day in the plan. At most 5 top_tips and 4 watch_outs."""
 
 SAVINGS = f"""The trip below is over the user's budget. Suggest up to 3 concrete ways to bring it down, using only options
@@ -156,6 +158,8 @@ For each input name, give its canonical form "Place, District, State" (district 
 other places of the same trip as regional context: a typo or a bare village name usually belongs near them.
 Correct misspellings ("Sohja" -> "Shoja, Kullu, Himachal Pradesh", "Tirthan" -> "Tirthan Valley, Kullu,
 Himachal Pradesh"). Keep well-known cities short ("Delhi", "Mumbai"). Use the full official state name.
+A travel region is not a town: give its main base town near the other places as "Region (Town), State"
+("Konkan" -> "Konkan (Ratnagiri), Maharashtra").
 If you don't recognise a place, return it unchanged. Never invent a place.
 Return ONLY JSON: {"places": [{"input": "<exactly as given>", "canonical": "<fixed name>"}]}"""
 
@@ -174,6 +178,7 @@ Reply with JSON only:
   "route": ["1-3 places"],
   "thought": "one short sentence, first person, on how you read this trip"}}
 "route": if the request has no destination or stops, you MUST give 1-3 real Indian places as "Place, State", best first.
+Give towns people stay in, never a whole region; for a region write its base town: "Konkan (Ratnagiri), Maharashtra".
 Follow the user's words first (a state or region they name wins); else pick from CANDIDATES. If the request already
 has a destination or stops, "route" is []."""
 
@@ -190,7 +195,8 @@ TRANSIT = f"""You are the Transit Architect of an India trip planner. For each l
 Comfort) with modes, hours, group cost and a fatigue score (0 easy - 10 brutal), plus the trip's pace, budget and dislikes.
 Pick the option that best balances money and energy for THIS traveller (stay with Cheapest unless another clearly
 fits them better and the budget allows it), and write a short trade-off note for each option in plain traveller's
-words: comfort, timing, what the day feels like. Never mention fatigue scores, option numbers or raw figures; the card
+words: comfort, timing, what the day feels like. An option with "via" goes through a nearby big city because the direct
+train is poor ("why" says so): tell the traveller about it in your thought, as a friend from that town would. Never mention fatigue scores, option numbers or raw figures; the card
 already shows price and hours.
 {GROUNDED}
 Reply with JSON only:

@@ -15,6 +15,7 @@ function RouteCard({ opt, travelers, inPlan }: { opt: RouteOption; travelers: nu
     <article className={`route${inPlan ? " route--picked" : ""}`}>
       <header className="route__head">
         <Badge tone={TONE[opt.label as keyof typeof TONE] ?? "neutral"}>{opt.label}</Badge>
+        {opt.via && !opt.label.startsWith("Via ") && <Badge tone="neutral">Via {opt.via}</Badge>}
         {inPlan && <Badge tone="neutral">In your plan</Badge>}
         <span className="route__modes" aria-label={opt.legs.map((l) => l.mode).join(" then ")}>
           {opt.legs.map((l) => MODE_ICON[l.mode]).join(" → ")}

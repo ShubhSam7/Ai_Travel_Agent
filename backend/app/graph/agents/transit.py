@@ -63,13 +63,18 @@ def leg_facts(state: dict[str, Any]) -> list[dict[str, Any]]:
             "from": short(ch[i][1].label), "to": short(ch[i + 1][1].label),
             "options": [{"label": o.label, "modes": "+".join(x.mode.value for x in o.legs),
                          "hours": round(planner.total_minutes(o) / 60, 1), "fatigue": fatigue(o),
-                         "group_cost": planner.group_cost(o, n).mid} for o in opts],
+                         "group_cost": planner.group_cost(o, n).mid,
+                         **({"via": o.via, "why": o.note} if o.via else {})} for o in opts],
         })
     return out
 
 
 def default_choice(leg: dict[str, Any], avoid_long: bool) -> int:
     opts = leg["options"]
+    # A gateway route that costs about the same and saves half a working day is what a local would take.
+    for i, o in enumerate(opts):
+        if o.get("via") and o["hours"] <= opts[0]["hours"] - 4 and o["group_cost"] <= (opts[0]["group_cost"] or 1) * MAX_COST_RATIO:
+            return i
     if not opts or not avoid_long or opts[0]["hours"] * 60 <= LONG_MIN:
         return 0
     cheap = opts[0]["group_cost"] or 1
@@ -139,8 +144,12 @@ async def transit(state: dict[str, Any], config: RunnableConfig) -> dict[str, An
     unmet = [f"no {x['unmet']} found for {x['from']}→{x['to']}" for x in legs if x.get("unmet")]
     picked = [f"{x['from']}→{x['to']}: {x['options'][x['choose']]['label']}" for x in legs if x["options"]]
     hard = [x for x in legs if x["options"] and x["options"][x["choose"]]["fatigue"] >= 7]
+    vias = [("" if i == x["choose"] else "A faster option if the budget allows: ") + o["why"]
+            for x in legs for i, o in enumerate(x["options"]) if o.get("via")]
     thought = (j.thought if j and j.thought and not overruled and not unmet else
                "Routes set — " + "; ".join(picked[:4]) + (f". {len(hard)} long, tiring leg(s) to watch." if hard else ".")
                + (f" Asked for, but {'; '.join(unmet)}." if unmet else ""))
+    if vias and not any(o["via"] in thought for x in legs for o in x["options"] if o.get("via")):
+        thought = f"{thought.rstrip('. ')}. {vias[0]}"  # always say it, whoever wrote the sentence
     entry = await think(config, "transit", thought, legs=len(legs))
     return {"transit_report": {"legs": legs}, "reasoning_log": [entry]}

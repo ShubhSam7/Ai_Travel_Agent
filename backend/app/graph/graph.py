@@ -21,7 +21,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
-from backend.app import llm, planner
+from backend.app import llm, places, planner
 from backend.app.models import StopRequest, TripPlan, TripRequest
 from mcp_servers.common.geocode import geocode
 
@@ -44,12 +44,13 @@ def _emit(config: RunnableConfig):
     return config["configurable"]["emit"]
 
 
-async def _try_geocode(name: str):
-    try:
-        return await geocode(name)
-    except Exception as e:  # noqa: BLE001 — an unplaceable suggestion is just dropped
-        log.info("brain route %r not placed: %s", name, e)
-        return None
+async def _place_all(names: list[str]) -> list[tuple[str, Any]]:
+    """Every place of the trip, resolved together: a region becomes a base town near the other stops, and no stop
+    strays into another state. Raises for a place nobody can find."""
+    placed = await places.resolve_trip(names, geocode)
+    if missing := [n for n, p in placed if p is None]:
+        raise ValueError(f"Could not find a place called {missing[0]!r}")
+    return placed
 
 
 async def brain(state: TripState, config: RunnableConfig) -> dict:
@@ -60,27 +61,35 @@ async def brain(state: TripState, config: RunnableConfig) -> dict:
     await emit("destination", "running", "Choosing destination", "Choosing destination")
     suggestion = None
     if stop_reqs:
-        intent, origin_p, *stop_ps = await asyncio.gather(
-            brain_agent.read_intent(req), geocode(req.origin), *(geocode(s.place) for s in stop_reqs))
+        intent, (home, *placed) = await asyncio.gather(
+            brain_agent.read_intent(req), _place_all([req.origin, *(s.place for s in stop_reqs)]))
     else:
         per_pp = req.budget_inr // req.travelers // (req.days or 3) if req.budget_inr else None
         candidates = planner.suggest_destinations(month, req.interests, per_pp, top=5)
         intent = await brain_agent.read_intent(req, candidates)
-        placed = [(n, p) for n, p in zip(intent.route, await asyncio.gather(*(_try_geocode(n) for n in intent.route))) if p]
+        home, *placed = await places.resolve_trip([req.origin, *intent.route], geocode)
+        placed = [(n, p) for n, p in placed if p]  # a proposal that can't be placed is just dropped
+        if home[1] is None:
+            raise ValueError(f"Could not find a place called {req.origin!r}")
         if placed:
             stop_reqs = [StopRequest(place=n) for n, _ in placed]
-            suggestion = f"Suggested {' → '.join(p.name for _, p in placed)}" + (f" — {intent.vibe}" if intent.vibe else "")
+            suggestion = f"Suggested {' → '.join(p.title for _, p in placed)}" + (f" — {intent.vibe}" if intent.vibe else "")
         else:
             top = candidates[0]
             stop_reqs = [StopRequest(place=f"{top['place']}, {top['state']}")]
             suggestion = f"Suggested {top['name']}" + (f" — {'; '.join(top['reasons'][:2])}" if top["reasons"] else "")
-        origin_p, *stop_ps = await asyncio.gather(geocode(req.origin), *(geocode(s.place) for s in stop_reqs))
-    if not req.stop_list():  # a proposed route becomes the trip's own, so "drop Shoja" later has a Shoja to drop
+            placed = [(stop_reqs[0].place, await geocode(stop_reqs[0].place))]
+    origin_p, stop_ps = home[1], [p for _, p in placed]
+    renamed = [s.model_copy(update={"place": n}) for s, (n, _) in zip(stop_reqs, placed)]
+    # A proposed route, or a place pinned down better than typed, becomes the trip's own: a later "drop Shoja"
+    # has a Shoja to drop, and a later version doesn't have to find Konkan again.
+    if not req.stop_list() or renamed != stop_reqs:
+        stop_reqs = renamed
         req = req.model_copy(update={"stops": stop_reqs})
     nights = planner.allocate_nights(stop_reqs, req.days)
     await emit("destination", "done", suggestion or (f"{origin_p.label} → " + " → ".join(p.label for p in stop_ps)
                                                        + f" · {sum(nights)} nights"), "Choosing destination")
-    entry = await think(config, "brain", brain_agent.brief_thought(intent, [p.label for p in stop_ps]),
+    entry = await think(config, "brain", brain_agent.brief_thought(intent, [p.label for p in stop_ps]).rstrip(". ") + "." + brain_agent.region_note(stop_ps),
                         missions=intent.missions.model_dump())
     return {"request": req, "month": month, "stop_reqs": stop_reqs, "nights": nights, "origin_p": origin_p, "stop_ps": stop_ps,
             "suggestion": suggestion, "traveler_dna": req.traveler_dna or {},
@@ -91,7 +100,7 @@ async def brain(state: TripState, config: RunnableConfig) -> dict:
 async def prepare(state: TripState, config: RunnableConfig) -> dict:
     """Announce the step count and carry over results the parent plan already has."""
     if state.get("revision_count"):
-        return {}  # the critic reordered the stops: fan_out fetches only the new legs
+        return {}  # the critic moved or reordered stops: fan_out fetches only what that changed
     emit = _emit(config)
     steps = steps_for(state)
     prev = state.get("prev_results") or {}
@@ -147,6 +156,9 @@ async def critic(state: TripState, config: RunnableConfig) -> dict:
                             "Sending it back for one revision.",
                             issues=len(issues), verdict="revise")
         return {"critic_feedback": issues, "reasoning_log": [entry]}
+    for i in issues:  # looked again and still couldn't place it: say so on the plan, never plan around it silently
+        if (i.get("fix") or {}).get("action") == "reresolve":
+            plan.warnings.insert(0, f"{i['message']}. We couldn't confirm this place: check it, or type it with its state.")
     plan.review = critic_agent.verdict(state.get("critic_feedback") or issues if revised else issues, issues, revised)
     entry = await think(config, "critic", plan.review.summary + ".", issues=len(plan.review.issues), verdict=plan.review.status)
     return {"plan": plan, "critic_feedback": issues if not revised else state.get("critic_feedback") or [],
@@ -160,15 +172,17 @@ def after_critic(state: TripState) -> str:
 
 
 async def revise(state: TripState, config: RunnableConfig) -> dict:
-    upd, done = brain_agent.revise(state)
+    upd, done = await brain_agent.revise(state, geocode)
+    if stops := upd.get("stop_ps"):  # the first line of the progress log named the old places
+        await _emit(config)("destination", "done", f"{state['origin_p'].label} → " + " → ".join(p.label for p in stops)
+                            + f" · {sum(upd['nights'])} nights", "Choosing destination")
     entry = await think(config, "brain", ("Revising: " + "; ".join(done) + ".") if done else "Nothing I can change safely.")
     return {**upd, "reasoning_log": [entry]}
 
 
 def after_revise(state: TripState) -> str:
-    # A reorder changes the legs: back through research, which fetches only what's new.
-    return "prepare" if any(i.get("fix", {}) and i["fix"].get("action") == "reorder" and i["severity"] == "critical"
-                            for i in state.get("critic_feedback") or []) else "synthesize"
+    # Moved or reordered stops go back through research, which fetches only what's new.
+    return "prepare" if (state.get("adjustments") or {}).get("refetch") else "synthesize"
 
 
 async def narrate_node(state: TripState, config: RunnableConfig) -> dict:

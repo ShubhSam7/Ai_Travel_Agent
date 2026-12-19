@@ -146,7 +146,7 @@ async def resolve_place(q: str = Query(min_length=2, max_length=120),
     except ValueError:
         raise HTTPException(404, {"message": f"We couldn't find '{q}' on the map.",
                                   "suggestions": await places.suggestions(q)}) from None
-    return {"query": q, "name": p.name, "state": p.state, "lat": p.lat, "lon": p.lon,
+    return {"query": q, "name": p.title, "state": p.state, "lat": p.lat, "lon": p.lon,
             "corrected": used if used != q else None}
 
 

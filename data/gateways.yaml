@@ -1,0 +1,37 @@
+# Cities a traveller from a smaller town changes at: good long-distance trains, and often an airport.
+# rail: [code in the 2016 station list, code today]. air: code in airports.yaml, when there is one.
+- {city: Delhi, rail: [NDLS, NDLS], air: DEL}
+- {city: Jaipur, rail: [JP, JP], air: JAI}
+- {city: Kota, rail: [KOTA, KOTA]}
+- {city: Chandigarh, rail: [CDG, CDG], air: IXC}
+- {city: Pathankot, rail: [PTK, PTK]}
+- {city: Amritsar, rail: [ASR, ASR], air: ATQ}
+- {city: Dehradun, rail: [DDN, DDN], air: DED}
+- {city: Jammu, rail: [JAT, JAT], air: IXJ}
+- {city: Lucknow, rail: [LKO, LKO], air: LKO}
+- {city: Kanpur, rail: [CNB, CNB]}
+- {city: Prayagraj, rail: [ALD, PRYJ]}
+- {city: Varanasi, rail: [BSB, BSB], air: VNS}
+- {city: Patna, rail: [PNBE, PNBE], air: PAT}
+- {city: Ranchi, rail: [RNC, RNC], air: IXR}
+- {city: Kolkata, rail: [HWH, HWH], air: CCU}
+- {city: New Jalpaiguri, rail: [NJP, NJP], air: IXB}
+- {city: Guwahati, rail: [GHY, GHY], air: GAU}
+- {city: Jhansi, rail: [JHS, VGLJ]}
+- {city: Bhopal, rail: [BPL, BPL], air: BHO}
+- {city: Indore, rail: [INDB, INDB], air: IDR}
+- {city: Nagpur, rail: [NGP, NGP], air: NAG}
+- {city: Raipur, rail: [R, R], air: RPR}
+- {city: Bhubaneswar, rail: [BBS, BBS], air: BBI}
+- {city: Visakhapatnam, rail: [VSKP, VSKP], air: VTZ}
+- {city: Vijayawada, rail: [BZA, BZA]}
+- {city: Ahmedabad, rail: [ADI, ADI], air: AMD}
+- {city: Mumbai, rail: [CSTM, CSMT], air: BOM}
+- {city: Pune, rail: [PUNE, PUNE], air: PNQ}
+- {city: Hyderabad, rail: [SC, SC], air: HYD}
+- {city: Bengaluru, rail: [SBC, SBC], air: BLR}
+- {city: Chennai, rail: [MAS, MAS], air: MAA}
+- {city: Coimbatore, rail: [CBE, CBE], air: CJB}
+- {city: Kochi, rail: [ERS, ERS], air: COK}
+- {city: Mangaluru, rail: [MAQ, MAQ], air: IXE}
+- {city: Goa (Madgaon), rail: [MAO, MAO], air: GOI}

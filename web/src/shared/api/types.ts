@@ -45,6 +45,7 @@ export interface RouteOption {
   label: string;
   legs: Leg[];
   group_cost?: CostBand | null;
+  via?: string | null; // gateway city it changes at, when the direct train is poor
   note?: string | null;
 }
 

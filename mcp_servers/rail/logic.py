@@ -140,5 +140,6 @@ def to_legs(src: RailSource, trains: list[dict], classes: list[str] | None = Non
         )
         out.append({**leg.model_dump(exclude_none=True), "fare_by_class": fare_by_class,
                     "approx_km": round(km) if km else None,
+                    "days_per_week": len(t.get("board_days") or []) or None,
                     "verify_url": "https://www.google.com/search?q=" + quote(f"train {t['num']} {t['name']} timetable")})
     return out

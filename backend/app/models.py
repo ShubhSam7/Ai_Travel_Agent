@@ -117,6 +117,7 @@ class RouteOption(BaseModel):
     label: str  # "Cheapest", "Fastest", "Comfort"
     legs: list[Leg]
     group_cost: CostBand | None = None  # whole group: per-person fares × travellers, cabs per car
+    via: str | None = None  # gateway city this route changes at, when the direct train is poor ("Bhopal")
     note: str | None = None  # the Transit agent's trade-off note ("overnight train saves Day 1")
 
     @property

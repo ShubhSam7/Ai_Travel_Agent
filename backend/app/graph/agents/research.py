@@ -51,7 +51,9 @@ def fmt_routes(opts: list[RouteOption] | None) -> str:
 
 def chain(state: dict) -> list[tuple[str, Place]]:
     req, origin_p = state["request"], state["origin_p"]
-    return [(req.origin, origin_p), *[(s.place, p) for s, p in zip(state["stop_reqs"], state["stop_ps"])], (req.origin, origin_p)]
+    typed = lambda name, p: p.query if p.region else name  # timetables know Ratnagiri, not "Konkan (Ratnagiri)"
+    home = (typed(req.origin, origin_p), origin_p)
+    return [home, *[(typed(s.place, p), p) for s, p in zip(state["stop_reqs"], state["stop_ps"])], home]
 
 
 def by_key(state: dict) -> dict[str, Any]:
@@ -91,6 +93,14 @@ def steps_for(state: dict) -> list[Step]:
         planner._mark_season(acts, p.state, month)
         return acts
 
+    async def guide_task(p: Place) -> dict[str, Any]:
+        try:
+            return await geo.destination_guide(p.name)
+        except ValueError:  # no article for the base town: the region often has one (Wayanad, Coorg)
+            if not p.region:
+                raise
+            return await geo.destination_guide(p.region)
+
     settings = get_settings()
     for i, p in enumerate(stop_ps):
         sfx = f" · {p.name}" if multi else ""
@@ -105,12 +115,12 @@ def steps_for(state: dict) -> list[Step]:
                  lambda p=p: research.activity_web(p.name, req.interests or ["sightseeing"]), lambda w: f"{len(w)} guides & operators"),
             Step(f"stays{i}", f"stays|{pk}", "Places to stay" + sfx, lambda p=p: stays.find_stays(p, 5, None, False, 12),
                  lambda s: f"{len(s)} stays: " + ", ".join(sorted({x.kind.value.replace('_', ' ') for x in s}))),
-            Step(f"guide{i}", f"guide|{pk}", "Travel guide" + sfx, lambda p=p: geo.destination_guide(p.name),
+            Step(f"guide{i}", f"guide|{pk}", "Travel guide" + sfx, lambda p=p: guide_task(p),
                  lambda g: f"Wikivoyage: {g['title']}"),
             Step(f"metro{i}", f"metro|{pk}", "Metro check" + sfx, lambda p=p: geo.metro_info(p), planner._metro_msg),
         ]
         if i < settings.social_max_stops:
-            out.append(Step(f"social{i}", f"social|{pk}", "Reddit, Instagram & X" + sfx, lambda p=p: research.social_insights(p.label),
+            out.append(Step(f"social{i}", f"social|{pk}", "Reddit, Instagram & X" + sfx, lambda p=p: research.social_insights(p.query),
                             lambda r: " · ".join(f"{len(v)} {k}" for k, v in r.items())))
     out.append(Step("metro_origin", f"metro|{_norm(origin_p.label)}", f"Metro check · {origin_p.name}",
                     lambda: geo.metro_info(origin_p), planner._metro_msg))
@@ -118,7 +128,7 @@ def steps_for(state: dict) -> list[Step]:
     budget_pp = req.budget_inr // req.travelers if req.budget_inr else None
     # Use the user's own words ("Goa", not the geocoded "Panjim"): that's what operators name their trips.
     by_nights = sorted(range(len(stop_reqs)), key=lambda i: -nights[i])[:2]
-    names = [stop_reqs[i].place.split(",")[0].strip() for i in by_nights]
+    names = [stop_ps[i].region or stop_reqs[i].place.split(",")[0].strip() for i in by_nights]
     out.append(Step("groups", f"groups|{_norm(','.join(names))}|{_norm(origin_p.name)}|{month}|{budget_pp}", "Group trips you can join",
                     lambda: planner._group_trips(names, origin_p.name, month, budget_pp),
                     lambda g: f"{len(g)} group trips" + (f", {sum(1 for t in g if t.fits_budget)} within budget" if budget_pp else "")))

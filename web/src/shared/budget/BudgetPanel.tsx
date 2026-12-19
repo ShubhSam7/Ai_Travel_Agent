@@ -116,7 +116,7 @@ export function LegPicker({ legs, travelers, choice, perHead, onPick, onReset }:
                   {leg.options.map((o, j) => (
                     <button key={j} type="button" role="radio" aria-checked={j === chosen}
                             className={`legopt${j === chosen ? " legopt--on" : ""}`} onClick={() => onPick(i, j)}>
-                      <span className="legopt__label">{o.label}{j === chosenIndex(leg) && leg.options.length > 1 ? " · in plan" : ""}</span>
+                      <span className="legopt__label">{o.label}{o.via && !o.label.startsWith("Via ") ? ` · via ${o.via}` : ""}{j === chosenIndex(leg) && leg.options.length > 1 ? " · in plan" : ""}</span>
                       <span aria-hidden>{o.legs.map((l) => MODE[l.mode] ?? "•").join(" ")}</span>
                       <span className="faint small">{duration(minutes(o))}</span>
                       <strong className="num">{o.group_cost ? show(Math.round((o.group_cost.low_inr + o.group_cost.high_inr) / 2)) : "—"}</strong>
