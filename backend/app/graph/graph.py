@@ -75,12 +75,14 @@ async def brain(state: TripState, config: RunnableConfig) -> dict:
             stop_reqs = [StopRequest(place=f"{top['place']}, {top['state']}")]
             suggestion = f"Suggested {top['name']}" + (f" — {'; '.join(top['reasons'][:2])}" if top["reasons"] else "")
         origin_p, *stop_ps = await asyncio.gather(geocode(req.origin), *(geocode(s.place) for s in stop_reqs))
+    if not req.stop_list():  # a proposed route becomes the trip's own, so "drop Shoja" later has a Shoja to drop
+        req = req.model_copy(update={"stops": stop_reqs})
     nights = planner.allocate_nights(stop_reqs, req.days)
     await emit("destination", "done", suggestion or (f"{origin_p.label} → " + " → ".join(p.label for p in stop_ps)
                                                        + f" · {sum(nights)} nights"), "Choosing destination")
     entry = await think(config, "brain", brain_agent.brief_thought(intent, [p.label for p in stop_ps]),
                         missions=intent.missions.model_dump())
-    return {"month": month, "stop_reqs": stop_reqs, "nights": nights, "origin_p": origin_p, "stop_ps": stop_ps,
+    return {"request": req, "month": month, "stop_reqs": stop_reqs, "nights": nights, "origin_p": origin_p, "stop_ps": stop_ps,
             "suggestion": suggestion, "traveler_dna": req.traveler_dna or {},
             "intent_brief": intent.model_dump(exclude={"missions", "route", "thought"}),
             "missions": intent.missions.model_dump(), "revision_count": 0, "adjustments": {}, "reasoning_log": [entry]}

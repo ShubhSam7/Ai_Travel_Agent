@@ -33,12 +33,15 @@ function write(trips: SavedTrip[]) {
   }
 }
 
-export function rememberTrip(slug: string, req: TripRequest) {
+function titleOf(req: TripRequest): string {
   const stops = req.stops?.length ? req.stops.map((s) => s.place) : req.destination ? [req.destination] : [];
-  const short = (p: string) => p.split(",")[0].trim();
+  return [req.origin, ...stops].map((p) => p.split(",")[0].trim()).join(" → ");
+}
+
+export function rememberTrip(slug: string, req: TripRequest) {
   const trip: SavedTrip = {
     slug,
-    title: [req.origin, ...stops].map(short).join(" → "),
+    title: titleOf(req),
     startDate: req.start_date ?? null,
     days: req.days ?? null,
     travelers: req.travelers,
@@ -51,7 +54,12 @@ export function forgetTrip(slug: string) {
   write(listTrips().filter((t) => t.slug !== slug));
 }
 
-/** A plan opened from a link: list it if it isn't already (without moving a known trip to the top). */
+/** A plan opened from a link: list it if it isn't already (without moving a known trip to the top). A trip saved
+ *  before the planner chose its route gets its real title. */
 export function ensureTrip(slug: string, req: TripRequest) {
-  if (!listTrips().some((t) => t.slug === slug)) rememberTrip(slug, req);
+  const trips = listTrips();
+  const known = trips.find((t) => t.slug === slug);
+  if (!known) return rememberTrip(slug, req);
+  const title = titleOf(req);
+  if (title !== known.title) write(trips.map((t) => (t.slug === slug ? { ...t, title } : t)));
 }

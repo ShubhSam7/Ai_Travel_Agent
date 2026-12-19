@@ -247,3 +247,20 @@ def test_router_shares_load_and_fails_over_at_once():
         one = llm.build_router(Settings(_env_file=None, **only))
         assert {"reasoner", "fast", "chat", "extractor"} <= {m["model_name"] for m in one.model_list}
         assert one.num_retries == 2
+
+
+async def test_one_short_second_try_when_both_providers_are_busy(monkeypatch):
+    import litellm
+
+    calls = []
+
+    class Busy:
+        async def acompletion(self, **k):
+            calls.append(1)
+            if len(calls) == 1:
+                raise litellm.ServiceUnavailableError("high demand", "gemini", "flash")
+            return type("R", (), {"choices": [type("C", (), {"message": type("M", (), {"content": "ok"})})]})
+
+    monkeypatch.setattr(llm, "router", lambda: Busy())
+    monkeypatch.setattr(llm, "BUSY_WAIT_S", 0)
+    assert await llm.complete("fast", []) == "ok" and len(calls) == 2

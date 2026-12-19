@@ -36,7 +36,7 @@ function requestDays(req: TripRequest): number | string {
 export function PlanView({ slug: initialSlug }: { slug: string }) {
   const slug = useActiveSlug(initialSlug); // a chat edit switches the page to the new version in place
   const { record, events, error } = usePlan(slug);
-  const req0 = record?.slug === slug ? record.request : undefined; // not the old version's, right after a switch
+  const req0 = record?.slug === slug ? (record.plan?.request ?? record.request) : undefined; // not the old version's, right after a switch
   useEffect(() => {
     if (req0) ensureTrip(slug, req0); // opened from a link: show it in My Trips too
   }, [slug, req0]);

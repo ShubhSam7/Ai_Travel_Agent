@@ -15,6 +15,7 @@ Helpers:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from collections.abc import AsyncIterator
@@ -28,6 +29,8 @@ from .config import Settings, get_settings
 
 Role = Literal["reasoner", "fast", "chat", "extractor"]
 CALL_TIMEOUT_S = 20
+BUSY_WAIT_S = 3
+BUSY = (litellm.RateLimitError, litellm.ServiceUnavailableError, litellm.InternalServerError)
 M = TypeVar("M", bound=BaseModel)
 
 
@@ -99,8 +102,18 @@ def available() -> bool:
     return s.ai_enabled and bool(s.groq_api_key or s.gemini_api_key)
 
 
+async def _call(**params: Any) -> Any:
+    """One router call. The router already tried both providers without waiting; when both were busy at the same
+    moment (a per-minute limit on one, a 503 on the other), a single short pause usually clears it."""
+    try:
+        return await router().acompletion(**params)
+    except BUSY:
+        await asyncio.sleep(BUSY_WAIT_S)
+        return await router().acompletion(**params)
+
+
 async def complete(role: Role, messages: list[dict[str, Any]], **kwargs: Any) -> str:
-    resp = await router().acompletion(model=role, messages=messages, **kwargs)
+    resp = await _call(model=role, messages=messages, **kwargs)
     return resp.choices[0].message.content or ""
 
 
@@ -143,7 +156,7 @@ async def stream(role: Role, messages: list[dict[str, Any]], tools: list[dict] |
         params["tools"] = tools
         params["tool_choice"] = "auto"
     chunks = []
-    response = await router().acompletion(**params)
+    response = await _call(**params)
     async for chunk in response:
         chunks.append(chunk)
         delta = chunk.choices[0].delta if chunk.choices else None

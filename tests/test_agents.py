@@ -177,6 +177,10 @@ async def test_brain_proposes_a_route_when_none_given(tools, models, monkeypatch
     assert [s.name for s in state["plan"].stops] == ["Jibhi, Himachal Pradesh"]   # Atlantis couldn't be placed
     assert any(s == "destination" and "Suggested Jibhi" in m for s, _, m in events)
     assert state["intent_brief"]["vibe"] == "quiet valleys"
+    from backend.app.graph.agents import refine
+    from backend.app.models import RefinePatch
+    edited = refine.apply_patch(state["plan"].request, RefinePatch(summary="5 days", request_changes={"days": 5}))
+    assert [s.place for s in edited.stops] == ["Jibhi"]  # an edit keeps the proposed route
 
 
 async def test_checkpoint_round_trip(tools, models, tmp_path):  # noqa: F811
