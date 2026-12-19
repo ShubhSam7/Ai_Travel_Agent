@@ -2,6 +2,8 @@
 
 Roles:
   - "reasoner":  big tool-calling model (Groq gpt-oss-120b → Gemini Flash fallback)
+  - "fast":      several short JSON judgements at once (Gemini Flash → Groq fallback). Groq's free tier allows 8k
+                 tokens a minute, less than one plan needs, so the parallel agents don't compete for it
   - "chat":      plan-page chat; CHAT_MODEL if set (falls back to the reasoner), else the reasoner itself
   - "extractor": small fine-tuned model for TripRequest/Insight JSON (HF Space → reasoner fallback)
 
@@ -24,7 +26,8 @@ from pydantic import BaseModel, ValidationError
 
 from .config import Settings, get_settings
 
-Role = Literal["reasoner", "chat", "extractor"]
+Role = Literal["reasoner", "fast", "chat", "extractor"]
+CALL_TIMEOUT_S = 20
 M = TypeVar("M", bound=BaseModel)
 
 
@@ -41,7 +44,9 @@ def build_router(settings: Settings | None = None) -> Router:
         models.append({"model_name": name, "litellm_params": {"drop_params": True, **params}})
 
     if s.groq_api_key:
-        add("reasoner", {"model": s.groq_model, "api_key": s.groq_api_key})
+        # Low effort: the same JSON in about two thirds of the time and tokens.
+        effort = {"reasoning_effort": "low"} if "gpt-oss" in s.groq_model else {}
+        add("reasoner", {"model": s.groq_model, "api_key": s.groq_api_key, **effort})
     if s.gemini_api_key:
         name = "reasoner" if not s.groq_api_key else "reasoner-fallback"
         add(name, {"model": s.gemini_model, "api_key": s.gemini_api_key})
@@ -51,6 +56,9 @@ def build_router(settings: Settings | None = None) -> Router:
     if not models:
         raise LLMUnavailable("No LLM configured: set GROQ_API_KEY and/or GEMINI_API_KEY in .env")
     reasoner = dict(models[0]["litellm_params"])
+    add("fast", dict(models[-1]["litellm_params"]))  # Gemini when there is one, else the only provider
+    if len(models) > 2:
+        fallbacks.append({"fast": ["reasoner"]})
 
     if s.chat_model:
         key = s.groq_api_key if s.chat_model.startswith("groq/") else s.gemini_api_key
@@ -70,7 +78,10 @@ def build_router(settings: Settings | None = None) -> Router:
         if s.groq_api_key and s.gemini_api_key:
             fallbacks.append({"extractor": ["reasoner-fallback"]})
 
-    return Router(model_list=models, fallbacks=fallbacks, num_retries=2, retry_after=2)
+    # With two providers, a rate limit (Groq says "wait 16-49 s") goes straight to the other one; waiting it out
+    # used to add most of a minute to a plan.
+    both = bool(s.groq_api_key and s.gemini_api_key)
+    return Router(model_list=models, fallbacks=fallbacks, num_retries=0 if both else 2, retry_after=2, timeout=CALL_TIMEOUT_S)
 
 
 _router: Router | None = None

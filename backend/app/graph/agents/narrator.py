@@ -31,7 +31,7 @@ async def narrate(plan: TripPlan) -> AiNotes:
     ], AiNotes, temperature=0.4, max_tokens=2000)
     jobs = [notes_job]
     if over_budget(plan):
-        jobs.append(llm.complete_json("reasoner", [
+        jobs.append(llm.complete_json("fast", [
             {"role": "system", "content": prompts.SAVINGS.format(language_rule=rule)},
             {"role": "user", "content": digest},
         ], _Savings, temperature=0.3, max_tokens=600))

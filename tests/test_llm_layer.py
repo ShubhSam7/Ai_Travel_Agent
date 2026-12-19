@@ -233,3 +233,17 @@ def test_refine_endpoint_creates_child_version(tmp_path, monkeypatch):
         assert child["parent"] == slug and child["request"]["budget_inr"] == 20000
         assert seen["parent"] == slug and "stays|m" in seen["prev_results"]
         assert c.get(f"/api/plans/{slug}/chat").json() == []
+
+
+def test_router_shares_load_and_fails_over_at_once():
+    from backend.app.config import Settings
+
+    both = llm.build_router(Settings(_env_file=None, groq_api_key="g", gemini_api_key="m"))
+    model = {m["model_name"]: m["litellm_params"]["model"] for m in both.model_list}
+    assert model["reasoner"].startswith("groq/") and model["fast"].startswith("gemini/")
+    assert {"fast": ["reasoner"]} in both.fallbacks and {"reasoner": ["reasoner-fallback"]} in both.fallbacks
+    assert both.num_retries == 0  # never wait out one provider's rate limit while the other is free
+    for only in ({"groq_api_key": "g", "gemini_api_key": None}, {"groq_api_key": None, "gemini_api_key": "m"}):
+        one = llm.build_router(Settings(_env_file=None, **only))
+        assert {"reasoner", "fast", "chat", "extractor"} <= {m["model_name"] for m in one.model_list}
+        assert one.num_retries == 2

@@ -30,12 +30,12 @@ async def think(config: RunnableConfig, agent: str, thought: str, **extra: Any) 
 
 
 async def judge(agent: str, system: str, user: str, model: type[M], max_tokens: int = 900) -> M | None:
-    """One JSON judgement from the reasoner, or None when AI is off or the call fails (the agent then keeps
+    """One JSON judgement (the subagents run at once, on the "fast" role), or None when AI is off or the call fails (the agent then keeps
     its deterministic result)."""
     if not llm.available():
         return None
     try:
-        return await asyncio.wait_for(llm.complete_json("reasoner", [{"role": "system", "content": system},
+        return await asyncio.wait_for(llm.complete_json("reasoner" if agent == "brain" else "fast", [{"role": "system", "content": system},
                                                                      {"role": "user", "content": user[:6000]}],
                                                         model, temperature=0.2, max_tokens=max_tokens), JUDGE_TIMEOUT_S)
     except TimeoutError:

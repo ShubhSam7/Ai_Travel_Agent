@@ -37,6 +37,7 @@ from .agents.transit import transit
 from .state import TripState
 
 log = logging.getLogger("travel.graph")
+NARRATE_TIMEOUT_S = 30  # the plan is complete without its summary; don't hold it back for a stuck model
 
 
 def _emit(config: RunnableConfig):
@@ -173,7 +174,7 @@ async def narrate_node(state: TripState, config: RunnableConfig) -> dict:
     label = "Writing your trip summary"
     await emit("ai", "running", label, label)
     try:
-        plan.ai = await narrate(plan)
+        plan.ai = await asyncio.wait_for(narrate(plan), NARRATE_TIMEOUT_S)
         await emit("ai", "done", plan.ai.overview[:140] or "Summary ready", label)
     except Exception as e:  # the plan is still good without the AI layer
         log.warning("narrator failed: %s", e)
