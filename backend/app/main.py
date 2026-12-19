@@ -13,11 +13,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from mcp_servers.common import ola
+from mcp_servers.common import ola, photos
 from mcp_servers.common.geocode import geocode, haversine_km
 from mcp_servers.research import logic as research
 
-from . import llm, places, planner, tiles
+from . import gateways, llm, places, planner, tiles
+from . import atlas as atlas_data
 from .config import get_settings
 from .graph.agents import chat as chat_agent
 from .graph.agents import intake as intake_agent
@@ -148,6 +149,37 @@ async def resolve_place(q: str = Query(min_length=2, max_length=120),
                                   "suggestions": await places.suggestions(q)}) from None
     return {"query": q, "name": p.title, "state": p.state, "lat": p.lat, "lon": p.lon,
             "corrected": used if used != q else None}
+
+
+@app.get("/api/places/near")
+async def place_near(lat: float = Query(ge=6, le=38), lon: float = Query(ge=68, le=98)) -> dict:
+    """The town at a location the traveller chose to share ("Use my location"), for the starting city."""
+    if not (hit := await ola.reverse(lat, lon)):
+        raise HTTPException(404, "We couldn't work out your town. Type your city instead.")
+    return hit
+
+
+@app.get("/api/gateways")
+async def gateways_near(place: str = Query(min_length=2, max_length=120)) -> list[dict]:
+    """Big cities near a smaller town where long trips often connect better. Empty for a big city."""
+    try:
+        p, _ = await places.resolve(place)
+    except ValueError:
+        return []
+    return gateways.around(p)
+
+
+@app.get("/api/photos")
+async def place_photo(place: str = Query(min_length=2, max_length=160)) -> dict:
+    """{"photo": {src, title, by, license, page} | null}: a freely licensed photo of the place, with its credit."""
+    return {"photo": await photos.photo(place)}
+
+
+@app.get("/api/plans/{slug}/atlas")
+async def plan_atlas(slug: str) -> dict:
+    """Coordinates and road lines of the routes the plan uses, for the 3D atlas."""
+    plan = _done_plan(slug)
+    return await atlas_data.atlas(plan, ((store.get(slug) or {}).get("extras") or {}).get("origin"))
 
 
 async def _check_places(req: TripRequest) -> None:

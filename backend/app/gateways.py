@@ -69,6 +69,14 @@ def nearest(p: Place, other: Place, limit: int = 2) -> list[Gateway]:
     return [g for _, g in sorted(found, key=lambda x: x[0])[:limit]]
 
 
+def around(p: Place, limit: int = 2) -> list[dict]:
+    """Nearest hubs to a smaller town, for a hint before the destination is known."""
+    km = sorted(((haversine_km(p.lat, p.lon, g.station.lat, g.station.lon), g) for g in all_gateways()), key=lambda x: x[0])
+    if not km or km[0][0] < CITY_KM:
+        return []
+    return [{"city": g.city, "km": round(d * 1.25, -1), "air": bool(g.air)} for d, g in km if REACH_KM[0] <= d <= REACH_KM[1]][:limit]
+
+
 def why_not_direct(a: str, b: str, minutes: list[int], days_a_week: list[int]) -> str | None:
     """The reason to look beyond the direct trains, in a traveller's words; None when they're fine."""
     if not minutes:

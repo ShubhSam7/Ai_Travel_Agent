@@ -41,7 +41,8 @@ CACHE_PATH = Path(os.getenv("CACHE_PATH", Path(__file__).resolve().parents[2] / 
 DAY = 86_400
 
 # Minimum seconds between requests to the same host (public-instance usage policies).
-MIN_INTERVAL = {"nominatim.openstreetmap.org": 1.0, "overpass-api.de": 1.0, "router.project-osrm.org": 0.5}
+MIN_INTERVAL = {"nominatim.openstreetmap.org": 1.0, "overpass-api.de": 1.0, "router.project-osrm.org": 0.5,
+                "commons.wikimedia.org": 0.2, "en.wikipedia.org": 0.2, "en.wikivoyage.org": 0.2}
 _last_call: dict[str, float] = {}
 _locks: dict[str, asyncio.Lock] = {}
 

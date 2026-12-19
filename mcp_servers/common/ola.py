@@ -66,6 +66,18 @@ async def geocode(query: str) -> dict | None:
     return {"name": top.get("name") or query, "lat": loc["lat"], "lon": loc["lng"], "state": state}
 
 
+async def reverse(lat: float, lon: float) -> dict | None:
+    """{name, state} of the town at a point. Rounded to ~1 km first: a town is all we need to know."""
+    at = f"{lat:.2f},{lon:.2f}"
+    data = await _call("GET", "/places/v1/reverse-geocode", {"latlng": at, "language": "en"}, f"ola:reverse:{at}")
+    for r in (data or {}).get("results") or []:
+        part = {t: c.get("long_name") for c in r.get("address_components") or [] for t in c.get("types") or []}
+        town = part.get("locality") or part.get("administrative_area_level_3") or part.get("administrative_area_level_2")
+        if town and part.get("administrative_area_level_1"):
+            return {"name": town, "state": part["administrative_area_level_1"]}
+    return None
+
+
 STATES = {
     "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana",
     "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya",
