@@ -38,6 +38,7 @@ describe("the trip as a timeline", () => {
   });
   it("cuts a note at a sentence, not at a decimal point", () => {
     expect(lead("Walk to the lake (7.5 km). Pack lunch. Then rest.", 40)).toBe("Walk to the lake (7.5 km). Pack lunch.");
+    expect(lead("A winter loop. This one goes on for far too long to fit. Short end.", 30)).toBe("A winter loop.");
   });
   it("suggests changes that make sense for this trip", () => {
     expect(suggestions(plan)).toContain("Take the train on the way home");

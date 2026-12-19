@@ -65,7 +65,12 @@ export function tripNodes(plan: TripPlan, data: AtlasData): TripNode[] {
 /** The first sentences of a text, up to about `max` characters. "7.5 km" is not the end of a sentence. */
 export function lead(text: string | undefined, max = 210): string {
   const parts = (text ?? "").trim().split(/(?<=[.!?])\s+(?=[A-Z₹“"])/);
-  return parts.slice(1).reduce((s, x) => (s.length + x.length + 1 > max ? s : `${s} ${x}`), parts[0] ?? "");
+  let out = parts[0] ?? "";
+  for (const next of parts.slice(1)) {
+    if (out.length + next.length + 1 > max) break; // stop here: a later short sentence would make no sense on its own
+    out += ` ${next}`;
+  }
+  return out;
 }
 
 /** Changes worth suggesting for this trip; each is sent to the trip assistant as it reads. */
