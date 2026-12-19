@@ -139,7 +139,9 @@ async def critic(state: TripState, config: RunnableConfig) -> dict:
     issues = critic_agent.review(plan, state)
     if not revised and critic_agent.needs_revision(issues):
         crit = [i["message"] for i in issues if i["severity"] == "critical"]
-        entry = await think(config, "critic", f"Found {len(crit)} problem(s): {'; '.join(crit[:3])}. Sending it back once.",
+        noun = "problem" if len(crit) == 1 else f"{len(crit)} problems"
+        entry = await think(config, "critic", f"Found {'a ' if len(crit) == 1 else ''}{noun}: {'; '.join(crit[:3])}. "
+                            "Sending it back for one revision.",
                             issues=len(issues), verdict="revise")
         return {"critic_feedback": issues, "reasoning_log": [entry]}
     plan.review = critic_agent.verdict(state.get("critic_feedback") or issues if revised else issues, issues, revised)
@@ -217,10 +219,10 @@ def plan_graph():
 
 
 async def run_plan(req: TripRequest, emit, *, prev_results: dict[str, Any] | None = None, parent: str | None = None,
-                   day_overrides=None) -> tuple[TripPlan, dict[str, Any]]:
+                   day_overrides=None, think=None) -> tuple[TripPlan, dict[str, Any]]:
     state = await plan_graph().ainvoke(
         {"request": req, "prev_results": prev_results or {}, "parent": parent, "day_overrides": day_overrides or [], "results": {}},
-        config={"configurable": {"emit": emit}, "recursion_limit": 50},
+        config={"configurable": {"emit": emit, "think": think}, "recursion_limit": 60},
     )
     extras = dict(state["extras"])
     extras["results"] = dump_results(state.get("results") or {})  # PlanStore keeps this apart, for refine

@@ -13,10 +13,14 @@ from mcp_servers.common.geocode import Place
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "store", PlanStore(tmp_path / "app.db"))
 
-    async def fake_plan_trip(req: TripRequest, emit):
+    async def fake_plan_trip(req: TripRequest, emit, think=None, **_):
         await emit("season", "running", "Checking season")
+        if think:
+            await think({"agent": "brain", "thought": "Quiet hills, slow pace."})
         await asyncio.sleep(0.05)
         await emit("season", "done", "Ideal (9/10)")
+        if think:
+            await think({"agent": "critic", "thought": "All checks pass.", "verdict": "approved"})
         return TripPlan(request=req, destination="Mussoorie, Uttarakhand"), {"dest": {"name": "Mussoorie"}}
 
     monkeypatch.setattr(planner, "plan_trip", fake_plan_trip)
@@ -51,8 +55,12 @@ def test_create_and_fetch_plan(client):
     body = _wait_done(client, slug)
     assert body["status"] == "done"
     assert body["plan"]["destination"] == "Mussoorie, Uttarakhand"
-    assert [e["status"] for e in body["events"]] == ["running", "done"]
-    assert [e["i"] for e in body["events"]] == [0, 1]
+    progress = [e for e in body["events"] if e["step"] != "__thought__"]
+    assert [e["status"] for e in progress] == ["running", "done"]
+    assert [e["i"] for e in body["events"]] == [0, 1, 2, 3]
+    thoughts = [e for e in body["events"] if e["step"] == "__thought__"]
+    assert [(e["type"], e["agent"]) for e in thoughts] == [("agent_thought", "brain"), ("critic_check", "critic")]
+    assert thoughts[1]["verdict"] == "approved" and thoughts[0]["message"] == "Quiet hills, slow pace."
 
 
 def test_events_stream_replays_and_ends(client):
@@ -61,6 +69,7 @@ def test_events_stream_replays_and_ends(client):
     with client.stream("GET", f"/api/plans/{slug}/events") as r:
         text = "".join(r.iter_text())
     assert text.count("event: progress") == 2
+    assert text.count("event: agent_thought") == 1 and text.count("event: critic_check") == 1
     assert text.rstrip().splitlines()[-2] == "event: done"
 
 
@@ -92,3 +101,12 @@ def test_resolve_place_for_live_preview(client):
     assert ok.status_code == 200 and ok.json()["state"] == "Delhi" and "lat" in ok.json()
     missing = client.get("/api/places/resolve", params={"q": "Atlantis"})
     assert missing.status_code == 404 and missing.json()["detail"]["suggestions"] == ["Atlanta Nagar, Kerala"]
+
+
+async def test_live_thought_events_keep_their_kind(tmp_path):
+    store = PlanStore(tmp_path / "app.db")
+    slug = store.create({"origin": "Delhi", "destination": "Goa"})
+    q = store.subscribe(slug)
+    await store.add_event(slug, main.thought_event({"agent": "scout", "thought": "Kheerganga is closed in Feb"}))
+    msg = q.get_nowait()
+    assert msg["type"] == "progress" and msg["kind"] == "agent_thought" and msg["agent"] == "scout"

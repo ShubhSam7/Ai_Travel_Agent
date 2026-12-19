@@ -12,6 +12,7 @@ import { ensureTrip } from "@/shared/lib/myTrips";
 import { usePlan } from "../api/planApi";
 import { seasonTone } from "../model/display";
 import { AiSummary } from "./AiSummary";
+import { CriticNote } from "./CriticNote";
 import { CostBreakdown } from "./CostBreakdown";
 import { DayCard } from "./DayCard";
 import { GroupTrips } from "./GroupTrips";
@@ -141,6 +142,7 @@ export function PlanView({ slug }: { slug: string }) {
       )}
 
       <AiSummary ai={plan.ai} />
+      <CriticNote review={plan.review} />
 
       {plan.warnings.length > 0 && (
         <div className="alert" role="note">

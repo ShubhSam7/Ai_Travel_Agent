@@ -9,12 +9,13 @@ import { MODE_ICON } from "../model/display";
 
 const TONE = { Cheapest: "good", Fastest: "accent", Comfort: "info" } as const;
 
-function RouteCard({ opt, travelers }: { opt: RouteOption; travelers: number }) {
+function RouteCard({ opt, travelers, inPlan }: { opt: RouteOption; travelers: number; inPlan: boolean }) {
   const mins = opt.legs.reduce((s, l) => s + (l.duration_min ?? 0), 0);
   return (
-    <article className="route">
+    <article className={`route${inPlan ? " route--picked" : ""}`}>
       <header className="route__head">
         <Badge tone={TONE[opt.label as keyof typeof TONE] ?? "neutral"}>{opt.label}</Badge>
+        {inPlan && <Badge tone="neutral">In your plan</Badge>}
         <span className="route__modes" aria-label={opt.legs.map((l) => l.mode).join(" then ")}>
           {opt.legs.map((l) => MODE_ICON[l.mode]).join(" → ")}
         </span>
@@ -23,6 +24,7 @@ function RouteCard({ opt, travelers }: { opt: RouteOption; travelers: number }) 
           <span className="muted"> {travelers > 1 ? `for ${travelers}` : ""} · {duration(mins)}</span>
         </span>
       </header>
+      {opt.note && <p className="route__note small">{opt.note}</p>}
       <ol className="legs">
         {opt.legs.map((l, i) => (
           <li key={i} className="leg">
@@ -68,7 +70,11 @@ export function RouteOptions({ legs, travelers }: { legs: TravelLeg[]; travelers
         ))}
       </div>
       {leg.options.length ? (
-        <div className="routes">{leg.options.map((o) => <RouteCard key={o.label} opt={o} travelers={travelers} />)}</div>
+        <div className="routes">
+          {leg.options.map((o, i) => (
+            <RouteCard key={o.label} opt={o} travelers={travelers} inPlan={i === (leg.chosen ?? 0) && leg.options.length > 1} />
+          ))}
+        </div>
       ) : (
         <p className="empty">No train or bus route found automatically. Try a nearby city or check flights.</p>
       )}

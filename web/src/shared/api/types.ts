@@ -44,6 +44,7 @@ export interface RouteOption {
   label: string;
   legs: Leg[];
   group_cost?: CostBand | null;
+  note?: string | null;
 }
 
 export interface Activity {
@@ -66,6 +67,7 @@ export interface Stay {
   price_per_night?: CostBand | null;
   booking_url?: string | null;
   source: string;
+  note?: string | null;
 }
 
 export interface Insight {
@@ -132,6 +134,7 @@ export interface TravelLeg {
   to_name: string;
   date?: string | null;
   options: RouteOption[];
+  chosen?: number;
 }
 
 export interface SeasonVerdict {
@@ -173,6 +176,7 @@ export interface TripPlan {
   origin_metro?: MetroInfo | null;
   ai?: AiNotes | null;
   parent?: string | null;
+  review?: PlanReview | null;
 }
 
 export interface PlaceRef {
@@ -191,6 +195,8 @@ export interface PlanExtras {
 
 export type StepStatus = "running" | "done" | "warn" | "error";
 
+export type AgentName = "brain" | "scout" | "transit" | "stays" | "critic";
+
 export interface ProgressEvent {
   i: number;
   step: string;
@@ -198,6 +204,23 @@ export interface ProgressEvent {
   message: string;
   label?: string;
   t: number;
+  /** Agent reasoning: step "__thought__" with type agent_thought / critic_check. Absent on plain progress. */
+  type?: "progress" | "agent_thought" | "critic_check";
+  agent?: AgentName;
+  verdict?: "revise" | "approved" | "revised";
+}
+
+export interface ReviewIssue {
+  kind: "budget" | "fatigue" | "season" | "geo" | "stay" | string;
+  severity: "critical" | "warning" | string;
+  message: string;
+  fixed: boolean;
+}
+
+export interface PlanReview {
+  status: "approved" | "revised" | string;
+  issues: ReviewIssue[];
+  summary: string;
 }
 
 export interface PlanRecord {

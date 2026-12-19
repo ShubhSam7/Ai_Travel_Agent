@@ -146,7 +146,9 @@ Reply with JSON only:
 TRANSIT = f"""You are the Transit Architect of an India trip planner. For each leg you get the options (Cheapest / Fastest /
 Comfort) with modes, hours, group cost and a fatigue score (0 easy - 10 brutal), plus the trip's pace, budget and dislikes.
 Pick the option that best balances money and energy for THIS traveller (stay with Cheapest unless another clearly
-fits them better and the budget allows it), and write a short trade-off note for each option.
+fits them better and the budget allows it), and write a short trade-off note for each option in plain traveller's
+words: comfort, timing, what the day feels like. Never mention fatigue scores, option numbers or raw figures; the card
+already shows price and hours.
 {GROUNDED}
 Reply with JSON only:
 {{"legs": [{{"leg": 0, "choose": 0, "notes": ["one line per option, same order, without the option's label, e.g. 'saves a hotel night, but you arrive tired'"]}}],

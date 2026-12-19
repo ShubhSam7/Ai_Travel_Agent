@@ -92,12 +92,24 @@ async def _run(slug: str, req: TripRequest, **refine: Any) -> None:
     async def emit(step: str, status: str, message: str, label: str | None = None) -> None:
         await store.add_event(slug, {"step": step, "status": status, "message": message, "label": label or step})
 
+    async def think(entry: dict[str, Any]) -> None:
+        await store.add_event(slug, thought_event(entry))
+
     try:
-        plan, extras = await planner.plan_trip(req, emit, **refine)
+        plan, extras = await planner.plan_trip(req, emit, think=think, **refine)
         await store.finish(slug, plan.model_dump(mode="json"), extras)
     except Exception as e:
         log.exception("plan %s failed", slug)
         await store.finish(slug, None, None, error=str(e)[:300])
+
+
+def thought_event(entry: dict[str, Any]) -> dict[str, Any]:
+    """An agent's reasoning step as a stored event. It keeps the progress fields (step/status/message/label) so
+    older clients that only know progress events can skip it by its step key."""
+    agent = entry.get("agent", "brain")
+    return {"type": "critic_check" if agent == "critic" else "agent_thought", "agent": agent,
+            "step": "__thought__", "status": "done", "message": entry.get("thought", ""), "label": agent,
+            **({"verdict": entry["verdict"]} if entry.get("verdict") else {})}
 
 
 def _start(slug: str, req: TripRequest, **refine: Any) -> None:
@@ -281,7 +293,7 @@ async def plan_events(slug: str, request: Request) -> StreamingResponse:
         try:
             snapshot = store.get(slug)
             for e in snapshot["events"]:
-                yield sse("progress", e)
+                yield sse(e.get("type", "progress"), e)
             if snapshot["status"] != "running":
                 yield sse(snapshot["status"], {"error": snapshot["error"]})
                 return
@@ -296,7 +308,7 @@ async def plan_events(slug: str, request: Request) -> StreamingResponse:
                     if msg["i"] <= last_i:  # already replayed from the snapshot
                         continue
                     last_i = msg["i"]
-                    yield sse("progress", {k: v for k, v in msg.items() if k != "type"})
+                    yield sse(msg.get("kind", "progress"), {k: v for k, v in msg.items() if k not in ("type", "kind")})
                 else:
                     yield sse(msg["type"], {"error": msg.get("error")})
                     return

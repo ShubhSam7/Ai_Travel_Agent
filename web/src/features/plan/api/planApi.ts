@@ -35,10 +35,12 @@ export function usePlan(slug: string) {
         setEvents(r.events);
         if (r.status !== "running") return;
         source = new EventSource(streamUrl(`/api/plans/${slug}/events`));
-        source.addEventListener("progress", (m) => {
+        const onEvent = (m: Event) => {
           const e = JSON.parse((m as MessageEvent).data) as ProgressEvent;
           setEvents((prev) => (prev.some((p) => p.i === e.i) ? prev : [...prev, e]));
-        });
+        };
+        // Technical steps, plus the agents' reasoning (same log, named events).
+        for (const name of ["progress", "agent_thought", "critic_check"]) source.addEventListener(name, onEvent);
         const finish = () => {
           source?.close();
           refresh();

@@ -73,6 +73,7 @@ export function StayList({ stays, picked, links, save }: {
                 })()}
               </div>
               <h3>{s.name}</h3>
+              {s.note && <p className="stay__note small">{s.note}</p>}
               {s.price_per_night && (
                 <p>
                   <strong>{inrRange(s.price_per_night.low_inr, s.price_per_night.high_inr)}</strong>

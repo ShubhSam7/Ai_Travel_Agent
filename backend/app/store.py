@@ -77,7 +77,8 @@ class PlanStore:
         events.append(event)
         self.db.execute("UPDATE plans SET events=? WHERE slug=?", (json.dumps(events), slug))
         self.db.commit()
-        await self._publish(slug, {"type": "progress", **event})
+        # "type" routes the queue message; the event's own type (agent_thought / critic_check) rides as "kind".
+        await self._publish(slug, {**event, "type": "progress", "kind": event.get("type", "progress")})
 
     async def finish(self, slug: str, plan: dict | None, extras: dict | None, error: str | None = None) -> None:
         status = "failed" if error else "done"

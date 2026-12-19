@@ -1,4 +1,4 @@
-import type { ProgressEvent, StepStatus } from "@/shared/api/types";
+import type { AgentName, ProgressEvent, StepStatus } from "@/shared/api/types";
 
 export interface StepState {
   key: string;
@@ -15,6 +15,7 @@ export function stepStates(events: ProgressEvent[]): { steps: StepState[]; total
   const latest: Record<string, ProgressEvent> = {};
   let total = 0;
   for (const e of events) {
+    if (isThought(e)) continue;
     if (e.step === "__meta__") {
       total = Number(e.message) || 0;
       continue;
@@ -29,4 +30,25 @@ export function stepStates(events: ProgressEvent[]): { steps: StepState[]; total
     return { key, label: e.label ?? key, status: e.status, message: e.status === "running" ? undefined : e.message, seconds };
   });
   return { steps, total: Math.max(total, steps.length) };
+}
+
+export const isThought = (e: ProgressEvent) => e.step === "__thought__" || e.type === "agent_thought" || e.type === "critic_check";
+
+export interface Thought {
+  i: number;
+  agent: AgentName;
+  text: string;
+  verdict?: ProgressEvent["verdict"];
+}
+
+export const AGENT_LABEL: Record<AgentName, string> = {
+  brain: "Brain", scout: "Scout", transit: "Transit", stays: "Stays", critic: "Critic",
+};
+
+/** The agents' reasoning, in order. Plans made before the agents existed have none. */
+export function thoughts(events: ProgressEvent[]): Thought[] {
+  return events
+    .filter(isThought)
+    .map((e) => ({ i: e.i, agent: (e.agent ?? (e.label as AgentName) ?? "brain") as AgentName, text: e.message, verdict: e.verdict }))
+    .filter((t) => t.agent in AGENT_LABEL && t.text);
 }

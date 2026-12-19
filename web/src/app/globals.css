@@ -424,6 +424,37 @@ details summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
 .step__label { font-weight: 600; }
 .step__msg { color: var(--faint); font-size: 0.88rem; overflow-wrap: anywhere; }
 .step__time { color: var(--faint); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+
+/* Agent reasoning feed */
+.thoughts { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; gap: 8px; }
+.thought { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: baseline; animation: fadein .35s ease both; }
+.thought--live { grid-template-columns: 76px 1fr; color: var(--faint); }
+.thought--live .spinner { justify-self: center; }
+.thought__text { font-family: var(--serif); font-size: 1.02rem; line-height: 1.45; color: var(--text); }
+.agent { display: inline-flex; justify-content: center; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600;
+  letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); }
+.agent--brain { background: #F6E3D9; border-color: #E9C3AE; color: var(--accent); }
+.agent--scout { background: #E2EEE9; border-color: #BFD8CD; color: var(--good); }
+.agent--transit { background: #E3ECF5; border-color: #C3D5E8; color: var(--blue); }
+.agent--stays { background: #EFE8DC; border-color: #DCCFBA; color: #7A6648; }
+.agent--critic { background: var(--text); border-color: var(--text); color: var(--surface); }
+.timeline__steps { border-top: 1px solid var(--border); padding-top: 8px; }
+.timeline__steps > summary { cursor: pointer; color: var(--muted); font-size: 0.88rem; padding: 4px 0; list-style-position: inside; }
+.timeline__steps[open] > summary { margin-bottom: 6px; }
+@keyframes fadein { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .thought { animation: none; } }
+
+/* Reality Critic note on a finished plan */
+.critic { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 10px 14px; margin: 12px 0; }
+.critic > summary { display: flex; gap: 10px; align-items: center; cursor: pointer; list-style: none; }
+.critic > summary::-webkit-details-marker { display: none; }
+.critic ul { margin: 10px 0 2px; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 0.92rem; }
+.critic li { display: flex; gap: 8px; align-items: baseline; color: var(--text); }
+.critic__kind { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); min-width: 54px; }
+.critic__fixed { color: var(--muted); }
+.critic__tag { color: var(--good); font-weight: 600; }
+.route--picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.route__note, .stay__note { color: var(--muted); font-style: italic; margin: 6px 0 0; }
 .spinner { width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } .progress div { transition: none; } }
