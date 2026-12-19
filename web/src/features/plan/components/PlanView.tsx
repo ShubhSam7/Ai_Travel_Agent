@@ -14,7 +14,7 @@ import { usePlan } from "../api/planApi";
 import { seasonTone } from "../model/display";
 import { AiSummary } from "./AiSummary";
 import { CriticNote } from "./CriticNote";
-import { CostBreakdown } from "./CostBreakdown";
+import { PlanBudget } from "./PlanBudget";
 import { DayCard } from "./DayCard";
 import { GroupTrips } from "./GroupTrips";
 import { MetroBadge } from "./MetroBadge";
@@ -184,7 +184,7 @@ export function PlanView({ slug: initialSlug }: { slug: string }) {
 
       {plan.total_cost && (
         <Section id="budget" title="Budget">
-          <CostBreakdown parts={plan.cost_breakdown} total={plan.total_cost} budget={req.budget_inr} />
+          <PlanBudget slug={slug} plan={plan} legs={legs} />
         </Section>
       )}
 

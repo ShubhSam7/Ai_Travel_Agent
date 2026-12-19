@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RouteOption, TripPlan } from "@/shared/api/types";
-import { breakdown, budgetStatus, chosenOption, perPerson } from "./budget";
+import { breakdown, budgetStatus, chosenIndex, isChanged, perPerson } from "./budget";
 
 const opt = (label: string, low: number, high: number): RouteOption => ({ label, legs: [], group_cost: { low_inr: low, high_inr: high } });
 
@@ -34,9 +34,28 @@ describe("breakdown", () => {
   });
 
   it("ignores a pick that no longer exists and missing categories", () => {
-    expect(chosenOption(plan.legs[1].options, 5)?.label).toBe("Cheapest");
+    expect(chosenIndex(plan.legs[1], 5)).toBe(0);
     const bare = breakdown({ legs: [], cost_breakdown: {} } as unknown as TripPlan);
     expect([bare.low, bare.high]).toEqual([0, 0]);
+  });
+});
+
+describe("the route the plan uses", () => {
+  const flies = { ...plan, legs: [{ ...plan.legs[0], chosen: 1 }, plan.legs[1]] } as TripPlan; // "fly there"
+
+  it("is the default, not the cheapest one", () => {
+    expect(breakdown(flies).categories[0]).toMatchObject({ low: 25000, high: 48000 });
+  });
+
+  it("gives way to a route being tried, and knows the difference", () => {
+    expect(breakdown(flies, { 0: 0 }).categories[0]).toMatchObject({ low: 6400, high: 8500 });
+    expect(isChanged(flies.legs, {})).toBe(false);
+    expect(isChanged(flies.legs, { 0: 1 })).toBe(false);
+    expect(isChanged(flies.legs, { 0: 0 })).toBe(true);
+  });
+
+  it("falls back to the saved transport cost on old plans without group prices", () => {
+    expect(breakdown({ ...plan, legs: [] }).categories[0]).toMatchObject({ low: 6400, high: 8500 });
   });
 });
 

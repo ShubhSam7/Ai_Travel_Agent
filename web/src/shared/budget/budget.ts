@@ -1,6 +1,6 @@
-import type { CostBand, RouteOption, TripPlan } from "@/shared/api/types";
+import type { CostBand, TravelLeg, TripPlan } from "@/shared/api/types";
 
-/** Which option the user picked for each leg (leg index → option index). Missing = the plan's first option. */
+/** Which option the user picked for each leg (leg index → option index). Missing = the route the plan uses. */
 export type LegChoice = Record<number, number>;
 
 export type CategoryKey = "transit" | "stays" | "food" | "local";
@@ -22,26 +22,33 @@ export interface Breakdown {
 const ZERO: CostBand = { low_inr: 0, high_inr: 0 };
 const band = (c?: CostBand | null): CostBand => c ?? ZERO;
 
-/** The option used for a leg: the user's pick if it still exists, else the first (the planner's Cheapest). */
-export function chosenOption(options: RouteOption[], pick: number | undefined): RouteOption | undefined {
-  return options[pick !== undefined && pick >= 0 && pick < options.length ? pick : 0];
+/** Index of the option used for a leg: the user's pick if it still exists, else the plan's own, else the first. */
+export function chosenIndex(leg: Pick<TravelLeg, "options" | "chosen">, pick?: number): number {
+  const ok = (i: number | undefined): i is number => i !== undefined && i >= 0 && i < leg.options.length;
+  return ok(pick) ? pick : ok(leg.chosen) ? leg.chosen : 0;
 }
+
+/** True when the traveller is trying routes other than the plan's. */
+export const isChanged = (legs: TravelLeg[], choice: LegChoice) =>
+  legs.some((leg, i) => chosenIndex(leg, choice[i]) !== chosenIndex(leg));
 
 /**
  * Group costs by category. Transit follows the options picked per leg, so switching a leg from train
  * to flight changes the total; stays, food and local travel come from the plan as computed.
  */
-export function breakdown(plan: TripPlan, choice: LegChoice = {}): Breakdown {
+export function breakdown(plan: Pick<TripPlan, "legs" | "cost_breakdown">, choice: LegChoice = {}): Breakdown {
   const transit = plan.legs.reduce(
     (acc, leg, i) => {
-      const c = band(chosenOption(leg.options, choice[i])?.group_cost);
+      const c = band(leg.options[chosenIndex(leg, choice[i])]?.group_cost);
       return { low_inr: acc.low_inr + c.low_inr, high_inr: acc.high_inr + c.high_inr };
     },
     { ...ZERO },
   );
   const cb = plan.cost_breakdown ?? {};
+  // Plans from before per-group route costs: keep the plan's own transport estimate.
+  const priced = plan.legs.some((l) => l.options.some((o) => o.group_cost));
   const parts: [CategoryKey, string, CostBand][] = [
-    ["transit", "Transit", transit],
+    ["transit", "Transit", priced ? transit : band(cb["Transport"])],
     ["stays", "Stays", band(cb["Stay"])],
     ["food", "Food", band(cb["Food"])],
     ["local", "Activities & local travel", band(cb["Local travel & tickets"])],
