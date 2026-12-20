@@ -12,7 +12,8 @@ import json
 
 from backend.app import llm, prompts
 from backend.app.models import ChatMessage, IntakeQuestion, IntakeResult, TripRequestDraft
-from mcp_servers.common.geocode import candidate_states
+from backend.app.regions import in_words, settle
+from mcp_servers.common.geocode import candidate_states, norm
 
 INTERESTS = {"trekking", "water", "beach", "nature", "sightseeing", "culture", "adventure", "food"}
 
@@ -30,8 +31,39 @@ async def intake(messages: list[ChatMessage], draft: TripRequestDraft | None = N
     # Keep what earlier turns already established; the model only has to send what it learned or changed.
     res.request = TripRequestDraft.model_validate(res.request.merged_into(draft.model_dump(mode="json", exclude_none=True)))
     res.request.interests = [i for i in dict.fromkeys(x.strip().lower() for x in res.request.interests) if i in INTERESTS]
+    finish_brief(res, " ".join(reversed(said)))
     await check(res, today)
     return res
+
+
+def _grounded(quote: str, words: str) -> bool:
+    """Was this really said? Most of the quote's words are in what the traveller typed."""
+    q = quote.lower().split()
+    have = words.lower()
+    return bool(q) and sum(w.strip(".,!?\"'") in have for w in q) >= 0.6 * len(q)
+
+
+def finish_brief(res: IntakeResult, words: str) -> None:
+    """Make the brief trustworthy: a limit backed by a quote the traveller never typed is dropped, the region is held to
+    real states, and everything the draft already knows comes from the draft."""
+    b, r = res.brief, res.request
+    for k, v in list(b.said.items()):
+        if not _grounded(v, words):
+            del b.said[k]
+            if k == "avoid":
+                b.avoid = []
+            elif k == "must_haves":
+                b.must_haves = []
+    b.region = settle(b.region, words)
+    if b.region and "region" not in b.said and not in_words(words) and r.stops:
+        b.region = None  # worked out from the towns ("Jibhi" → Himachal), not asked for
+    # "North East" sent back as a stop is the region again, not a town.
+    r.stops = [s for s in r.stops if not in_words(s.place) and not (b.region and norm(s.place) == norm(b.region.name))]
+    b.named_places, b.open = [s.place for s in r.stops], not r.stops
+    b.people = r.travelers
+    b.days_max = b.days_max or r.days
+    b.days_min = b.days_min or b.days_max
+    r.days = r.days or b.days_max
 
 
 async def check(res: IntakeResult, today: dt.date) -> None:
@@ -57,14 +89,14 @@ async def check(res: IntakeResult, today: dt.date) -> None:
 
     if not r.origin:
         ask("origin", "Where will you start from?")
-    if not r.stops and not r.interests:
+    if not r.stops and not r.interests and not res.brief.region:
         ask("stops", "Where do you want to go? Or tell me what you like (hills, beaches, food…) and I'll suggest.")
     if not r.start_date:
         ask("start_date", "When do you want to start?")
     if not r.days and not r.return_date:
         ask("days", "For how many days?", ["3", "5", "7"])
 
-    required_missing = not r.origin or (not r.stops and not r.interests) or not r.start_date or not (r.days or r.return_date)
-    blocking = {"origin", "start_date", "days", "place"} | (set() if r.interests else {"stops"})  # interests → we can suggest
+    required_missing = not r.origin or (not r.stops and not r.interests and not res.brief.region) or not r.start_date or not (r.days or r.return_date)
+    blocking = {"origin", "start_date", "days", "place"} | (set() if r.interests or res.brief.region else {"stops"})  # interests → we can suggest
     res.ready = not required_missing and not any(q.field in blocking for q in res.questions)
-    res.questions = res.questions[:3]
+    res.questions = sorted(res.questions, key=lambda q: q.field not in blocking)[:3]  # what we can't plan without comes first

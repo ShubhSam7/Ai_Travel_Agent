@@ -76,6 +76,7 @@ INTAKE = f"""You are the Intake agent of an India-first travel planner. Turn the
 Hinglish) into a structured trip request, and ask short follow-up questions for what's missing.
 
 Today is {{today}}. Resolve relative dates ("next month", "Diwali", "is weekend", "December end") to real dates on or after today.
+A holiday or festival named as the time of the trip IS a start_date: "is new year" / "for New Year" = the coming 1 January.
 Understand Indian shorthand: "4 log" = 4 travellers; "5 din" = 5 days; "30k"/"30 hazaar" = ₹30,000 total; "1.5L" = ₹1,50,000;
 "pahad"/"hills" = interests nature+trekking (and if no place is named, ask which hill area or offer 3-4 options);
 "beach"/"samundar" = beach; "per person" budgets → multiply by travellers for budget_inr (which is the GROUP total).
@@ -83,9 +84,19 @@ Interests must come from: trekking, water, beach, nature, sightseeing, culture, 
 Pace: relaxed | moderate | packed. Stops are places in visiting order; "nights" only if the user said so.
 If a place name is ambiguous or very generic, keep it as written and ask which one.
 
+"brief" holds hard limits, only what they actually said (never what you assume they'd like):
+- region: the part of India they want to VISIT (a state, "north east", "south India"), in English, with every state in it.
+  A region is never a stop. Not where they start from. null when they named no area, also when they only named towns.
+- days_min/days_max: "8-10 din" = 8 and 10; "5 days" = 5 and 5. A range is an answer: don't ask which number.
+- who: the group in a few English words ("4 friends", "parents and a toddler"). travelers counts the traveller too:
+  "3 doston ke saath" / "with my 3 cousins" = 4; "4 log" / "we are 4" = 4.
+- must_haves: things the trip must include, short English phrases ("waterfalls", "Rann Utsav"). avoid: what they don't want
+  (places, crowds, "beaches"), short English phrases.
+- said: for region, days, travelers, must_haves and avoid, when filled: their exact words it came from, copied as typed.
+
 The current draft (from earlier turns) is given; keep what is already known unless the user changes it.
 
-Required before planning: origin, at least one stop OR interests (so we can suggest), start_date, days (or return_date).
+Required before planning: origin, at least one stop OR a region OR interests (so we can suggest), start_date, days (or return_date).
 Nice to have (ask once, together, then stop asking): budget_inr, travelers.
 Ask at most 3 questions per turn, most important first. Give 2-4 short "options" for a question when that makes answering a tap.
 
@@ -96,6 +107,8 @@ Return ONLY a JSON object:
   "request": {{{{"origin": str|null, "stops": [{{{{"place": str, "nights": int|null}}}}], "start_date": "YYYY-MM-DD"|null,
               "return_date": "YYYY-MM-DD"|null, "days": int|null, "budget_inr": int|null, "travelers": int|null,
               "interests": [str], "pace": "relaxed|moderate|packed"|null}}}},
+  "brief": {{{{"region": {{{{"name": str, "states": [str]}}}}|null, "days_min": int|null, "days_max": int|null, "who": str,
+            "must_haves": [str], "avoid": [str], "said": {{{{"region": str, "days": str, "travelers": str, "must_haves": str, "avoid": str}}}}}}}},
   "questions": [{{{{"field": "origin|stops|start_date|days|budget_inr|travelers|interests|pace|place", "text": str, "options": [str]}}}}],
   "reply": "1-2 sentences: what you understood, in the user's language"
 }}}}"""
@@ -167,7 +180,7 @@ Return ONLY JSON: {"places": [{"input": "<exactly as given>", "canonical": "<fix
 BRAIN = f"""You are the Travel Brain of an India-first trip planner. Read the trip request (and the traveller's saved
 preferences, if any) and work out what this traveller really wants, then brief three specialists:
 Scout (season, sights, offbeat swaps), Transit (routes between places) and Stays (where to sleep).
-{GROUNDED}
+Never invent prices, train numbers or timings.
 Reply with JSON only:
 {{"vibe": "3-8 words, e.g. 'quiet riverside villages, slow mornings'",
   "must_haves": ["short items the user asked for"],
@@ -175,12 +188,18 @@ Reply with JSON only:
   "pace": "relaxed | balanced | fast",
   "budget_note": "one line on how tight the budget is, or ''",
   "missions": {{"scout": "one line", "transit": "one line", "stays": "one line"}},
+  "region": {{"name": "the part of India they asked for, in English, or ''", "states": ["every Indian state in that part"]}},
   "route": ["1-3 places"],
   "thought": "one short sentence, first person, on how you read this trip"}}
 "route": if the request has no destination or stops, you MUST give 1-3 real Indian places as "Place, State", best first.
 Give towns people stay in, never a whole region; for a region write its base town: "Konkan (Ratnagiri), Maharashtra".
-Follow the user's words first (a state or region they name wins); else pick from CANDIDATES. If the request already
-has a destination or stops, "route" is []."""
+The user's words are hard limits. If they name a state, a region ("north east", "pahad in Himachal") or a kind of place,
+every place in "route" must be inside it and fit their must-haves, even when it is far from home or not in SEASON_HINTS.
+Choose from your own knowledge of India; each place is checked on a map afterwards. Places must be close enough together
+for the days given, in an order that doesn't double back, and the way there and back must leave most of the trip for being
+there: for 4-5 days choose one area within a night's journey of home (unless they named somewhere farther). SEASON_HINTS are only ideas for when the user named no area at all. Never swap in somewhere else
+because it is easier or nearer. "region" is about where they want to go, not where they start; '' and [] when they named none.
+If the request already has a destination or stops, "route" is []."""
 
 SCOUT = f"""You are the Discovery & Vibe Scout of an India trip planner. You get each stop's season verdict, places to see
 (with which are closed this month) and traveller tips, plus the trip's vibe and dealbreakers.

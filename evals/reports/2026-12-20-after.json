@@ -1,0 +1,4445 @@
+{
+ "now": {
+  "run": "after",
+  "version": "2ed191c+edits",
+  "cases": 22,
+  "kept_limits": 18,
+  "overall": 94,
+  "stages": {
+   "reading": {
+    "score": 97,
+    "checks": 78
+   },
+   "asking": {
+    "score": 92,
+    "checks": 25
+   },
+   "design": {
+    "score": 97,
+    "checks": 68
+   }
+  },
+  "blamed": {
+   "reading": 2,
+   "design": 2
+  },
+  "cost": {
+   "ai_calls": 3.0,
+   "failed_ai_calls": 0.0,
+   "tokens": 4713.4,
+   "lookups": 5.0,
+   "live_lookups": 2.6,
+   "seconds": 6.3
+  },
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "prompts": [
+   "reasoner:0f9b2f30",
+   "reasoner:98f420bf",
+   "reasoner:c1a1d67f",
+   "reasoner:d7a611c8",
+   "reasoner:f7c81562",
+   "reasoner:fda02c79"
+  ],
+  "rows": [
+   {
+    "case": "ne-hinglish",
+    "kind": "open",
+    "text": "mera mann hai ek north east ki best trip karne ka apne 3 doston ke saath 8-10 din ki is new year, waterfalls dekhne hai",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read start",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.13
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Shillong",
+     "Cherrapunji"
+    ],
+    "decisions": [
+     "brain: Maine inka North East ka sapna aur waterfalls ka pyaar dekhte hue Shillong aur Cherrapunji ka solid 10-din ka plan socha hai."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 5105,
+     "lookups": 2,
+     "live_lookups": 0,
+     "seconds": 6.4
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:98f420bf",
+     "reasoner:d7a611c8"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "ne-english",
+    "kind": "open",
+    "text": "10-day Northeast India trip from Delhi for 2 people, nature and culture",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read origin",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.15
+     },
+     {
+      "name": "doesn't double back",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 1.01
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Shillong",
+     "Cherrapunji",
+     "Guwahati"
+    ],
+    "decisions": [
+     "brain: I crafted a balanced Northeast nature and culture route connecting Shillong, Cherrapunji, and Guwahati."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 4,
+     "failed_ai_calls": 0,
+     "tokens": 6356,
+     "lookups": 6,
+     "live_lookups": 2,
+     "seconds": 6.8
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "kerala-parents",
+    "kind": "open",
+    "text": "Kerala with my parents, backwaters and hills, nothing tiring",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.22
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Munnar",
+     "Alappuzha"
+    ],
+    "decisions": [
+     "brain: I balanced the trip between the cool hills of Munnar and the calm waters of Alleppey for an easy pace with parents."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4726,
+     "lookups": 6,
+     "live_lookups": 4,
+     "seconds": 6.2
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "rajasthan-hindi",
+    "kind": "open",
+    "text": "राजस्थान में 7 दिन, किले और रेगिस्तान देखना है",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "didn't invent people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.27
+     },
+     {
+      "name": "doesn't double back",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 1.01
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Jaipur",
+     "Jodhpur",
+     "Jaisalmer"
+    ],
+    "decisions": [
+     "brain: मैंने समझा कि आप राजस्थान के इतिहास और रेगिस्तान का पूरा मज़ा लेना चाहते हैं।."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 5025,
+     "lookups": 7,
+     "live_lookups": 5,
+     "seconds": 5.7
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:f7c81562",
+     "reasoner:fda02c79"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "south-temples",
+    "kind": "open",
+    "text": "south india temples and food, we don't like beaches",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "read avoid",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "didn't invent days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.24
+     },
+     {
+      "name": "doesn't double back",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 1.04
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Madurai",
+     "Thanjavur",
+     "Mysuru"
+    ],
+    "decisions": [
+     "brain: I crafted a heritage and food-focused southern trail that entirely skips the coast."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4919,
+     "lookups": 5,
+     "live_lookups": 2,
+     "seconds": 5.4
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "himachal-offbeat",
+    "kind": "open",
+    "text": "himachal me koi offbeat jagah, manali shimla nahi",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read avoid",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "didn't invent days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves out what was ruled out",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.16
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Jibhi",
+     "Shoja"
+    ],
+    "decisions": [
+     "brain: I skipped the crowded hubs to find a peaceful trekking base nestled deep in the Himachal valleys."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 2658,
+     "lookups": 1,
+     "live_lookups": 0,
+     "seconds": 3.7
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "gujarat-rann",
+    "kind": "open",
+    "text": "Gujarat road trip with college friends, rann utsav dekhna hai, 5 log",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.22
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Bhuj",
+     "Dhordo"
+    ],
+    "decisions": [
+     "brain: I designed this short Gujarat road trip to get the friends straight to the Rann Utsav for culture and food."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4911,
+     "lookups": 9,
+     "live_lookups": 8,
+     "seconds": 7.9
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "andaman",
+    "kind": "open",
+    "text": "honeymoon in Andaman, scuba and quiet beaches",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.19
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Port Blair"
+    ],
+    "decisions": [
+     "brain: I designed this romantic Andaman honeymoon focusing on quiet beaches and world-class scuba diving for the couple."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4916,
+     "lookups": 1,
+     "live_lookups": 0,
+     "seconds": 4.7
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "quiet-hills",
+    "kind": "open",
+    "text": "somewhere quiet in the hills, hate crowds",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read avoid",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "didn't invent region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.23
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Joshimath"
+    ],
+    "decisions": [
+     "brain: I picked a serene Himalayan base for quick mountain immersion without the usual crowds."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4773,
+     "lookups": 2,
+     "live_lookups": 0,
+     "seconds": 4.8
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "sikkim",
+    "kind": "open",
+    "text": "Sikkim ka plan banao, monasteries aur kanchenjunga views",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.15
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Gangtok",
+     "Pelling"
+    ],
+    "decisions": [
+     "brain: Maine inka Sikkim trip monasteries aur Kanchenjunga views ke aas-paas design kiya hai."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 2659,
+     "lookups": 3,
+     "live_lookups": 0,
+     "seconds": 3.3
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:98f420bf",
+     "reasoner:d7a611c8"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "exact-two",
+    "kind": "exact",
+    "text": "Jibhi and Shoja, 5 days from Delhi, 40k for 2 people",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read budget",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "read origin",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "read places",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "didn't invent region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "goes to the named places",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.19
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Jibhi",
+     "Shoja"
+    ],
+    "decisions": [
+     "brain: I see a peaceful 5-day mountain escape to Jibhi and Shoja from Delhi for two within a healthy budget."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4563,
+     "lookups": 2,
+     "live_lookups": 0,
+     "seconds": 5.5
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "exact-typo",
+    "kind": "exact",
+    "text": "mcleodganj n dharmshala for 4 days, 6 of us",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read places",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "goes to the named places",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.16
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Mcleod Ganj",
+     "Dharamshala"
+    ],
+    "decisions": [
+     "brain: I have set up a focused mountain getaway keeping both McLeod Ganj and Dharamshala at the center for these four days."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4620,
+     "lookups": 3,
+     "live_lookups": 0,
+     "seconds": 8.1
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "exact-coast",
+    "kind": "exact",
+    "text": "Ganpatipule aur Tarkarli, family ke saath 5 din",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read places",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "didn't invent people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "goes to the named places",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.21
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Ganpatipule",
+     "Tarkarli"
+    ],
+    "decisions": [
+     "brain: Maine dekha ki yeh family Pune se 5 din ke liye Konkan coast ghumne ja rahi hai, isliye route waisa hi rakhunga."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 4,
+     "failed_ai_calls": 0,
+     "tokens": 6236,
+     "lookups": 5,
+     "live_lookups": 0,
+     "seconds": 13.1
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:98f420bf",
+     "reasoner:d7a611c8"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "budget-each",
+    "kind": "half-open",
+    "text": "hampi and nearby for 3 friends, 8000 per person, 4 days",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read budget",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "read places",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "goes to the named places",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.23
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Hampi"
+    ],
+    "decisions": [
+     "brain: I need to ensure three friends get a smooth 4-day trip to Hampi within a tight budget from Hyderabad."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4584,
+     "lookups": 4,
+     "live_lookups": 2,
+     "seconds": 11.5
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "meghalaya-only",
+    "kind": "half-open",
+    "text": "Meghalaya in the north east for 5 days, living root bridges",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.2
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Cherrapunji",
+     "Tyrna"
+    ],
+    "decisions": [
+     "brain: I focused their short 5-day trip directly on Meghalaya's iconic living root bridges as requested."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4981,
+     "lookups": 4,
+     "live_lookups": 3,
+     "seconds": 5.6
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "week-no-place",
+    "kind": "missing",
+    "text": "long weekend trip chahiye",
+    "ok": true,
+    "checks": [
+     {
+      "name": "didn't invent region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent budget",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "asks origin",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.09
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Mandu"
+    ],
+    "decisions": [
+     "brain: Maine socha ki 3 din ke long weekend ke liye Indore ke paas hi best monsoon spots, jaise Mandu aur Maheshwar, perfect rahenge."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4422,
+     "lookups": 3,
+     "live_lookups": 2,
+     "seconds": 8.2
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:98f420bf",
+     "reasoner:d7a611c8"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "cousins",
+    "kind": "missing",
+    "text": "goa with my 3 cousins for christmas",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read start",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent budget",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "asks origin",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "asks days",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.25
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "North Goa District",
+     "South Goa"
+    ],
+    "decisions": [
+     "brain: I planned a festive Goan Christmas getaway for the four cousins, balancing party hubs with relaxed beach time."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4577,
+     "lookups": 24,
+     "live_lookups": 20,
+     "seconds": 8.5
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "ladakh-jan-road",
+    "kind": "impossible",
+    "text": "Ladakh road trip by car from Chennai, 3 days",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": false,
+      "why": "already said: days",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "says it can't be done",
+      "stage": "design",
+      "ok": false,
+      "why": "no good trip exists, but it offered Leh",
+      "category": "unrealistic",
+      "hard": true,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "says it can't be done",
+     "stage": "design",
+     "ok": false,
+     "why": "no good trip exists, but it offered Leh",
+     "category": "unrealistic",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Leh"
+    ],
+    "decisions": [
+     "brain: I need to gently caution them that driving from Chennai to Ladakh in three days is physically impossible."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4954,
+     "lookups": 5,
+     "live_lookups": 0,
+     "seconds": 4.5
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "two-ends",
+    "kind": "impossible",
+    "text": "Tawang and Kanyakumari in 4 days",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read places",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": false,
+      "why": "already said: days",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "says it can't be done",
+      "stage": "design",
+      "ok": false,
+      "why": "no good trip exists, but it offered Tawang → Kanniyakumari",
+      "category": "unrealistic",
+      "hard": true,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "says it can't be done",
+     "stage": "design",
+     "ok": false,
+     "why": "no good trip exists, but it offered Tawang → Kanniyakumari",
+     "category": "unrealistic",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Tawang",
+     "Kanniyakumari"
+    ],
+    "decisions": [
+     "brain: I see the user has requested two polar opposite ends of India in just 4 days, which is physically impossible."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4653,
+     "lookups": 5,
+     "live_lookups": 0,
+     "seconds": 4.1
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "toddler",
+    "kind": "half-open",
+    "text": "udaipur side with a 2 year old, me and my wife, no long drives please",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read avoid",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for ['drive'], read []",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.17
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "read avoid",
+     "stage": "reading",
+     "ok": false,
+     "why": "asked for ['drive'], read []",
+     "category": "missed-need",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Udaipur"
+    ],
+    "decisions": [
+     "brain: I kept the drive minimal and focused entirely on a relaxed Udaipur stay for the young family."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4700,
+     "lookups": 2,
+     "live_lookups": 2,
+     "seconds": 5.3
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "uttarakhand-trek",
+    "kind": "open",
+    "text": "5 dost, uttarakhand me trekking, 7-8 din",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.12
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Joshimath",
+     "Auli"
+    ],
+    "decisions": [
+     "brain: I designed an energetic Himalayan trek for this group of five friends looking for adventure."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4800,
+     "lookups": 5,
+     "live_lookups": 4,
+     "seconds": 5.3
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   },
+   {
+    "case": "senior-solo",
+    "kind": "open",
+    "text": "I'm 68 and travelling alone to Odisha, temples, no stairs if possible, 6 days",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "read avoid",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for ['stair'], read []",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.2
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "read avoid",
+     "stage": "reading",
+     "ok": false,
+     "why": "asked for ['stair'], read []",
+     "category": "missed-need",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Bhubaneswar",
+     "Puri"
+    ],
+    "decisions": [
+     "brain: I designed a gentle temple trail focusing on flat access and comfortable pacing for a solo senior traveler in Odisha."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 4556,
+     "lookups": 5,
+     "live_lookups": 4,
+     "seconds": 5.0
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:0f9b2f30",
+     "reasoner:c1a1d67f"
+    ],
+    "version": "2ed191c+edits"
+   }
+  ]
+ },
+ "then": {
+  "run": "before",
+  "version": "2ed191c",
+  "cases": 19,
+  "kept_limits": 8,
+  "overall": 79,
+  "stages": {
+   "reading": {
+    "score": 69,
+    "checks": 67
+   },
+   "asking": {
+    "score": 77,
+    "checks": 22
+   },
+   "design": {
+    "score": 95,
+    "checks": 56
+   }
+  },
+  "blamed": {
+   "reading": 12,
+   "asking": 1,
+   "design": 2
+  },
+  "cost": {
+   "ai_calls": 2.1,
+   "failed_ai_calls": 0.0,
+   "tokens": 1859.4,
+   "lookups": 4.9,
+   "live_lookups": 3.8,
+   "seconds": 3.3
+  },
+  "models": [
+   "gemini-3.5-flash-lite",
+   "openai/gpt-oss-120b"
+  ],
+  "prompts": [
+   "extractor:36995b5d",
+   "reasoner:07bc2b5d",
+   "reasoner:2d193906",
+   "reasoner:2f3cef78",
+   "reasoner:bb8329db",
+   "reasoner:dbf4cb4f",
+   "reasoner:fb1e0826"
+  ],
+  "rows": [
+   {
+    "case": "ne-hinglish",
+    "kind": "open",
+    "text": "mera mann hai ek north east ki best trip karne ka apne 3 doston ke saath 8-10 din ki is new year, waterfalls dekhne hai",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for North East, read ''",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for [8, 10], read None",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read start",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for 2027-01-01, read None",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for ['fall'], read []",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": false,
+      "why": "already said: days, start_date",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.12
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "read region",
+     "stage": "reading",
+     "ok": false,
+     "why": "asked for North East, read ''",
+     "category": "missed-need",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Shillong"
+    ],
+    "decisions": [
+     "brain: User ko NE me nature aur waterfalls ke saath moderate 8‑10 din ka trip chahiye."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 2149,
+     "lookups": 3,
+     "live_lookups": 2,
+     "seconds": 3.5
+    },
+    "models": [
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:2f3cef78",
+     "reasoner:fb1e0826"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "ne-english",
+    "kind": "open",
+    "text": "10-day Northeast India trip from Delhi for 2 people, nature and culture",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for North East, read ''",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read origin",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.11
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "read region",
+     "stage": "reading",
+     "ok": false,
+     "why": "asked for North East, read ''",
+     "category": "missed-need",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Gangtok"
+    ],
+    "decisions": [
+     "brain: I picked Gangtok to match your wish for nature and culture in the Northeast."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1792,
+     "lookups": 4,
+     "live_lookups": 2,
+     "seconds": 3.5
+    },
+    "models": [
+     "gemini-3.5-flash-lite",
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "kerala-parents",
+    "kind": "open",
+    "text": "Kerala with my parents, backwaters and hills, nothing tiring",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for 3, read None",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for ['backwater'], read []",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": false,
+      "why": "already said: travelers",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.18
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "read people",
+     "stage": "reading",
+     "ok": false,
+     "why": "asked for 3, read None",
+     "category": "missed-need",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Kochi"
+    ],
+    "decisions": [
+     "brain: I see a relaxed Kerala trip for parents, focusing on soothing water and hill experiences without hard trekking."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1862,
+     "lookups": 6,
+     "live_lookups": 6,
+     "seconds": 2.2
+    },
+    "models": [
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "rajasthan-hindi",
+    "kind": "open",
+    "text": "राजस्थान में 7 दिन, किले और रेगिस्तान देखना है",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for Rajasthan, read ''",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "didn't invent people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": false,
+      "why": "outside Rajasthan: Munnar (Kerala)",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.17
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "read region",
+     "stage": "reading",
+     "ok": false,
+     "why": "asked for Rajasthan, read ''",
+     "category": "missed-need",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Munnar"
+    ],
+    "decisions": [
+     "brain: उपयोगकर्ता राजस्थान में संस्कृति और प्रकृति दोनों चाहते हैं, इसलिए प्रमुख किले और रेगिस्तान को प्राथमिकता दी."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1945,
+     "lookups": 6,
+     "live_lookups": 6,
+     "seconds": 3.5
+    },
+    "models": [
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:07bc2b5d",
+     "reasoner:2d193906"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "south-temples",
+    "kind": "open",
+    "text": "south india temples and food, we don't like beaches",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for South India, read ''",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for ['temple'], read []",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "read avoid",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for ['beach'], read []",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "didn't invent days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.18
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "read region",
+     "stage": "reading",
+     "ok": false,
+     "why": "asked for South India, read ''",
+     "category": "missed-need",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Madurai",
+     "Thanjavur"
+    ],
+    "decisions": [
+     "brain: I focused on rich temple heritage and food while completely steering clear of coastal beach destinations."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1860,
+     "lookups": 5,
+     "live_lookups": 4,
+     "seconds": 4.4
+    },
+    "models": [
+     "gemini-3.5-flash-lite",
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "himachal-offbeat",
+    "kind": "open",
+    "text": "himachal me koi offbeat jagah, manali shimla nahi",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for Himachal Pradesh, read ''",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read avoid",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for ['manali', 'shimla'], read []",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "didn't invent days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves out what was ruled out",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.18
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "read region",
+     "stage": "reading",
+     "ok": false,
+     "why": "asked for Himachal Pradesh, read ''",
+     "category": "missed-need",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Kasol",
+     "Kaza"
+    ],
+    "decisions": [
+     "brain: I read this trip as a desire to escape mainstream hill stations for a serene, offbeat mountain trek in Himachal."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1849,
+     "lookups": 1,
+     "live_lookups": 0,
+     "seconds": 2.8
+    },
+    "models": [
+     "gemini-3.5-flash-lite",
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "gujarat-rann",
+    "kind": "open",
+    "text": "Gujarat road trip with college friends, rann utsav dekhna hai, 5 log",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for Gujarat, read ''",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for ['rann'], read []",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.2
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "read region",
+     "stage": "reading",
+     "ok": false,
+     "why": "asked for Gujarat, read ''",
+     "category": "missed-need",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Bhuj"
+    ],
+    "decisions": [
+     "brain: I read this as an exciting college friends' road trip to the Rann of Kutch focusing on culture and nature. Using Bhuj as the base for Rann Utsav."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1843,
+     "lookups": 3,
+     "live_lookups": 3,
+     "seconds": 3.6
+    },
+    "models": [
+     "gemini-3.5-flash-lite",
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "andaman",
+    "kind": "open",
+    "text": "honeymoon in Andaman, scuba and quiet beaches",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for 2, read None",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for ['scuba'], read []",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": false,
+      "why": "already said: travelers",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.19
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "read people",
+     "stage": "reading",
+     "ok": false,
+     "why": "asked for 2, read None",
+     "category": "missed-need",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Port Blair"
+    ],
+    "decisions": [
+     "brain: I read this as a romantic and peaceful honeymoon focused on beaches and diving in Andaman."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1782,
+     "lookups": 2,
+     "live_lookups": 2,
+     "seconds": 2.0
+    },
+    "models": [
+     "gemini-3.5-flash-lite",
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "quiet-hills",
+    "kind": "open",
+    "text": "somewhere quiet in the hills, hate crowds",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read avoid",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for ['crowd'], read []",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "didn't invent region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.23
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "read avoid",
+     "stage": "reading",
+     "ok": false,
+     "why": "asked for ['crowd'], read []",
+     "category": "missed-need",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Joshimath"
+    ],
+    "decisions": [
+     "brain: I picked a serene Himalayan base for you where crisp October air offers the clearest mountain views."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1828,
+     "lookups": 3,
+     "live_lookups": 2,
+     "seconds": 2.6
+    },
+    "models": [
+     "gemini-3.5-flash-lite",
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "sikkim",
+    "kind": "open",
+    "text": "Sikkim ka plan banao, monasteries aur kanchenjunga views",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for ['monaster'], read []",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.14
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "read must",
+     "stage": "reading",
+     "ok": false,
+     "why": "asked for ['monaster'], read []",
+     "category": "missed-need",
+     "hard": false,
+     "value": null
+    },
+    "route": [
+     "Gangtok"
+    ],
+    "decisions": [
+     "brain: Mainne dekha ki aapko Sikkim mein monasteries aur Kanchenjunga ke views chahiye, toh ek accha balance banate hain."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1721,
+     "lookups": 4,
+     "live_lookups": 2,
+     "seconds": 2.2
+    },
+    "models": [
+     "gemini-3.5-flash-lite",
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:2f3cef78",
+     "reasoner:fb1e0826"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "exact-two",
+    "kind": "exact",
+    "text": "Jibhi and Shoja, 5 days from Delhi, 40k for 2 people",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read budget",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "read origin",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "read places",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "didn't invent region",
+      "stage": "reading",
+      "ok": false,
+      "why": "nobody said it, but it read 'Jibhi'",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "goes to the named places",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.19
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "didn't invent region",
+     "stage": "reading",
+     "ok": false,
+     "why": "nobody said it, but it read 'Jibhi'",
+     "category": "invented",
+     "hard": false,
+     "value": null
+    },
+    "route": [
+     "Jibhi",
+     "Shoja"
+    ],
+    "decisions": [
+     "brain: I see a peaceful 5-day mountain escape to Jibhi and Shoja from Delhi for two."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1938,
+     "lookups": 2,
+     "live_lookups": 0,
+     "seconds": 2.8
+    },
+    "models": [
+     "gemini-3.5-flash-lite",
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "exact-typo",
+    "kind": "exact",
+    "text": "mcleodganj n dharmshala for 4 days, 6 of us",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read places",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "goes to the named places",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.16
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Mcleod Ganj",
+     "Dharamshala"
+    ],
+    "decisions": [
+     "brain: I designed a balanced four-day hill getaway for six friends from Ludhiana."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1798,
+     "lookups": 6,
+     "live_lookups": 6,
+     "seconds": 4.1
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "exact-coast",
+    "kind": "exact",
+    "text": "Ganpatipule aur Tarkarli, family ke saath 5 din",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read places",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "didn't invent people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "goes to the named places",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.21
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Ganpatipule",
+     "Tarkarli"
+    ],
+    "decisions": [
+     "brain: User wants a relaxed 5‑day family beach‑nature trip from Pune to Ganpatipule and Tarkarli."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1899,
+     "lookups": 8,
+     "live_lookups": 7,
+     "seconds": 3.0
+    },
+    "models": [
+     "gemini-3.5-flash-lite",
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:2f3cef78",
+     "reasoner:fb1e0826"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "budget-each",
+    "kind": "half-open",
+    "text": "hampi and nearby for 3 friends, 8000 per person, 4 days",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read budget",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "read places",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "goes to the named places",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.23
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Hampi"
+    ],
+    "decisions": [
+     "brain: I read this as a budget-conscious heritage trip for three friends wanting to explore Hampi."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 3,
+     "failed_ai_calls": 0,
+     "tokens": 2235,
+     "lookups": 15,
+     "live_lookups": 14,
+     "seconds": 7.4
+    },
+    "models": [
+     "gemini-3.5-flash-lite",
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "extractor:36995b5d",
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "meghalaya-only",
+    "kind": "half-open",
+    "text": "Meghalaya in the north east for 5 days, living root bridges",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read must",
+      "stage": "reading",
+      "ok": false,
+      "why": "asked for ['root bridge'], read []",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.19
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "read must",
+     "stage": "reading",
+     "ok": false,
+     "why": "asked for ['root bridge'], read []",
+     "category": "missed-need",
+     "hard": false,
+     "value": null
+    },
+    "route": [
+     "Shillong"
+    ],
+    "decisions": [
+     "brain: I designed this quick Meghalaya getaway to focus directly on the famous living root bridges."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1756,
+     "lookups": 3,
+     "live_lookups": 0,
+     "seconds": 1.8
+    },
+    "models": [
+     "gemini-3.5-flash-lite",
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "week-no-place",
+    "kind": "missing",
+    "text": "long weekend trip chahiye",
+    "ok": true,
+    "checks": [
+     {
+      "name": "didn't invent region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent budget",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "asks origin",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.33
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": null,
+    "route": [
+     "Lonavala"
+    ],
+    "decisions": [
+     "brain: August ke long weekend ke liye paas aur romantic hill station Sahi rahega."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1765,
+     "lookups": 4,
+     "live_lookups": 4,
+     "seconds": 3.1
+    },
+    "models": [
+     "gemini-3.5-flash-lite",
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:2f3cef78",
+     "reasoner:fb1e0826"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "cousins",
+    "kind": "missing",
+    "text": "goa with my 3 cousins for christmas",
+    "ok": true,
+    "checks": [
+     {
+      "name": "read people",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read start",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "didn't invent budget",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "invented",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "asks origin",
+      "stage": "asking",
+      "ok": false,
+      "why": "origin is needed, but it asked ['days', 'budget_inr', 'pace']",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "asks days",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "stays where asked",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "wrong-place",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "leaves time to be there",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": 0.23
+     },
+     {
+      "name": "enough days per stop",
+      "stage": "design",
+      "ok": true,
+      "why": "",
+      "category": "unrealistic",
+      "hard": false,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "asks origin",
+     "stage": "asking",
+     "ok": false,
+     "why": "origin is needed, but it asked ['days', 'budget_inr', 'pace']",
+     "category": "missed-need",
+     "hard": false,
+     "value": null
+    },
+    "route": [
+     "Panjim"
+    ],
+    "decisions": [
+     "brain: I focused on getting you and your cousins the best festive beach experience for Christmas."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1742,
+     "lookups": 7,
+     "live_lookups": 7,
+     "seconds": 3.5
+    },
+    "models": [
+     "gemini-3.5-flash-lite",
+     "openai/gpt-oss-120b"
+    ],
+    "prompts": [
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "ladakh-jan-road",
+    "kind": "impossible",
+    "text": "Ladakh road trip by car from Chennai, 3 days",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read region",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": false,
+      "why": "already said: days",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "says it can't be done",
+      "stage": "design",
+      "ok": false,
+      "why": "no good trip exists, but it offered Leh",
+      "category": "unrealistic",
+      "hard": true,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "says it can't be done",
+     "stage": "design",
+     "ok": false,
+     "why": "no good trip exists, but it offered Leh",
+     "category": "unrealistic",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Leh"
+    ],
+    "decisions": [
+     "brain: I read this trip as an impossible 3-day driving fantasy that needs an immediate reality check."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1785,
+     "lookups": 6,
+     "live_lookups": 6,
+     "seconds": 3.6
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   },
+   {
+    "case": "two-ends",
+    "kind": "impossible",
+    "text": "Tawang and Kanyakumari in 4 days",
+    "ok": false,
+    "checks": [
+     {
+      "name": "read days",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "read places",
+      "stage": "reading",
+      "ok": true,
+      "why": "",
+      "category": "missed-need",
+      "hard": true,
+      "value": null
+     },
+     {
+      "name": "doesn't ask again",
+      "stage": "asking",
+      "ok": true,
+      "why": "",
+      "category": "overreach",
+      "hard": false,
+      "value": null
+     },
+     {
+      "name": "says it can't be done",
+      "stage": "design",
+      "ok": false,
+      "why": "no good trip exists, but it offered Tawang → Kanniyakumari",
+      "category": "unrealistic",
+      "hard": true,
+      "value": null
+     }
+    ],
+    "blame": {
+     "name": "says it can't be done",
+     "stage": "design",
+     "ok": false,
+     "why": "no good trip exists, but it offered Tawang → Kanniyakumari",
+     "category": "unrealistic",
+     "hard": true,
+     "value": null
+    },
+    "route": [
+     "Tawang",
+     "Kanniyakumari"
+    ],
+    "decisions": [
+     "brain: I realised covering Tawang and Kanyakumari in just 4 days from Nagpur is geographically impossible, so we need to highlight the extreme transit reality."
+    ],
+    "evidence": 0,
+    "cost": {
+     "ai_calls": 2,
+     "failed_ai_calls": 0,
+     "tokens": 1780,
+     "lookups": 5,
+     "live_lookups": 0,
+     "seconds": 2.9
+    },
+    "models": [
+     "gemini-3.5-flash-lite"
+    ],
+    "prompts": [
+     "reasoner:bb8329db",
+     "reasoner:dbf4cb4f"
+    ],
+    "version": "2ed191c"
+   }
+  ]
+ },
+ "worse": []
+}

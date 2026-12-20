@@ -161,7 +161,7 @@ async def test_intake_merges_draft_and_asks_server_side_questions(monkeypatch):
     assert (r.origin, r.days, r.travelers, r.interests) == ("Lalitpur", 5, 4, ["nature"])
     assert r.start_date is None  # past dates are dropped
     fields = [q.field for q in res.questions]
-    assert fields[0] == "stops" and "start_date" in fields and "place" in fields and not res.ready
+    assert set(fields[:2]) == {"start_date", "place"} and fields[2] == "stops" and not res.ready  # what planning needs comes first
 
 
 async def test_chat_tool_loop_and_proposal(tools, no_llm, monkeypatch):

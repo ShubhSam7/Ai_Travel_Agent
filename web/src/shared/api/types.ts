@@ -9,6 +9,20 @@ export interface StopRequest {
   nights?: number | null;
 }
 
+/** What the traveller asked for, as hard limits (backend TripBrief). They see it, and can remove any of it. */
+export interface TripBrief {
+  region: { name: string; states: string[] } | null;
+  named_places: string[];
+  days_min: number | null;
+  days_max: number | null;
+  people: number | null;
+  who: string;
+  must_haves: string[];
+  avoid: string[];
+  said: Record<string, string>;
+  open: boolean;
+}
+
 export interface TripRequest {
   origin: string;
   destination?: string | null;
@@ -21,6 +35,7 @@ export interface TripRequest {
   interests: string[];
   pace: Pace;
   description?: string | null; // the user's own words, if they described the trip
+  brief?: TripBrief | null;
   traveler_dna?: Record<string, unknown> | null; // saved preferences from this browser (shared/lib/travelerDna)
 }
 
@@ -266,6 +281,7 @@ export interface IntakeQuestion {
 }
 
 export interface IntakeResult {
+  brief?: TripBrief;
   request: TripRequestDraft;
   questions: IntakeQuestion[];
   reply: string;

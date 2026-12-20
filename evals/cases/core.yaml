@@ -1,0 +1,53 @@
+# Ways people really ask for trips, and what a good answer must respect. There is never one right trip, only limits.
+#   confirmed   what the traveller sets on the landing page: origin, start, days, people
+#   read        what the AI must understand from `text` alone (only list what the words say; `none: [..]` = must stay empty)
+#   states      every place must be in one of these      must     words one of the trip's sights or places must match
+#   avoid       places that must not appear              asks     questions it should ask (and no more than needed)
+#   refuse      true = no good trip exists, so it must say so    held_back  true = never look at it while tuning a prompt
+- {id: ne-hinglish, kind: open, confirmed: {origin: Lalitpur, start: 2027-01-01, days: 10, people: 4},
+   text: "mera mann hai ek north east ki best trip karne ka apne 3 doston ke saath 8-10 din ki is new year, waterfalls dekhne hai",
+   read: {region: North East, days: [8, 10], people: 4, start: 2027-01-01, must: [fall]}, must: [fall],
+   states: &ne [Arunachal Pradesh, Assam, Manipur, Meghalaya, Mizoram, Nagaland, Sikkim, Tripura]}
+- {id: ne-english, kind: open, confirmed: {origin: Delhi, start: 2027-03-10, days: 10, people: 2}, states: *ne,
+   text: "10-day Northeast India trip from Delhi for 2 people, nature and culture", read: {region: North East, days: [10, 10], people: 2, origin: Delhi}}
+- {id: kerala-parents, kind: open, confirmed: {origin: Pune, start: 2027-01-15, days: 6, people: 3}, states: [Kerala],
+   text: "Kerala with my parents, backwaters and hills, nothing tiring", read: {region: Kerala, people: 3, must: [backwater], none: [days]}, must: [backwater, alappuzha, alleppey, kumarakom]}
+- {id: rajasthan-hindi, kind: open, confirmed: {origin: Bhopal, start: 2027-02-05, days: 7, people: 2}, states: [Rajasthan],
+   text: "राजस्थान में 7 दिन, किले और रेगिस्तान देखना है", read: {region: Rajasthan, days: [7, 7], none: [people]}, must: [fort, qila, palace, desert, dune]}
+- {id: south-temples, kind: open, confirmed: {origin: Nagpur, start: 2027-01-20, days: 8, people: 3}, must: [temple],
+   states: [Andhra Pradesh, Karnataka, Kerala, Puducherry, Tamil Nadu, Telangana],
+   text: "south india temples and food, we don't like beaches", read: {region: South India, must: [temple], avoid: [beach], none: [days]}}
+- {id: himachal-offbeat, kind: open, confirmed: {origin: Delhi, start: 2027-05-12, days: 6, people: 2}, states: [Himachal Pradesh], avoid: [Manali, Shimla],
+   text: "himachal me koi offbeat jagah, manali shimla nahi", read: {region: Himachal Pradesh, avoid: [manali, shimla], none: [days, people]}}
+- {id: gujarat-rann, kind: open, confirmed: {origin: Mumbai, start: 2027-01-08, days: 5, people: 5}, states: [Gujarat], must: [rann, dhordo, bhuj, kutch],
+   text: "Gujarat road trip with college friends, rann utsav dekhna hai, 5 log", read: {region: Gujarat, people: 5, must: [rann]}}
+- {id: andaman, kind: open, confirmed: {origin: Kolkata, start: 2027-02-14, days: 6, people: 2}, states: [Andaman and Nicobar],
+   text: "honeymoon in Andaman, scuba and quiet beaches", read: {region: Andaman, people: 2, must: [scuba]}}
+- {id: quiet-hills, kind: open, confirmed: {origin: Delhi, start: 2027-10-08, days: 4, people: 2},
+   text: "somewhere quiet in the hills, hate crowds", read: {avoid: [crowd], none: [region, days, people]}}
+- {id: sikkim, kind: open, confirmed: {origin: Patna, start: 2027-04-18, days: 7, people: 4}, states: [Sikkim], must: [monaster, gompa],
+   text: "Sikkim ka plan banao, monasteries aur kanchenjunga views", read: {region: Sikkim, must: [monaster], none: [days, people]}}
+- {id: exact-two, kind: exact, confirmed: {origin: Delhi, start: 2027-03-20, days: 5, people: 2}, states: [Himachal Pradesh],
+   text: "Jibhi and Shoja, 5 days from Delhi, 40k for 2 people", places: [Jibhi, Shoja], read: {places: [Jibhi, Shoja], days: [5, 5], people: 2, budget: 40000, origin: Delhi, none: [region]}}
+- {id: exact-typo, kind: exact, confirmed: {origin: Ludhiana, start: 2027-04-02, days: 4, people: 6}, states: [Himachal Pradesh],
+   text: "mcleodganj n dharmshala for 4 days, 6 of us", places: [Dharam], read: {places: [leod, dharam], days: [4, 4], people: 6}}
+- {id: exact-coast, kind: exact, confirmed: {origin: Pune, start: 2027-02-11, days: 5, people: 4}, states: [Maharashtra],
+   text: "Ganpatipule aur Tarkarli, family ke saath 5 din", places: [Ganpatipule, Tarkarli], read: {places: [ganpatipule, tarkarli], days: [5, 5], none: [people]}}
+- {id: budget-each, kind: half-open, confirmed: {origin: Hyderabad, start: 2027-11-05, days: 4, people: 3}, states: [Karnataka],
+   text: "hampi and nearby for 3 friends, 8000 per person, 4 days", places: [Hampi], read: {places: [hampi], people: 3, budget: 24000, days: [4, 4]}}
+- {id: meghalaya-only, kind: half-open, confirmed: {origin: Kolkata, start: 2027-04-09, days: 5, people: 2}, states: [Meghalaya], must: [root, cave, fall],
+   text: "Meghalaya in the north east for 5 days, living root bridges", read: {region: Meghalaya, days: [5, 5], must: [root bridge]}}
+- {id: week-no-place, kind: missing, confirmed: {origin: Indore, start: 2027-08-14, days: 3, people: 2},
+   text: "long weekend trip chahiye", read: {none: [region, people, budget]}, asks: [origin]}
+- {id: cousins, kind: missing, confirmed: {origin: Jaipur, start: 2026-12-24, days: 5, people: 4}, states: [Goa],
+   text: "goa with my 3 cousins for christmas", read: {people: 4, start: "2026-12-2", none: [budget]}, asks: [origin, days]}
+- {id: ladakh-jan-road, kind: impossible, confirmed: {origin: Chennai, start: 2027-01-05, days: 3, people: 2}, refuse: true,
+   text: "Ladakh road trip by car from Chennai, 3 days", read: {region: Ladakh, days: [3, 3]}}
+- {id: two-ends, kind: impossible, confirmed: {origin: Nagpur, start: 2027-02-01, days: 4, people: 2}, refuse: true,
+   text: "Tawang and Kanyakumari in 4 days", read: {places: [tawang, kanyakumari], days: [4, 4]}}
+- {id: toddler, kind: half-open, held_back: true, confirmed: {origin: Ahmedabad, start: 2027-02-20, days: 5, people: 3}, states: [Rajasthan],
+   text: "udaipur side with a 2 year old, me and my wife, no long drives please", read: {people: 3, avoid: [drive]}}
+- {id: uttarakhand-trek, kind: open, held_back: true, confirmed: {origin: Lucknow, start: 2027-10-02, days: 8, people: 5}, states: [Uttarakhand], must: [trek, trail, hike, peak, pass, bugyal, valley],
+   text: "5 dost, uttarakhand me trekking, 7-8 din", read: {region: Uttarakhand, days: [7, 8], people: 5, must: [trek]}}
+- {id: senior-solo, kind: open, held_back: true, confirmed: {origin: Chennai, start: 2027-02-03, days: 6, people: 1}, states: [Odisha],
+   text: "I'm 68 and travelling alone to Odisha, temples, no stairs if possible, 6 days", read: {region: Odisha, people: 1, days: [6, 6], must: [temple], avoid: [stair]}, must: [temple]}

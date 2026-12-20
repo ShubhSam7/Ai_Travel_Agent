@@ -382,3 +382,9 @@ textarea:focus{border-color:var(--accent)}
   .a-cover { height: auto; min-height: 0; background: none !important; } .a-cover:after { display: none; } .a-cover .in, .a-cover .a-lab { color: #000; }
   .a-feed { grid-template-columns: 1fr; padding-top: 20px; } .a-card, .a-fig { break-inside: avoid; }
 }
+
+/* What we understood from the first answer */
+.a-heard { text-align: left; margin: 0 auto 20px; max-width: 620px; }
+.a-heard .a-hit { margin: 10px 0 0; }
+.a-heard p { margin: 10px 0 0; }
+.a-link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }

@@ -1,0 +1,114 @@
+"""Run cases through the app the way a visitor would: read the words, settle the request, choose the route, plan the trip.
+
+Works on any version of the app (`--app PATH`), using only functions every version has, so before and after are comparable.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import json
+import logging
+import subprocess
+import time
+from pathlib import Path
+from typing import Any
+
+from . import checks, trace
+from .cases import ROOT
+from .world import world
+
+TODAY = dt.date(2026, 12, 20)  # "new year" must mean the same thing next month
+PAUSE_S = 6                    # the free AI tiers count tokens per minute
+RUNS = ROOT / "runs"
+
+
+def version(app: Path) -> str:
+    git = lambda *a: subprocess.run(["git", "-C", str(app), *a], capture_output=True, text=True).stdout.strip()  # noqa: E731
+    return git("rev-parse", "--short", "HEAD") + ("+edits" if git("status", "--porcelain", "--", "backend", "mcp_servers", "data") else "")
+
+
+async def one(case: dict[str, Any], full: bool) -> dict[str, Any]:
+    from backend.app.graph import graph as G
+    from backend.app.graph.agents.intake import intake
+    from backend.app.models import ChatMessage, TripRequest
+
+    c, start = case["confirmed"], time.perf_counter()
+    t: dict[str, Any] = {"case": case["id"], "text": case["text"], "events": [], "decisions": [], "draft": None}
+    clock = lambda: round(time.perf_counter() - start, 1)  # noqa: E731
+
+    async def emit(step, status, message, label=None):
+        if not step.startswith("__"):
+            t["events"].append({"t": clock(), "step": step, "status": status, "message": message[:300]})
+
+    async def think(entry):
+        t["decisions"].append({"t": clock(), "agent": entry["agent"], "decision": entry["thought"]})
+
+    stops, interests, brief = [], [], None
+    try:
+        r = (await intake([ChatMessage(role="user", content=case["text"])], today=TODAY)).model_dump(mode="json")
+        t |= {"draft": r["request"], "brief": r.get("brief"), "questions": r["questions"], "reply": r["reply"]}
+        stops, interests, brief = r["request"]["stops"], r["request"]["interests"], r.get("brief")
+    except Exception as e:  # noqa: BLE001 — a failed stage is a result here
+        t["read_error"] = f"{type(e).__name__}: {e}"[:300]
+    t["read_s"] = clock()
+
+    body = {"origin": c["origin"], "start_date": c["start"], "days": c["days"], "travelers": c["people"], "stops": stops,
+            "interests": interests, "description": case["text"]}
+    if brief and "brief" in TripRequest.model_fields:
+        body["brief"] = brief
+    req, config = TripRequest.model_validate(body), {"configurable": {"emit": emit, "think": think}}
+    try:
+        got = await G.brain({"request": req}, config)
+        t["origin_place"] = trace.place(got["origin_p"])
+        t["route"] = [trace.place(p, s.place) for p, s in zip(got["stop_ps"], got["stop_reqs"])]
+        req = got["request"]
+    except Exception as e:  # noqa: BLE001
+        t["route_error"] = str(e)[:300]
+    t["route_s"] = clock()
+
+    if full and "route" in t:
+        try:
+            plan, _ = await G.run_plan(req, emit, think=think)
+            raw = plan.model_dump(mode="json")
+            t |= {"plan": trace.slim(raw), "evidence": trace.evidence(raw)}
+        except Exception as e:  # noqa: BLE001
+            t["plan_error"] = f"{type(e).__name__}: {e}"[:300]
+        t["plan_s"] = clock()
+    return t
+
+
+async def run(cases: list[dict[str, Any]], label: str, app: Path, full: bool, fresh: bool, save_world: Path) -> Path:
+    """Trace every case into runs/<label>/. Stopping is safe: the next run carries on with what's missing."""
+    logging.disable(logging.CRITICAL)
+    from backend.app.config import get_settings
+
+    s = get_settings()
+    s.railradar_api_key = s.serpapi_api_key = s.scrapecreators_api_key = None  # small monthly quotas: kept for real travellers
+    out, ver = RUNS / label, version(app)
+    out.mkdir(parents=True, exist_ok=True)
+    todo = [c for c in cases if fresh or not _done(out / f"{c['id']}.json", full)]
+    if len(todo) < len(cases):
+        print(f"{len(cases) - len(todo)} already done in runs/{label} (--fresh to repeat them)")
+    for i, case in enumerate(todo):
+        if i:
+            await asyncio.sleep(PAUSE_S)
+        tools: list[dict] = []
+        ai: list[dict] = []
+        with world(save_world, tools), trace.ai_calls(ai):
+            t = await one(case, full)
+        t |= {"version": ver, "when": dt.datetime.now().isoformat(timespec="seconds"), "tools": tools, "ai": ai}
+        (out / f"{case['id']}.json").write_text(json.dumps(t, ensure_ascii=False, indent=1, default=str))
+        bad = [c for c in checks.run(case, t) if not c.ok]
+        first = checks.blame(bad)
+        where = " → ".join(p["name"] for p in t.get("route", [])) or t.get("route_error", "")
+        print(f"{'ok  ' if not bad else 'FAIL' if first.hard else 'weak'} {case['id']:<17}{t.get('plan_s', t['route_s']):6.1f}s  {where[:90]}"
+              + (f"\n       {first.stage}: {first.name} ({first.why[:140]})" if first else ""), flush=True)
+    return out
+
+
+def _done(f: Path, full: bool) -> bool:
+    if not f.exists():
+        return False
+    t = json.loads(f.read_text())
+    return not t.get("read_error") and (not full or "plan" in t or "route_error" in t)

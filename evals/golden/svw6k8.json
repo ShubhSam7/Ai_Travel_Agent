@@ -1,0 +1,673 @@
+{
+ "note": "Trip svw6k8: asked for the North East, got Kerala and Rajasthan",
+ "case": {
+  "id": "ne-hinglish",
+  "kind": "open",
+  "confirmed": {
+   "origin": "Lalitpur",
+   "start": "2027-01-01",
+   "days": 10,
+   "people": 3
+  },
+  "text": "mera mann hai ek north east ki best trip karne ka apne 3 doston ke saath 8-10 din ki is new year, waterfalls dekhne hai",
+  "read": {
+   "region": "North East",
+   "days": [
+    8,
+    10
+   ],
+   "people": 4,
+   "start": "2027-01-01",
+   "must": [
+    "fall"
+   ]
+  },
+  "must": [
+   "fall"
+  ],
+  "states": [
+   "Arunachal Pradesh",
+   "Assam",
+   "Manipur",
+   "Meghalaya",
+   "Mizoram",
+   "Nagaland",
+   "Sikkim",
+   "Tripura"
+  ]
+ },
+ "fails": [
+  "stays where asked",
+  "no silent slow journey",
+  "travel leaves room for the trip",
+  "the dates can work",
+  "includes what they came for",
+  "the Critic notices"
+ ],
+ "blame": "design",
+ "trace": {
+  "case": "ne-hinglish",
+  "origin_place": {
+   "name": "Lalitpur",
+   "state": "Uttar Pradesh",
+   "lat": 24.692,
+   "lon": 78.417
+  },
+  "route": [
+   {
+    "name": "Munnar",
+    "state": "Kerala",
+    "lat": 10.088,
+    "lon": 77.062
+   },
+   {
+    "name": "Udaipur",
+    "state": "Rajasthan",
+    "lat": 24.579,
+    "lon": 73.686
+   }
+  ],
+  "plan": {
+   "request": {
+    "travelers": 3,
+    "days": 10,
+    "budget_inr": null,
+    "start_date": "2027-01-01"
+   },
+   "stops": [
+    {
+     "name": "Munnar, Kerala",
+     "nights": 5,
+     "arrive": "2027-01-01",
+     "lat": 10.08818,
+     "lon": 77.06239,
+     "activities": [
+      "R. A. Headworks",
+      "Carmelagiri Elephant Park",
+      "Mattupetty Dam",
+      "Mathikettan Shola National Park",
+      "Eravikulam National Park",
+      "Cheeky river crossing to Latchmi Estate",
+      "Hydel Park",
+      "Tea paddies",
+      "Tea",
+      "Tea paddies panorama",
+      "Photo Point",
+      "Pothamedu"
+     ]
+    },
+    {
+     "name": "Udaipur, Rajasthan",
+     "nights": 4,
+     "arrive": "2027-01-06",
+     "lat": 24.5787,
+     "lon": 73.6863,
+     "activities": [
+      "Boat ride on Lake Pichola",
+      "Gangaur Ghat",
+      "Ambrai Ghat",
+      "Lake Palace",
+      "Shiv Niwas Palace",
+      "Swaroop Sagar Lake",
+      "Rang Sagar Lake",
+      "Lake Pichola",
+      "Gulab Bagh and Zoo",
+      "Doodh Talai Lake",
+      "Jag Mandir Palace",
+      "Saheliyon-ki-Bari"
+     ]
+    }
+   ],
+   "legs": [
+    {
+     "from_name": "Lalitpur, Uttar Pradesh",
+     "to_name": "Munnar, Kerala",
+     "date": "2027-01-01",
+     "chosen": 0,
+     "options": [
+      {
+       "label": "Cheapest",
+       "legs": [
+        {
+         "mode": "train",
+         "duration_min": 2531,
+         "cost": {
+          "low_inr": 1020,
+          "high_inr": 1330
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 158,
+         "cost": {
+          "low_inr": 130,
+          "high_inr": 190
+         }
+        }
+       ]
+      },
+      {
+       "label": "Fastest",
+       "legs": [
+        {
+         "mode": "train",
+         "duration_min": 157,
+         "cost": {
+          "low_inr": 150,
+          "high_inr": 150
+         }
+        },
+        {
+         "mode": "flight",
+         "duration_min": 420,
+         "cost": {
+          "low_inr": 6820,
+          "high_inr": 13810
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 151,
+         "cost": {
+          "low_inr": 120,
+          "high_inr": 180
+         }
+        }
+       ]
+      },
+      {
+       "label": "Comfort",
+       "legs": [
+        {
+         "mode": "train",
+         "duration_min": 2531,
+         "cost": {
+          "low_inr": 1020,
+          "high_inr": 1330
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 158,
+         "cost": {
+          "low_inr": 130,
+          "high_inr": 190
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "from_name": "Munnar, Kerala",
+     "to_name": "Udaipur, Rajasthan",
+     "date": "2027-01-06",
+     "chosen": 0,
+     "options": [
+      {
+       "label": "Cheapest",
+       "legs": [
+        {
+         "mode": "bus",
+         "duration_min": 190,
+         "cost": {
+          "low_inr": 150,
+          "high_inr": 230
+         }
+        },
+        {
+         "mode": "train",
+         "duration_min": 1875,
+         "cost": {
+          "low_inr": 940,
+          "high_inr": 1220
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 388,
+         "cost": {
+          "low_inr": 310,
+          "high_inr": 470
+         }
+        }
+       ]
+      },
+      {
+       "label": "Fastest",
+       "legs": [
+        {
+         "mode": "bus",
+         "duration_min": 151,
+         "cost": {
+          "low_inr": 120,
+          "high_inr": 180
+         }
+        },
+        {
+         "mode": "flight",
+         "duration_min": 435,
+         "cost": {
+          "low_inr": 7350,
+          "high_inr": 14960
+         }
+        },
+        {
+         "mode": "cab",
+         "duration_min": 33,
+         "cost": {
+          "low_inr": 320,
+          "high_inr": 390
+         }
+        }
+       ]
+      },
+      {
+       "label": "Comfort",
+       "legs": [
+        {
+         "mode": "bus",
+         "duration_min": 190,
+         "cost": {
+          "low_inr": 150,
+          "high_inr": 230
+         }
+        },
+        {
+         "mode": "train",
+         "duration_min": 2070,
+         "cost": {
+          "low_inr": 930,
+          "high_inr": 1210
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 422,
+         "cost": {
+          "low_inr": 340,
+          "high_inr": 510
+         }
+        }
+       ]
+      },
+      {
+       "label": "Via Coimbatore",
+       "legs": [
+        {
+         "mode": "bus",
+         "duration_min": 228,
+         "cost": {
+          "low_inr": 180,
+          "high_inr": 270
+         }
+        },
+        {
+         "mode": "flight",
+         "duration_min": 428,
+         "cost": {
+          "low_inr": 7090,
+          "high_inr": 14390
+         }
+        },
+        {
+         "mode": "cab",
+         "duration_min": 33,
+         "cost": {
+          "low_inr": 320,
+          "high_inr": 390
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "from_name": "Udaipur, Rajasthan",
+     "to_name": "Lalitpur, Uttar Pradesh",
+     "date": "2027-01-10",
+     "chosen": 0,
+     "options": [
+      {
+       "label": "Cheapest",
+       "legs": [
+        {
+         "mode": "train",
+         "duration_min": 865,
+         "cost": {
+          "low_inr": 300,
+          "high_inr": 400
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 307,
+         "cost": {
+          "low_inr": 250,
+          "high_inr": 370
+         }
+        }
+       ]
+      },
+      {
+       "label": "Fastest",
+       "legs": [
+        {
+         "mode": "cab",
+         "duration_min": 627,
+         "cost": {
+          "low_inr": 14380,
+          "high_inr": 17690
+         }
+        }
+       ]
+      },
+      {
+       "label": "Comfort",
+       "legs": [
+        {
+         "mode": "train",
+         "duration_min": 800,
+         "cost": {
+          "low_inr": 300,
+          "high_inr": 390
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 424,
+         "cost": {
+          "low_inr": 340,
+          "high_inr": 510
+         }
+        }
+       ]
+      },
+      {
+       "label": "Via Bhopal",
+       "legs": [
+        {
+         "mode": "bus",
+         "duration_min": 378,
+         "cost": {
+          "low_inr": 300,
+          "high_inr": 450
+         }
+        },
+        {
+         "mode": "flight",
+         "duration_min": 342,
+         "cost": {
+          "low_inr": 3950,
+          "high_inr": 7490
+         }
+        },
+        {
+         "mode": "train",
+         "duration_min": 145,
+         "cost": {
+          "low_inr": 300,
+          "high_inr": 620
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "days": [
+    {
+     "title": "Travel to Munnar",
+     "items": [
+      "Train: Lalitpur (LAR) → Aluva (AWY), dep 18:09 (12511 Rapti Sagar Express)",
+      "Bus: Aluva → Munnar, Kerala"
+     ]
+    },
+    {
+     "title": "R. A. Headworks · Hydel Park",
+     "items": [
+      "Easy start: sleep in after yesterday's journey",
+      "R. A. Headworks (nature, 2.3 km)",
+      "Hydel Park (sightseeing, 2.1 km)"
+     ]
+    },
+    {
+     "title": "Cheeky river crossing to Latchmi Estate · Sunset Deck",
+     "items": [
+      "Cheeky river crossing to Latchmi Estate (sightseeing, 1.9 km)",
+      "Sunset Deck (sightseeing, 3.9 km)",
+      "Tea (sightseeing, 2.8 km)"
+     ]
+    },
+    {
+     "title": "Tea paddies · Tea paddies panorama",
+     "items": [
+      "Tea paddies (sightseeing, 2.8 km)",
+      "Tea paddies panorama (sightseeing, 2.8 km)",
+      "Photo Point (sightseeing, 3.0 km)"
+     ]
+    },
+    {
+     "title": "Honey Tree · Carmelagiri Elephant Park",
+     "items": [
+      "Honey Tree (sightseeing, 3.3 km)",
+      "Carmelagiri Elephant Park (sightseeing, 3.9 km)",
+      "Mattupetty Dam (nature, 7.0 km)"
+     ]
+    },
+    {
+     "title": "Travel to Udaipur",
+     "items": [
+      "Check out",
+      "Bus: Munnar, Kerala → Ernakulam Jn",
+      "Train: Ernakulam Jn (ERS) → Ahmedabad Jn (ADI), dep 12:50 (12997 Tirunelveli - Hapa (Biweekly) SF Express)",
+      "Bus: Ahmedabad Jn → Udaipur, Rajasthan"
+     ]
+    },
+    {
+     "title": "Boat ride on Lake Pichola · Lake Palace",
+     "items": [
+      "Easy start: sleep in after yesterday's journey",
+      "Boat ride on Lake Pichola (water, 0.7 km)",
+      "Lake Palace (nature, 0.7 km)"
+     ]
+    },
+    {
+     "title": "Shiv Niwas Palace · City Palace",
+     "items": [
+      "Shiv Niwas Palace (sightseeing, 0.7 km)",
+      "City Palace (sightseeing, 0.4 km)",
+      "Pipli Ghat (sightseeing, 0.4 km)"
+     ]
+    },
+    {
+     "title": "Lake Pichola · Jag Mandir Palace",
+     "items": [
+      "Lake Pichola (nature, 1.0 km)",
+      "Jag Mandir Palace (sightseeing, 1.5 km)",
+      "Doodh Talai Lake (nature, 1.2 km)"
+     ]
+    },
+    {
+     "title": "Head home",
+     "items": [
+      "Check out",
+      "Train: Udaipur City (UDZ) → Gwalior Jn (GWL), dep 22:20 (12966 Udaipur Gwalior Express)",
+      "Bus: Gwalior Jn → Lalitpur, Uttar Pradesh"
+     ]
+    }
+   ],
+   "total_cost": {
+    "low_inr": 55500,
+    "high_inr": 120630
+   },
+   "review": {
+    "status": "revised",
+    "issues": [
+     {
+      "kind": "fatigue",
+      "severity": "critical",
+      "message": "Day 1: about 44h on the move, then a full day of sights on Day 2",
+      "fixed": true
+     },
+     {
+      "kind": "fatigue",
+      "severity": "critical",
+      "message": "Day 6: about 40h on the move, then a full day of sights on Day 7",
+      "fixed": true
+     },
+     {
+      "kind": "fatigue",
+      "severity": "warning",
+      "message": "The trip home takes about 19h",
+      "fixed": false
+     },
+     {
+      "kind": "geo",
+      "severity": "warning",
+      "message": "Munnar and Udaipur are ~1,650 km apart",
+      "fixed": false
+     },
+     {
+      "kind": "fatigue",
+      "severity": "warning",
+      "message": "Day 1: a 44h journey — consider the faster option or breaking it up",
+      "fixed": false
+     },
+     {
+      "kind": "fatigue",
+      "severity": "warning",
+      "message": "Day 6: a 40h journey — consider the faster option or breaking it up",
+      "fixed": false
+     }
+    ],
+    "summary": "Fixed 2 issues; 4 to keep in mind"
+   },
+   "warnings": [],
+   "overview": "Ye 10‑din ka trip Jan 1 se Jan 10 tak hai, moderate pace ke saath. Jan ka mahina thanda aur suhana hota hai Munnar (13‑22°C) aur Udaipur (10‑23°C) dono ke liye, isliye outdoor activities ka maza double. Lalitpur se Munnar tak train‑bus combo 44h lagta hai, lekin Bhopal ke through flight se 12h mein pahunch sakte hain – agar time tight ho to fast option consider karo. Udaipur wapas aane ke liye bhi train‑bus combo 19‑20h ka hai, cab se 10h ka fast route milta hai. Budget ₹55,500‑120,630 mein transport, stay, food aur local tickets shamil hain.",
+   "amounts": [
+    120,
+    130,
+    145,
+    150,
+    151,
+    157,
+    158,
+    180,
+    190,
+    228,
+    230,
+    250,
+    270,
+    300,
+    307,
+    310,
+    320,
+    340,
+    342,
+    370,
+    378,
+    388,
+    390,
+    400,
+    420,
+    422,
+    424,
+    428,
+    435,
+    450,
+    470,
+    510,
+    550,
+    560,
+    620,
+    627,
+    640,
+    770,
+    800,
+    865,
+    900,
+    930,
+    940,
+    1000,
+    1020,
+    1120,
+    1150,
+    1210,
+    1220,
+    1330,
+    1400,
+    1420,
+    1520,
+    1650,
+    1875,
+    1920,
+    1950,
+    2070,
+    2100,
+    2310,
+    2531,
+    2700,
+    2800,
+    3450,
+    3500,
+    3630,
+    3950,
+    4200,
+    4260,
+    4550,
+    4560,
+    5600,
+    5760,
+    5850,
+    6820,
+    7000,
+    7090,
+    7350,
+    7490,
+    7590,
+    7790,
+    8200,
+    8560,
+    9000,
+    9300,
+    10555,
+    11530,
+    12000,
+    12630,
+    13650,
+    13810,
+    14140,
+    14380,
+    14390,
+    14960,
+    15050,
+    15530,
+    17690,
+    18500,
+    21000,
+    21270,
+    22130,
+    22730,
+    22770,
+    23370,
+    24000,
+    25200,
+    25680,
+    29355,
+    40210,
+    42420,
+    43140,
+    44370,
+    45150,
+    45810,
+    46590,
+    53070,
+    55500,
+    63000,
+    88065,
+    120630
+   ]
+  }
+ }
+}

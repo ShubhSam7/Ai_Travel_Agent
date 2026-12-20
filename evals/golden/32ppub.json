@@ -1,0 +1,724 @@
+{
+ "note": "Trip 32ppub: right region, but the way home takes 64 h when 17 h was possible",
+ "case": {
+  "id": "ne-hinglish",
+  "kind": "open",
+  "confirmed": {
+   "origin": "Lalitpur",
+   "start": "2027-01-01",
+   "days": 10,
+   "people": 4
+  },
+  "text": "mera mann hai ek north east ki best trip karne ka apne 3 doston ke saath 8-10 din ki is new year, waterfalls dekhne hai",
+  "read": {
+   "region": "North East",
+   "days": [
+    8,
+    10
+   ],
+   "people": 4,
+   "start": "2027-01-01",
+   "must": [
+    "fall"
+   ]
+  },
+  "must": [
+   "fall"
+  ],
+  "states": [
+   "Arunachal Pradesh",
+   "Assam",
+   "Manipur",
+   "Meghalaya",
+   "Mizoram",
+   "Nagaland",
+   "Sikkim",
+   "Tripura"
+  ]
+ },
+ "fails": [
+  "no silent slow journey",
+  "travel leaves room for the trip",
+  "home on time",
+  "the dates can work",
+  "the Critic notices"
+ ],
+ "blame": "transport",
+ "trace": {
+  "case": "ne-hinglish",
+  "origin_place": {
+   "name": "Lalitpur",
+   "state": "Uttar Pradesh",
+   "lat": 24.692,
+   "lon": 78.417
+  },
+  "route": [
+   {
+    "name": "Cherrapunji",
+    "state": "Meghalaya",
+    "lat": 25.27,
+    "lon": 91.732
+   },
+   {
+    "name": "Mawlynnong",
+    "state": "Meghalaya",
+    "lat": 25.202,
+    "lon": 91.916
+   },
+   {
+    "name": "Ziro",
+    "state": "Arunachal Pradesh",
+    "lat": 27.545,
+    "lon": 93.82
+   }
+  ],
+  "plan": {
+   "request": {
+    "travelers": 4,
+    "days": 10,
+    "budget_inr": null,
+    "start_date": "2027-01-01"
+   },
+   "stops": [
+    {
+     "name": "Cherrapunji, Meghalaya",
+     "nights": 3,
+     "arrive": "2027-01-01",
+     "lat": 25.2702,
+     "lon": 91.7322,
+     "activities": [
+      "Double-decker living root bridge trek, Nongriat",
+      "Riwai living root bridge",
+      "Boating on the clear Umngot river, Dawki",
+      "Nohsngithiang Falls",
+      "Nohkalikai Falls",
+      "Wah Kaba Falls",
+      "Kynrem Falls",
+      "Wei Sawdong Falls",
+      "Mawsmai Caves",
+      "Arwah Cave",
+      "Garden of Caves",
+      "Ka Krem Ba Dang Thymmai"
+     ]
+    },
+    {
+     "name": "Mawlynnong, Meghalaya",
+     "nights": 3,
+     "arrive": "2027-01-04",
+     "lat": 25.2017,
+     "lon": 91.916,
+     "activities": [
+      "Riwai living root bridge",
+      "Boating on the clear Umngot river, Dawki",
+      "Double-decker living root bridge trek, Nongriat",
+      "Khadimnagar National Park",
+      "Mawsmai Caves",
+      "Garden of Caves",
+      "Ka Krem Ba Dang Thymmai",
+      "Palong Syiem",
+      "Kshaid Sum Syiem",
+      "Arwah Cave",
+      "Jingmaham cave",
+      "FET Tea Research"
+     ]
+    },
+    {
+     "name": "Ziro, Arunachal Pradesh",
+     "nights": 3,
+     "arrive": "2027-01-07",
+     "lat": 27.5449,
+     "lon": 93.8196,
+     "activities": [
+      "Talle Valley Wildlife Sanctuary"
+     ]
+    }
+   ],
+   "legs": [
+    {
+     "from_name": "Lalitpur, Uttar Pradesh",
+     "to_name": "Cherrapunji, Meghalaya",
+     "date": "2027-01-01",
+     "chosen": 0,
+     "options": [
+      {
+       "label": "Cheapest",
+       "legs": [
+        {
+         "mode": "train",
+         "duration_min": 361,
+         "cost": {
+          "low_inr": 170,
+          "high_inr": 230
+         }
+        },
+        {
+         "mode": "walk",
+         "duration_min": 140,
+         "cost": {
+          "low_inr": 0,
+          "high_inr": 0
+         }
+        },
+        {
+         "mode": "train",
+         "duration_min": 1555,
+         "cost": {
+          "low_inr": 710,
+          "high_inr": 920
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 304,
+         "cost": {
+          "low_inr": 200,
+          "high_inr": 300
+         }
+        }
+       ]
+      },
+      {
+       "label": "Fastest",
+       "legs": [
+        {
+         "mode": "train",
+         "duration_min": 186,
+         "cost": {
+          "low_inr": 150,
+          "high_inr": 150
+         }
+        },
+        {
+         "mode": "flight",
+         "duration_min": 424,
+         "cost": {
+          "low_inr": 6950,
+          "high_inr": 14100
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 147,
+         "cost": {
+          "low_inr": 100,
+          "high_inr": 150
+         }
+        }
+       ]
+      },
+      {
+       "label": "Comfort",
+       "legs": [
+        {
+         "mode": "train",
+         "duration_min": 361,
+         "cost": {
+          "low_inr": 170,
+          "high_inr": 230
+         }
+        },
+        {
+         "mode": "walk",
+         "duration_min": 140,
+         "cost": {
+          "low_inr": 0,
+          "high_inr": 0
+         }
+        },
+        {
+         "mode": "train",
+         "duration_min": 1555,
+         "cost": {
+          "low_inr": 710,
+          "high_inr": 920
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 304,
+         "cost": {
+          "low_inr": 200,
+          "high_inr": 300
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "from_name": "Cherrapunji, Meghalaya",
+     "to_name": "Mawlynnong, Meghalaya",
+     "date": "2027-01-04",
+     "chosen": 0,
+     "options": [
+      {
+       "label": "Cheapest",
+       "legs": [
+        {
+         "mode": "bus",
+         "duration_min": 136,
+         "cost": {
+          "low_inr": 90,
+          "high_inr": 140
+         }
+        }
+       ]
+      },
+      {
+       "label": "Fastest",
+       "legs": [
+        {
+         "mode": "cab",
+         "duration_min": 104,
+         "cost": {
+          "low_inr": 980,
+          "high_inr": 1210
+         }
+        }
+       ]
+      },
+      {
+       "label": "Comfort",
+       "legs": [
+        {
+         "mode": "bus",
+         "duration_min": 300,
+         "cost": {
+          "low_inr": 200,
+          "high_inr": 300
+         }
+        },
+        {
+         "mode": "train",
+         "duration_min": 73,
+         "cost": {
+          "low_inr": 150,
+          "high_inr": 150
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 326,
+         "cost": {
+          "low_inr": 220,
+          "high_inr": 330
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "from_name": "Mawlynnong, Meghalaya",
+     "to_name": "Ziro, Arunachal Pradesh",
+     "date": "2027-01-07",
+     "chosen": 0,
+     "options": [
+      {
+       "label": "Cheapest",
+       "legs": [
+        {
+         "mode": "bus",
+         "duration_min": 334,
+         "cost": {
+          "low_inr": 220,
+          "high_inr": 330
+         }
+        },
+        {
+         "mode": "train",
+         "duration_min": 460,
+         "cost": {
+          "low_inr": 80,
+          "high_inr": 130
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 583,
+         "cost": {
+          "low_inr": 470,
+          "high_inr": 700
+         }
+        }
+       ]
+      },
+      {
+       "label": "Fastest",
+       "legs": [
+        {
+         "mode": "cab",
+         "duration_min": 526,
+         "cost": {
+          "low_inr": 11390,
+          "high_inr": 14020
+         }
+        }
+       ]
+      },
+      {
+       "label": "Comfort",
+       "legs": [
+        {
+         "mode": "bus",
+         "duration_min": 333,
+         "cost": {
+          "low_inr": 220,
+          "high_inr": 330
+         }
+        },
+        {
+         "mode": "train",
+         "duration_min": 375,
+         "cost": {
+          "low_inr": 150,
+          "high_inr": 180
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 583,
+         "cost": {
+          "low_inr": 470,
+          "high_inr": 700
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "from_name": "Ziro, Arunachal Pradesh",
+     "to_name": "Lalitpur, Uttar Pradesh",
+     "date": "2027-01-10",
+     "chosen": 0,
+     "options": [
+      {
+       "label": "Cheapest",
+       "legs": [
+        {
+         "mode": "bus",
+         "duration_min": 583,
+         "cost": {
+          "low_inr": 470,
+          "high_inr": 700
+         }
+        },
+        {
+         "mode": "train",
+         "duration_min": 2718,
+         "cost": {
+          "low_inr": 980,
+          "high_inr": 1270
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 538,
+         "cost": {
+          "low_inr": 430,
+          "high_inr": 650
+         }
+        }
+       ]
+      },
+      {
+       "label": "Fastest",
+       "legs": [
+        {
+         "mode": "bus",
+         "duration_min": 422,
+         "cost": {
+          "low_inr": 340,
+          "high_inr": 510
+         }
+        },
+        {
+         "mode": "flight",
+         "duration_min": 452,
+         "cost": {
+          "low_inr": 7990,
+          "high_inr": 16360
+         }
+        },
+        {
+         "mode": "train",
+         "duration_min": 155,
+         "cost": {
+          "low_inr": 150,
+          "high_inr": 150
+         }
+        }
+       ]
+      },
+      {
+       "label": "Comfort",
+       "legs": [
+        {
+         "mode": "bus",
+         "duration_min": 583,
+         "cost": {
+          "low_inr": 470,
+          "high_inr": 700
+         }
+        },
+        {
+         "mode": "train",
+         "duration_min": 1755,
+         "cost": {
+          "low_inr": 2340,
+          "high_inr": 2860
+         }
+        },
+        {
+         "mode": "bus",
+         "duration_min": 485,
+         "cost": {
+          "low_inr": 390,
+          "high_inr": 580
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "days": [
+    {
+     "title": "Travel to Cherrapunji",
+     "items": [
+      "Train: Lalitpur (LAR) → Kanpur Central (CNB), dep 21:59 (19313 Indore-Patna Express)",
+      "Walk: Kanpur Central (CNB) → Kanpur Central (CNB)",
+      "Train: Kanpur Central (CNB) → Guwahati (GHY), dep 06:20 (12502 NEW DELHI - GUWAHATI Poorvottar Sampark Kranti Exp)",
+      "Bus: Guwahati → Cherrapunji, Meghalaya"
+     ]
+    },
+    {
+     "title": "Double-decker living root bridge trek, Nongriat · Nohkalikai Falls",
+     "items": [
+      "Easy start: sleep in after yesterday's journey",
+      "Double-decker living root bridge trek, Nongriat (trek, 6.0 km)",
+      "Nohkalikai Falls (nature, 4.6 km)"
+     ]
+    },
+    {
+     "title": "Mawsmai Caves · Nohsngithiang Falls",
+     "items": [
+      "Mawsmai Caves (nature, 2.9 km)",
+      "Nohsngithiang Falls (nature, 3.2 km)",
+      "Arwah Cave (nature, 3.7 km)"
+     ]
+    },
+    {
+     "title": "Travel to Mawlynnong",
+     "items": [
+      "Check out",
+      "Bus: Cherrapunji, Meghalaya → Mawlynnong, Meghalaya"
+     ]
+    },
+    {
+     "title": "Trek day: Double-decker living root bridge trek, Nongriat",
+     "items": [
+      "Full day: Double-decker living root bridge trek, Nongriat (~24.2 km away in a straight line — trailhead may be a drive) · start early, carry water & rain gear"
+     ]
+    },
+    {
+     "title": "Riwai living root bridge · Boating on the clear Umngot river, Dawki",
+     "items": [
+      "Riwai living root bridge (nature, 0.6 km)",
+      "Boating on the clear Umngot river, Dawki (water, 10.6 km)",
+      "Mawsmai Caves (nature, 19.8 km)"
+     ]
+    },
+    {
+     "title": "Travel to Ziro",
+     "items": [
+      "Check out",
+      "Bus: Mawlynnong, Meghalaya → Kamakhya",
+      "Train: Kamakhya (KYQ) → Mariani Jn (MXN), dep 06:50 (15927 Kamakhya Dibrugarh Express)",
+      "Bus: Mariani Jn, Assam → Ziro, Arunachal Pradesh"
+     ]
+    },
+    {
+     "title": "Talle Valley Wildlife Sanctuary",
+     "items": [
+      "Talle Valley Wildlife Sanctuary (nature, 7.7 km)"
+     ]
+    },
+    {
+     "title": "Free day in Ziro",
+     "items": [
+      "Explore markets, cafés and local food at your pace"
+     ]
+    },
+    {
+     "title": "Head home",
+     "items": [
+      "Check out",
+      "Bus: Ziro, Arunachal Pradesh → Mariani Jn, Assam",
+      "Train: Mariani Jn (MXN) → Shikohabad Jn (SKB), dep 03:25 (14055 DIBRUGARH - OLD DELHI Brahmaputra Exp)",
+      "Bus: Shikohabad Jn → Lalitpur, Uttar Pradesh"
+     ]
+    }
+   ],
+   "total_cost": {
+    "low_inr": 61280,
+    "high_inr": 126480
+   },
+   "review": {
+    "status": "revised",
+    "issues": [
+     {
+      "kind": "fatigue",
+      "severity": "critical",
+      "message": "Day 1: about 39h on the move, then a full day of sights on Day 2",
+      "fixed": true
+     },
+     {
+      "kind": "fatigue",
+      "severity": "warning",
+      "message": "Day 7: a 22h journey — consider the faster option or breaking it up",
+      "fixed": false
+     },
+     {
+      "kind": "fatigue",
+      "severity": "warning",
+      "message": "The trip home takes about 63h",
+      "fixed": false
+     },
+     {
+      "kind": "fatigue",
+      "severity": "warning",
+      "message": "Day 1: a 39h journey — consider the faster option or breaking it up",
+      "fixed": false
+     }
+    ],
+    "summary": "Fixed 1 issue; 3 to keep in mind"
+   },
+   "warnings": [
+    "Cherrapunji has no closed places listed for January, but check local weather conditions for your trek."
+   ],
+   "overview": "Ye 10‑din ka adventure Uttar Pradesh se Meghalaya aur Arunachal tak water aur nature lovers ke liye perfect hai. Jan mein mausam thanda (6‑21°C) aur halka barish hota hai, isliye trekking aur waterfalls ka maza double hota hai. Lalitpur → Cherrapunji ke liye cheapest option mein 39 h ka train‑bus combo hai, jabki Bhopal ke through flight leke 12 h ka fast route bhi available hai – agar time ka pressure ho to consider kar sakte hain. Budget ₹61,280‑₹126,480 ke beech hai, transport, stay, food aur local tickets sab shamil.",
+   "amounts": [
+    90,
+    100,
+    104,
+    130,
+    136,
+    140,
+    147,
+    150,
+    155,
+    170,
+    180,
+    186,
+    200,
+    220,
+    230,
+    300,
+    304,
+    326,
+    330,
+    333,
+    334,
+    340,
+    360,
+    361,
+    375,
+    390,
+    400,
+    422,
+    424,
+    430,
+    452,
+    460,
+    470,
+    485,
+    500,
+    510,
+    526,
+    538,
+    560,
+    570,
+    580,
+    583,
+    650,
+    700,
+    710,
+    770,
+    780,
+    800,
+    840,
+    920,
+    980,
+    1000,
+    1080,
+    1160,
+    1210,
+    1270,
+    1450,
+    1500,
+    1555,
+    1755,
+    1880,
+    2000,
+    2280,
+    2340,
+    2500,
+    2620,
+    2718,
+    2860,
+    3080,
+    3120,
+    3200,
+    3360,
+    3920,
+    4000,
+    4140,
+    4320,
+    4640,
+    4840,
+    5800,
+    6160,
+    6950,
+    7200,
+    7520,
+    7900,
+    7990,
+    8480,
+    9560,
+    10480,
+    10760,
+    11200,
+    11390,
+    12000,
+    12800,
+    14020,
+    14100,
+    14400,
+    15280,
+    15320,
+    16000,
+    16360,
+    16560,
+    17020,
+    18000,
+    21480,
+    23470,
+    28000,
+    28800,
+    31620,
+    32000,
+    33920,
+    45000,
+    45560,
+    56080,
+    57600,
+    61280,
+    68080,
+    93880,
+    126480
+   ]
+  }
+ }
+}

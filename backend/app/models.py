@@ -11,6 +11,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from .regions import Region
+
 
 class Pace(StrEnum):
     relaxed = "relaxed"
@@ -48,6 +50,28 @@ class RoutePref(BaseModel):
     mode: Mode
 
 
+class TripBrief(BaseModel):
+    """What the traveller asked for, as hard limits: read from their words by the Intake agent, shown to them to check,
+    then kept with the trip. Anything they didn't say stays empty; nothing here is a guess."""
+
+    region: Region | None = None       # "North East" + its states; None = they named no area
+    named_places: list[str] = Field(default_factory=list, max_length=8)  # towns they named: go to exactly these
+    days_min: int | None = Field(None, ge=1, le=60)  # "8-10 days" stays a range
+    days_max: int | None = Field(None, ge=1, le=60)
+    people: int | None = Field(None, ge=1, le=50)
+    who: str = Field("", max_length=80)               # "3 friends", "parents and a toddler"
+    must_haves: list[str] = Field(default_factory=list, max_length=8)
+    avoid: list[str] = Field(default_factory=list, max_length=8)
+    said: dict[str, str] = Field(default_factory=dict)  # for each limit, the traveller's own words it came from
+    open: bool = True                  # no towns named: the route is ours to suggest
+
+    @model_validator(mode="after")
+    def _range(self) -> TripBrief:
+        if self.days_min and self.days_max and self.days_min > self.days_max:
+            self.days_min, self.days_max = self.days_max, self.days_min
+        return self
+
+
 class TripRequest(BaseModel):
     """What the Intake agent extracts from the user's free text."""
 
@@ -65,6 +89,7 @@ class TripRequest(BaseModel):
     # Cross-trip preferences kept in the browser (home city, pace, budget style, transit likes, dislikes)
     traveler_dna: dict[str, Any] | None = Field(None, description="Traveller's saved preferences, if any")
     route_prefs: list[RoutePref] = Field(default_factory=list, max_length=6, description="Transport the user asked for")
+    brief: TripBrief | None = Field(None, description="What the traveller asked for, once they have checked it")
 
     @model_validator(mode="after")
     def _fill_days(self) -> TripRequest:
@@ -354,6 +379,7 @@ class IntakeQuestion(BaseModel):
 
 class IntakeResult(BaseModel):
     request: TripRequestDraft = Field(default_factory=TripRequestDraft)
+    brief: TripBrief = Field(default_factory=TripBrief)
     questions: list[IntakeQuestion] = Field(default_factory=list)
     reply: str = ""
     ready: bool = False  # all required fields known → the UI can plan it

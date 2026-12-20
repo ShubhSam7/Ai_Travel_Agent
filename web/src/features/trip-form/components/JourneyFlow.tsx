@@ -14,7 +14,7 @@ import { Icon } from "@/shared/ui/Icon";
 import { Credit } from "@/shared/ui/PlacePhoto";
 import { readTrip } from "../api/intakeApi";
 import { createPlan, gatewaysNear, townAt, type Gateway } from "../api/tripApi";
-import { applyReading, EMPTY_JOURNEY, problem, stopsOf, STYLES, toJourneyRequest, tripLength, type Journey } from "../model/journey";
+import { answerPlace, applyReading, EMPTY_JOURNEY, problem, STYLES, toJourneyRequest, tripLength, understood, type Journey } from "../model/journey";
 import { statusOf, usePlaces } from "../model/usePlaces";
 import { Calendar } from "./Calendar";
 
@@ -33,7 +33,7 @@ interface Unknown { field: "origin" | "stop"; place: string; suggestions: string
 export function JourneyFlow() {
   const router = useRouter();
   const [j, setJ, ready] = useSessionState<Journey>("trip-journey", EMPTY_JOURNEY, (v) => ({ ...EMPTY_JOURNEY, ...v }));
-  const [reading, setReading] = useState(false), [creating, setCreating] = useState(false), [error, setError] = useState<string | null>(null), [unknown, setUnknown] = useState<Unknown[]>([]);
+  const [reading, setReading] = useState(false), [unread, setUnread] = useState(false), [creating, setCreating] = useState(false), [error, setError] = useState<string | null>(null), [unknown, setUnknown] = useState<Unknown[]>([]);
   const [hubs, setHubs] = useState<Gateway[]>([]), [locating, setLocating] = useState<"" | "busy" | string>("");
   const pending = useRef<Promise<unknown>>(Promise.resolve()), latest = useRef(j), first = useRef<HTMLInputElement>(null), top = useRef<HTMLDivElement>(null);
   latest.current = j;
@@ -59,9 +59,10 @@ export function JourneyFlow() {
     const said = words.trim();
     if (!said || said === latest.current.readWords) return;
     setReading(true);
+    setUnread(false);
     pending.current = readTrip([{ role: "user", content: said }], null)
-      .then((r) => setJ((s) => (s.words.trim() === said ? applyReading(s, r.request, said) : s)))
-      .catch(() => { /* the planner reads the words itself */ })
+      .then((r) => setJ((s) => (s.words.trim() === said ? applyReading(s, r.request, said, r.brief ?? null, r.questions) : s)))
+      .catch(() => setUnread(true))
       .finally(() => setReading(false));
   }
 
@@ -69,9 +70,10 @@ export function JourneyFlow() {
     setCreating(true);
     setError(null);
     setUnknown([]);
+    read(latest.current.words); // only if it isn't read yet, e.g. the first try failed
     await pending.current;
     await new Promise((r) => setTimeout(r, 0)); // let the reading above land in `latest`
-    const now = latest.current, missing = problem(now);
+    const now = latest.current, missing = problem(now) ?? (now.readWords === now.words.trim() ? null : "We couldn’t read your trip just now, so we haven’t started: we’d only be guessing. Please try again in a minute.");
     if (missing) { setCreating(false); return setError(missing); }
     try {
       const dna = dnaPayload(), req = { ...toJourneyRequest(now), ...(dna ? { traveler_dna: dna } : {}) };
@@ -103,15 +105,25 @@ export function JourneyFlow() {
       () => setLocating("We couldn’t get your location. Type your city instead."), { timeout: 9000, maximumAge: 600_000 });
   }
 
-  const days = tripLength(j), stops = stopsOf(j), winter = j.from && [12, 1, 2].includes(Number(j.from.slice(5, 7))), rains = j.from && [6, 7, 8, 9].includes(Number(j.from.slice(5, 7)));
-  const heard = j.step > 0 && (reading || stops.length > 0) && (
-    <div className="a-hit ctr" style={{ justifyContent: "center", margin: "0 0 20px" }}>
-      {reading ? <span className="a-sm a-mut"><span className="a-spin" />Reading your trip…</span> : (
-        <><span className="a-sm a-mut">Going to</span>{stops.map((s) => (
-          <button key={s.place} type="button" className="a-chip" aria-label={`Remove ${s.place}`} onClick={() => set({ dropped: [...j.dropped, s.place] })}>{s.place.split(",")[0]} <Icon name="close" size={12} /></button>
-        ))}</>
+  const days = tripLength(j), known = understood(j), winter = j.from && [12, 1, 2].includes(Number(j.from.slice(5, 7))), rains = j.from && [6, 7, 8, 9].includes(Number(j.from.slice(5, 7)));
+  const isRead = j.readWords !== "" && j.readWords === j.words.trim();
+  const heard = (reading || unread || isRead) && (
+    <section className="a-card a-glass a-heard" aria-label="What we understood" aria-live="polite">
+      {reading ? <p className="a-sm a-mut"><span className="a-spin" />Reading your trip…</p> : unread && !isRead ? (
+        <div className="a-hit"><span className="a-sm">We couldn’t read your trip just now.</span><button type="button" className="a-chip" onClick={() => read(j.words)}>Try again</button></div>
+      ) : isRead && (
+        <>
+          <div className="a-h">Here’s what we understood</div>
+          <div className="a-hit">{known.map((u) => (
+            <button key={u.key} type="button" className={`a-chip${u.tone === "avoid" ? " was" : ""}`} aria-label={`Remove: ${u.text}`} onClick={() => setJ(u.without)}>{u.text} <Icon name="close" size={12} /></button>
+          ))}{!known.length && <span className="a-sm a-mut">No place or limits named, so we’ll suggest where to go.</span>}</div>
+          {j.asks.map((q) => (
+            <div key={q.text} className="a-hit"><span className="a-sm">{q.text}</span>{q.options.map((o) => <button key={o} type="button" className="a-chip" onClick={() => setJ((s) => answerPlace(s, q, o))}>{o}</button>)}</div>
+          ))}
+          <p className="a-sm a-fnt">Not right? Remove it here, or <button type="button" className="a-link" onClick={() => go(0)}>say it differently</button>.</p>
+        </>
       )}
-    </div>
+    </section>
   );
   const nav = (ok = true, next?: React.ReactNode) => (
     <div className="a-nav2">
@@ -155,7 +167,7 @@ export function JourneyFlow() {
     </>,
     <>
       <h2>When would you like to go?</h2>
-      <p>{j.draft?.days && !j.to ? `You mentioned ${j.draft.days} days. Pick your first and last day.` : "Pick your first and last day."}</p>
+      <p>{known.some((u) => u.key === "days") ? `You mentioned ${known.find((u) => u.key === "days")!.text}. Pick your first and last day.` : "Pick your first and last day."}</p>
       <Calendar from={j.from} to={j.to} onChange={(from, to) => set({ from, to })} />
       <p className="a-num" style={{ marginTop: 12, fontWeight: 600 }} aria-live="polite">
         {days ? `${niceDate(j.from)} – ${niceDate(j.to)} · ${days} day${days > 1 ? "s" : ""}` : j.from ? `${niceDate(j.from)} – now pick your last day` : "No dates yet"}

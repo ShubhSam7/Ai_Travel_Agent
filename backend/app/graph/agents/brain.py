@@ -13,6 +13,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from backend.app import places, prompts
+from backend.app.regions import Region, settle
 from backend.app.models import TripRequest
 
 from . import critic
@@ -32,12 +33,19 @@ class IntentBrief(BaseModel):
     pace: str = ""
     budget_note: str = ""
     missions: Missions = Field(default_factory=Missions)
+    region: Region | None = None  # where they asked to go; every place of a proposed route must be inside it
     route: list[str] = Field(default_factory=list)
     thought: str = ""
+    understood: bool = True  # False = the AI couldn't read the request, so only the form's fields are known
 
 
 def _dna(req: TripRequest) -> dict[str, Any]:
     return req.traveler_dna or {}
+
+
+def _region(req: TripRequest, read: Region | None) -> Region | None:
+    """Where the trip must stay. A brief the traveller has checked is final: if they removed the region, it's gone."""
+    return req.brief.region if req.brief else settle(read, req.description)
 
 
 def fallback_brief(req: TripRequest) -> IntentBrief:
@@ -48,34 +56,41 @@ def fallback_brief(req: TripRequest) -> IntentBrief:
     if req.budget_inr:
         days = req.days or 3
         budget = f"₹{req.budget_inr // max(req.travelers, 1) // days:,} per person per day"
-    dislikes = [str(d) for d in dna.get("dislikes") or []][:5]
+    asked = req.brief.must_haves if req.brief else []
+    dislikes = [*(req.brief.avoid if req.brief else []), *(str(d) for d in dna.get("dislikes") or [])][:6]
     return IntentBrief(
         vibe=", ".join(req.interests[:3]) or "a balanced first trip",
-        must_haves=[s.place for s in req.stop_list()][:5], dealbreakers=dislikes, pace=pace, budget_note=budget,
+        understood=False, region=_region(req, None),
+        must_haves=[*asked, *(s.place for s in req.stop_list())][:6], dealbreakers=dislikes, pace=pace, budget_note=budget,
         missions=Missions(scout="Check the season and pick the best sights for the interests",
                           transit="Find the cheapest sensible route for each leg",
                           stays="Shortlist clean, well-placed stays within budget"),
     )
 
 
-def request_facts(req: TripRequest, candidates: list[dict] | None = None) -> str:
+def request_facts(req: TripRequest, candidates: list[dict] | None = None, problem: str = "") -> str:
     data: dict[str, Any] = {
         "request": req.model_dump(mode="json", exclude={"traveler_dna"}, exclude_none=True),
         "saved_preferences": _dna(req) or None,
     }
     if candidates:
-        data["CANDIDATES"] = [{"place": f"{c['place']}, {c['state']}", "why": c["reasons"][:2]} for c in candidates]
+        data["SEASON_HINTS"] = [{"place": f"{c['place']}, {c['state']}", "why": c["reasons"][:2]} for c in candidates]
+    if problem:
+        data["FIX_THIS"] = problem
     return json.dumps(data, ensure_ascii=False, default=str)
 
 
-async def read_intent(req: TripRequest, candidates: list[dict] | None = None) -> IntentBrief:
+async def read_intent(req: TripRequest, candidates: list[dict] | None = None, problem: str = "") -> IntentBrief:
     base = fallback_brief(req)
     got = await judge("brain", prompts.BRAIN + "\n" + prompts.language_rule(req.description),
-                      request_facts(req, candidates), IntentBrief, max_tokens=700)
+                      request_facts(req, candidates, problem), IntentBrief, max_tokens=1200)
     if got is None:
         return base
     # Keep the model's reading, but never lose what the form said.
+    if req.brief:
+        got.must_haves = list(dict.fromkeys([*req.brief.must_haves, *got.must_haves]))[:8]
     got.dealbreakers = list(dict.fromkeys([*got.dealbreakers, *base.dealbreakers]))[:6]
+    got.understood, got.region = True, _region(req, got.region)
     got.pace = got.pace or base.pace
     got.vibe = got.vibe or base.vibe
     for k in ("scout", "transit", "stays"):
@@ -85,6 +100,45 @@ async def read_intent(req: TripRequest, candidates: list[dict] | None = None) ->
     room = max(1, min(3, (req.days or 4) // 2))
     got.route = [r for r in got.route if isinstance(r, str) and r.strip()][:room] if not req.stop_list() else []
     return got
+
+
+async def propose_route(req: TripRequest, candidates: list[dict], lookup: places.Lookup) -> tuple[IntentBrief, list[tuple[str, Any]]]:
+    """(the brief, [origin, *stops] placed on the map) for a request that names no stops. Every stop is inside the
+    region asked for: a route that strays is sent back once with the reason, and what still strays is left out.
+    Raises ValueError when nothing is left. The trip is never moved somewhere the traveller didn't ask for."""
+    said = _region(req, None)
+    hints = [c for c in candidates if not said or c["state"] in said.states][:5]
+    problem, best = "", None
+    for _ in range(2):
+        intent = await read_intent(req, hints, problem)
+        home, *placed = await places.resolve_trip([req.origin, *intent.route], lookup)
+        if home[1] is None:
+            raise ValueError(f"Could not find a place called {req.origin!r}")
+        found = [(n, p) for n, p in placed if p]
+        region = intent.region
+        inside = [(n, p) for n, p in found if not region or region.holds(p, n)]
+        if best is None or len(inside) > len(best[1]) - 1:
+            best = (intent, [home, *inside])
+        if not intent.understood or (inside and len(inside) == len(found)):
+            break
+        outside = [p.label for n, p in found if (n, p) not in inside]
+        unknown = [n for n, p in placed if not p]
+        problem = " ".join(filter(None, [
+            f"These are outside {region.name} ({', '.join(region.states)}): {', '.join(outside)}. Use only places inside it." if outside else "",
+            f"These were not found on the map: {', '.join(unknown)}. Use well-known towns." if unknown else "",
+            "" if placed else "You gave no route. Give 1-3 places."]))
+    intent, placed = best
+    if len(placed) > 1:
+        return intent, placed
+    if not intent.understood and (req.description or "").strip():
+        raise ValueError("The trip AI is busy, so I couldn't read your request properly. Please try again in a minute.")
+    if intent.region:
+        raise ValueError(f"I couldn't find a route inside {intent.region.name}. Try naming one or two places you'd like to see there.")
+    top = next(iter(hints), None)  # nothing was asked for, so the best of the season is a fair suggestion
+    if top is None:
+        raise ValueError("I couldn't choose a destination. Try naming a place or a region.")
+    name = f"{top['place']}, {top['state']}"
+    return intent, [placed[0], (name, await lookup(name))]
 
 
 def region_note(stops: list[Any]) -> str:
