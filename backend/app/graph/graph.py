@@ -65,20 +65,10 @@ async def brain(state: TripState, config: RunnableConfig) -> dict:
             brain_agent.read_intent(req), _place_all([req.origin, *(s.place for s in stop_reqs)]))
     else:
         per_pp = req.budget_inr // req.travelers // (req.days or 3) if req.budget_inr else None
-        candidates = planner.suggest_destinations(month, req.interests, per_pp, top=5)
-        intent = await brain_agent.read_intent(req, candidates)
-        home, *placed = await places.resolve_trip([req.origin, *intent.route], geocode)
-        placed = [(n, p) for n, p in placed if p]  # a proposal that can't be placed is just dropped
-        if home[1] is None:
-            raise ValueError(f"Could not find a place called {req.origin!r}")
-        if placed:
-            stop_reqs = [StopRequest(place=n) for n, _ in placed]
-            suggestion = f"Suggested {' → '.join(p.title for _, p in placed)}" + (f" — {intent.vibe}" if intent.vibe else "")
-        else:
-            top = candidates[0]
-            stop_reqs = [StopRequest(place=f"{top['place']}, {top['state']}")]
-            suggestion = f"Suggested {top['name']}" + (f" — {'; '.join(top['reasons'][:2])}" if top["reasons"] else "")
-            placed = [(stop_reqs[0].place, await geocode(stop_reqs[0].place))]
+        candidates = planner.suggest_destinations(month, req.interests, per_pp, top=99)
+        intent, (home, *placed) = await brain_agent.propose_route(req, candidates, geocode)
+        stop_reqs = [StopRequest(place=n) for n, _ in placed]
+        suggestion = f"Suggested {' → '.join(p.title for _, p in placed)}" + (f" — {intent.vibe}" if intent.vibe else "")
     origin_p, stop_ps = home[1], [p for _, p in placed]
     renamed = [s.model_copy(update={"place": n}) for s, (n, _) in zip(stop_reqs, placed)]
     # A proposed route, or a place pinned down better than typed, becomes the trip's own: a later "drop Shoja"
@@ -93,7 +83,7 @@ async def brain(state: TripState, config: RunnableConfig) -> dict:
                         missions=intent.missions.model_dump())
     return {"request": req, "month": month, "stop_reqs": stop_reqs, "nights": nights, "origin_p": origin_p, "stop_ps": stop_ps,
             "suggestion": suggestion, "traveler_dna": req.traveler_dna or {},
-            "intent_brief": intent.model_dump(exclude={"missions", "route", "thought"}),
+            "intent_brief": intent.model_dump(exclude={"missions", "route", "thought", "understood"}),
             "missions": intent.missions.model_dump(), "revision_count": 0, "adjustments": {}, "reasoning_log": [entry]}
 
 

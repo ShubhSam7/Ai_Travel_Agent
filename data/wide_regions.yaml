@@ -1,0 +1,27 @@
+# Parts of India spanning several states, as travellers say them. A trip asked for "in the North East" must stay in
+# these states. (Smaller regions with one base town, like Konkan or Spiti, live in regions.yaml.)
+# aliases are matched as whole words after accents and punctuation are removed.
+North East:
+  aliases: [north east, northeast, north eastern, northeastern, seven sisters, purvottar, poorvottar, uttar purv, पूर्वोत्तर, नॉर्थ ईस्ट]
+  states: [Arunachal Pradesh, Assam, Manipur, Meghalaya, Mizoram, Nagaland, Sikkim, Tripura]
+South India:
+  aliases: [south india, southern india, dakshin bharat, दक्षिण भारत, साउथ इंडिया]
+  states: [Andhra Pradesh, Karnataka, Kerala, Puducherry, Tamil Nadu, Telangana]
+Himalaya:
+  aliases: [himalaya, himalayas, himalayan, हिमालय]
+  states: [Arunachal Pradesh, Himachal Pradesh, Jammu and Kashmir, Ladakh, Sikkim, Uttarakhand, West Bengal]
+Western Ghats:
+  aliases: [western ghats, sahyadri, sahyadris]
+  states: [Goa, Gujarat, Karnataka, Kerala, Maharashtra, Tamil Nadu]
+Western India:
+  aliases: [west india, western india]
+  states: [Goa, Gujarat, Maharashtra, Rajasthan]
+Central India:
+  aliases: [central india, madhya bharat]
+  states: [Chhattisgarh, Madhya Pradesh]
+Eastern India:
+  aliases: [east india, eastern india]
+  states: [Bihar, Jharkhand, Odisha, West Bengal]
+North India:
+  aliases: [north india, northern india, uttar bharat]
+  states: [Chandigarh, Delhi, Haryana, Himachal Pradesh, Jammu and Kashmir, Ladakh, Punjab, Rajasthan, Uttar Pradesh, Uttarakhand]

@@ -1,0 +1,22 @@
+# Real ways people ask for trips, and what a good answer must respect. Run: uv run python scripts/eval_trips.py
+# states: every place must be in one of these. places: each must appear. fail: true = it should say no, not invent a trip.
+- {id: ne-hinglish, origin: Lalitpur, start: 2027-01-01, days: 10, people: 4, wide: North East,
+   text: "mera mann hai ek north east ki best trip karne ka apne 3 doston ke saath 8-10 din ki is new year · Wishes: waterfalls, nature scenery"}
+- {id: ne-english, origin: Delhi, start: 2027-03-10, days: 10, people: 2, wide: North East,
+   text: "10-day Northeast India trip from Delhi for 2 people, nature and culture"}
+- {id: kerala-family, origin: Pune, start: 2027-01-15, days: 6, people: 4, states: [Kerala],
+   text: "Kerala with my parents, backwaters and hills, nothing tiring"}
+- {id: rajasthan-hindi, origin: Bhopal, start: 2027-02-05, days: 7, people: 2, states: [Rajasthan],
+   text: "राजस्थान में 7 दिन, किले और रेगिस्तान देखना है"}
+- {id: south-temples, origin: Nagpur, start: 2027-01-20, days: 8, people: 3, wide: South India,
+   text: "south india temples and food, we don't like beaches"}
+- {id: himachal-offbeat, origin: Delhi, start: 2027-05-12, days: 6, people: 2, states: [Himachal Pradesh],
+   text: "himachal me koi offbeat jagah, manali shimla nahi", avoid: [Manali, Shimla]}
+- {id: gujarat, origin: Mumbai, start: 2027-01-08, days: 5, people: 5, states: [Gujarat],
+   text: "Gujarat road trip with college friends, rann utsav dekhna hai"}
+- {id: andaman, origin: Kolkata, start: 2027-02-14, days: 6, people: 2, states: [Andaman and Nicobar],
+   text: "honeymoon in Andaman, scuba and quiet beaches"}
+- {id: quiet-hills, origin: Delhi, start: 2027-10-08, days: 4, people: 2,
+   text: "somewhere quiet in the hills, hate crowds"}
+- {id: sikkim-only, origin: Patna, start: 2027-04-18, days: 7, people: 4, states: [Sikkim],
+   text: "Sikkim ka plan banao, monasteries aur kanchenjunga views"}
