@@ -12,6 +12,7 @@ and turns change requests into a patch (RefinePatch) that the API applies right 
 from __future__ import annotations
 
 import json
+import re
 import logging
 from collections.abc import AsyncIterator
 from typing import Any
@@ -61,6 +62,26 @@ LABELS = {"plan_section": "Reading the plan", "weather_forecast": "Checking the 
           "propose_change": "Preparing the change", "remember_preference": "Saving your preference"}
 
 
+CLAIMS = re.compile(r"\b(i'?ve|i have|i'?ll|now (has|goes|takes|includes|uses)|updated|changed|replaced|switched|swapped|removed|added|"
+                    r"kar diya|badal diya|hata diya|jod diya)\b", re.I)
+CHANGE = re.compile(r"\b(change|make|add|drop|remove|replace|swap|instead|via|then|extend|shorten|cheaper|skip|switch|move|"
+                    r"train|cab|taxi|flight|fly|bus|kar ?do|karo|hata|hatao|badal|badlo|jodo|chahiye|daal|dalo)\b", re.I)
+QUESTION = re.compile(r"\?\s*$|^\s*(what|why|how|when|where|which|who|is|are|can|could|should|do|does|kya|kyu|kaise|kab|kaun|kitna)\b", re.I)
+
+
+def claims_change(reply: str) -> bool:
+    return bool(CLAIMS.search(reply or ""))
+
+
+def asks_change(user: str) -> bool:
+    return bool(CHANGE.search(user)) and not QUESTION.search(user)
+
+
+def is_empty(p: Any) -> bool:
+    asked = {k: v for k, v in p.request_changes.model_dump(exclude_none=True).items() if v not in ([], "")}
+    return not (asked or p.remove_stops or p.route_prefs or p.day_overrides)
+
+
 async def run_tool(plan: TripPlan, name: str, args: dict[str, Any]) -> str:
     if name == "plan_section":
         return section(plan, str(args.get("name", "")))
@@ -104,7 +125,22 @@ async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str, no
             else:
                 message, calls = ev["message"], ev["tool_calls"]
         if not calls:
-            done = {"type": "done", "content": message.get("content", "")}
+            content = message.get("content", "")
+            if proposal is None and (claims_change(content) or asks_change(user)):
+                # The model answered as if the plan had changed (or ignored a change request) without calling
+                # propose_change. Words don't change a trip: make the change properly, or say plainly that we didn't.
+                try:
+                    patch = await make_patch(plan, user, said=user)
+                except Exception as e:  # noqa: BLE001
+                    log.warning("fallback patch failed: %s", e)
+                    patch = None
+                if patch is not None and not is_empty(patch):
+                    proposal = patch.model_dump(mode="json")
+                    yield {"type": "proposal", "patch": proposal}
+                    content = f"{patch.summary.rstrip('. ')}. Planning the new version now."
+                elif claims_change(content):
+                    content = "I haven't changed the plan: I couldn't turn that into a change. Could you say it another way?"
+            done = {"type": "done", "content": content}
             if proposal:
                 done["proposal"] = proposal
             yield done

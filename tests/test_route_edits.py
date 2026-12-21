@@ -8,6 +8,7 @@ from backend.app.graph.agents import refine
 from backend.app.graph.agents.transit import apply_prefs
 from backend.app.models import CostBand, DayPlan, Leg, Mode, RefinePatch, RoutePref, RouteOption, TripRequestDraft
 from mcp_servers.common.geocode import Place
+from tests.test_llm_layer import REQ, no_llm, recorder, tools  # noqa: F401
 
 LAL, DEL, SAN = (Place("Lalitpur", 24.69, 78.41, "Uttar Pradesh", "IN"), Place("Delhi", 28.6, 77.2, "Delhi", "IN"),
                  Place("Sangla", 31.43, 78.27, "Himachal Pradesh", "IN"))
@@ -65,3 +66,35 @@ def test_an_edit_changes_only_what_was_asked():
     assert [d.day for d in out.day_overrides] == [2]
     kept = refine.only_what_was_asked(RefinePatch(summary="x", request_changes=TripRequestDraft(budget_inr=30000)), Plan, "keep it under 30k")
     assert kept.request_changes.budget_inr == 30000
+
+
+async def test_a_change_happens_even_when_the_chat_forgets_to_make_it(tools, no_llm, monkeypatch):  # noqa: F811
+    """Live on z7n2h2: the chat said "your itinerary now has a Lalitpur → Delhi train" and called nothing."""
+    from backend.app import llm
+    from backend.app.graph.agents import chat
+
+    async def talk(*a, **k):
+        yield {"type": "message", "message": {"role": "assistant", "content": "Got it, your itinerary now has a train to Delhi."}, "tool_calls": []}
+
+    async def patch(plan, words, said=None):
+        return RefinePatch(summary="Train to Delhi, then a cab to Sangla", route_prefs=[RoutePref(leg="outbound", mode=Mode.train, via="Delhi", then=Mode.cab)])
+    monkeypatch.setattr(llm, "stream", talk)
+    monkeypatch.setattr(chat, "make_patch", patch)
+    plan, _ = await planner.plan_trip(REQ, recorder()[1])
+    evs = [e async for e in chat.chat_turn(plan, [], "lalitpur to delhi train and then from delhi cab to sangla", "")]
+    assert [e["type"] for e in evs] == ["proposal", "done"] and evs[0]["patch"]["route_prefs"][0]["via"] == "Delhi"
+    assert evs[1]["content"].startswith("Train to Delhi, then a cab to Sangla. Planning")
+
+    async def nothing(plan, words, said=None):
+        return RefinePatch(summary="nothing")
+    monkeypatch.setattr(chat, "make_patch", nothing)
+    evs = [e async for e in chat.chat_turn(plan, [], "lalitpur to delhi train please", "")]
+    assert [e["type"] for e in evs] == ["done"] and evs[0]["content"].startswith("I haven't changed the plan")
+
+
+def test_questions_are_not_changes():
+    from backend.app.graph.agents.chat import asks_change, claims_change
+    assert asks_change("drop Chitkul") and asks_change("delhi se cab kar do") and asks_change("lalitpur to delhi train and then cab")
+    assert not asks_change("is there a train to Delhi?") and not asks_change("kya Sangla me snow hogi")
+    assert claims_change("I've switched you to a flight") and not claims_change("Sangla is lovely in February.")
+
