@@ -47,7 +47,9 @@ class RoutePref(BaseModel):
     """How the traveller asked to travel ("fly back", "cab everywhere"): beats the agents' own pick."""
 
     leg: Literal["all", "outbound", "return"] = "all"
-    mode: Mode
+    mode: Mode | None = None   # the whole journey, or its first part when it goes `via` somewhere
+    via: str | None = Field(None, max_length=80)  # "train to Delhi, then a cab": change in Delhi
+    then: Mode | None = None   # how to go on from `via`
 
 
 class TripBrief(BaseModel):

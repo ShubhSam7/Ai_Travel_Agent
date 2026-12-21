@@ -21,7 +21,7 @@ from backend.app.config import get_settings
 from backend.app.models import (
     Activity, GroupTrip, Insight, MetroInfo, RouteOption, SeasonVerdict, Stay, WebFind,
 )
-from mcp_servers.common.geocode import Place
+from mcp_servers.common.geocode import Place, geocode
 from mcp_servers.geo import logic as geo
 from mcp_servers.research import logic as research
 from mcp_servers.stays import logic as stays
@@ -62,6 +62,18 @@ def by_key(state: dict) -> dict[str, Any]:
     return {s.key: results.get(s.cache) for s in steps_for(state)}
 
 
+async def leg_task(an: str, ap: Place, bn: str, bp: Place, travelers: int, on: dt.date | None, asked: Any) -> list[RouteOption]:
+    """The usual options, plus the exact journey the traveller asked for ("via Delhi") when they asked for one."""
+    opts = await planner.transport_options(an, ap, bn, bp, travelers, on=on)
+    if asked is None:
+        return opts
+    try:
+        own = await planner.via_route(an, ap, asked.via, await geocode(asked.via), bn, bp, asked.mode, asked.then, travelers, on)
+    except Exception:  # noqa: BLE001 — an unknown town or no route: the transit agent reports it as unmet
+        own = None
+    return [*opts, own] if own else opts
+
+
 def steps_for(state: dict) -> list[Step]:
     """Every research step for this trip, in the order the UI lists them."""
     req = state["request"]
@@ -76,8 +88,10 @@ def steps_for(state: dict) -> list[Step]:
         label = f"Routes {ap.name} → {bp.name}" if multi else ("Finding routes there" if i == 0 else "Finding routes back")
         # Same date the composer gives this leg, so trains that don't leave that day are left out.
         on = req.start_date + dt.timedelta(days=sum(nights[:i])) if req.start_date else None
-        out.append(Step(f"leg{i}", f"leg|{_norm(an)}|{_norm(bn)}|{req.travelers}|{on}", label,
-                        lambda an=an, ap=ap, bn=bn, bp=bp, on=on: planner.transport_options(an, ap, bn, bp, req.travelers, on=on),
+        asked = next((p for p in reversed(req.route_prefs) if p.via and p.leg == ("outbound" if i == 0 else "return" if i == len(ch) - 2 else "")), None)
+        key = f"|via:{_norm(asked.via)}:{asked.mode and asked.mode.value}:{asked.then and asked.then.value}" if asked else ""
+        out.append(Step(f"leg{i}", f"leg|{_norm(an)}|{_norm(bn)}|{req.travelers}|{on}{key}", label,
+                        lambda an=an, ap=ap, bn=bn, bp=bp, on=on, asked=asked: leg_task(an, ap, bn, bp, req.travelers, on, asked),
                         fmt_routes))
 
     async def season_task(p: Place) -> SeasonVerdict:

@@ -156,13 +156,19 @@ Rules:
 - A wish about HOW to travel ("fly back", "cab instead of the bus", "only trains") → route_prefs, one per leg:
   leg is "outbound" (the first leg), "return" (the last leg) or "all"; mode is flight, train, bus or cab. Only add one
   when the user asked for that transport; a dislike alone ("I hate overnight buses") is not a route_pref.
+- A journey through a named town ("train to Delhi, then a cab to Sangla", "go via Chandigarh") → ONE route_pref with
+  "via": the town as "Town, State", "mode": how to reach it (or null), "then": how to go on from it (or null).
+- Towns where a journey only changes trains or buses (shown as "via", e.g. Dehradun) are not stops: "drop Dehradun" or
+  "not through Dehradun" means a different route (a via route_pref when they named one), never remove_stops.
+- Change ONLY what was asked. Never touch budget_inr unless they mentioned money or cost, never pace unless they mentioned
+  pace or tiredness, and never write day_overrides for travel days: the journey itself is planned from route_prefs.
 - summary: one line saying ONLY what this patch changes, never a route, price or time the patch doesn't set. Write it in
   the language of the user's own words above: if those are plain English, the summary is English.
 Language for summary: {{language_rule}}
 
 Return ONLY a JSON object:
 {{{{"summary": str, "request_changes": {{{{...same fields as the request, only changed ones...}}}}, "remove_stops": [str],
-   "route_prefs": [{{{{"leg": "outbound|return|all", "mode": "flight|train|bus|cab"}}}}],
+   "route_prefs": [{{{{"leg": "outbound|return|all", "mode": "flight|train|bus|cab|null", "via": "Town, State|null", "then": "flight|train|bus|cab|null"}}}}],
    "day_overrides": [{{{{"day": int, "title": str, "items": [str]}}}}]}}}}"""
 
 

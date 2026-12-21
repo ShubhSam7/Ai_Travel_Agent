@@ -263,6 +263,39 @@ async def transport_options(origin: str, origin_p: Place, dest: str, dest_p: Pla
             for k, v in picked.items()]
 
 
+def kind(o: RouteOption) -> str:
+    """flight / train / bus / cab: what kind of journey this is (a cab to the airport doesn't make a flight a cab ride)."""
+    modes = {x.mode for x in o.legs} - {Mode.walk}
+    for m in (Mode.flight, Mode.train, Mode.bus):
+        if m in modes:
+            return m.value
+    return next(iter(modes), Mode.cab).value
+
+
+async def via_route(a: str, ap: Place, via: str, vp: Place, b: str, bp: Place, first: Mode | None, then: Mode | None,
+                    travelers: int, on: dt.date | None = None) -> RouteOption | None:
+    """The journey the traveller described: `first` to `via`, then `then` on to the end ("train to Delhi, then a cab to
+    Sangla"). The quickest of each kind; None when either part has none."""
+    def best(opts: list[RouteOption], mode: Mode | None) -> RouteOption | None:
+        return min((o for o in opts if mode is None or kind(o) == mode.value), key=total_minutes, default=None)
+
+    one = best(await transport_options(a, ap, via, vp, travelers, on=on), first)
+    if one is None:
+        return None
+    later = on + dt.timedelta(days=1) if on and total_minutes(one) > 10 * 60 else on  # an overnight train arrives next day
+    two = best(await transport_options(via, vp, b, bp, travelers, on=later), then)
+    if two is None:
+        return None
+    town, legs = vp.name, [*one.legs, *two.legs]
+    k = len(one.legs)
+    # A ride across town to the city centre, then a cab out of town: one ride from the station.
+    if k > 1 and legs[k - 1].mode is legs[k].mode and legs[k].mode in (Mode.cab, Mode.bus):
+        a, b = legs[k - 1], legs[k]
+        legs[k - 1: k + 1] = [b.model_copy(update={"from_place": a.from_place, "duration_min": (a.duration_min or 0) + (b.duration_min or 0)})]
+    return RouteOption(label=f"Via {town}", legs=legs, via=town,
+                       note=f"As you asked: {kind(one)} to {town}, then {kind(two)} to {bp.name}.")
+
+
 # ---------------------------------------------------------------- plan
 
 def _month(req: TripRequest) -> int:

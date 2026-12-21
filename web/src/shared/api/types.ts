@@ -297,7 +297,7 @@ export interface RefinePatch {
   summary: string;
   request_changes: TripRequestDraft;
   remove_stops: string[];
-  route_prefs?: { leg: "all" | "outbound" | "return"; mode: string }[];
+  route_prefs?: { leg: "all" | "outbound" | "return"; mode?: string | null; via?: string | null; then?: string | null }[];
   day_overrides: { day: number; title?: string | null; items: string[] }[];
 }
 

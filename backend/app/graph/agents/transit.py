@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from backend.app import planner, prompts
 from backend.app.models import Mode, RouteOption
+from mcp_servers.common.geocode import norm
 
 from .common import judge, short, strip_lead, think
 from .research import by_key, chain
@@ -104,8 +105,15 @@ def apply_prefs(legs: list[dict[str, Any]], prefs: list[Any]) -> None:
     budget). Where no option has it, `unmet` says so instead of pretending."""
     for p in prefs:
         for x in legs if p.leg == "all" else legs[:1] if p.leg == "outbound" else legs[-1:]:
-            match = [i for i, o in enumerate(x["options"]) if uses_mode(o, p.mode.value)]
-            x["forced"], x["unmet"] = bool(match), None if match else p.mode.value
+            if p.via:
+                want = norm(p.via.split(",")[0])
+                match = [i for i, o in enumerate(x["options"]) if o.get("via") and want in norm(o["via"])]
+                what = f"route via {p.via.split(',')[0]}" + (f" ({p.mode.value}, then {p.then.value})" if p.mode and p.then else "")
+            elif p.mode:
+                match, what = [i for i, o in enumerate(x["options"]) if uses_mode(o, p.mode.value)], p.mode.value
+            else:
+                continue
+            x["forced"], x["unmet"] = bool(match), None if match else what
             if match:
                 x["choose"] = min(match, key=lambda i: x["options"][i]["group_cost"])
 

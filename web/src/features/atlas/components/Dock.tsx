@@ -42,6 +42,8 @@ export function Dock({ slug, plan }: { slug: string; plan: TripPlan }) {
         else if (ev.type === "replanning") { planning.current = true; up((s) => ({ ...s, summary: ev.summary })); }
         else if (ev.type === "agent_thought" || ev.type === "critic_check") up((s) => ({ ...s, thoughts: [...s.thoughts, { who: AGENT_LABEL[ev.agent] ?? ev.agent, text: ev.message }].slice(-4) }));
         else if (ev.type === "plan_updated") {
+          const unmet = ((ev.plan as TripPlan).warnings ?? []).find((w) => w.startsWith("You asked for"));
+          if (unmet) { settled = true; up((s) => ({ ...s, thoughts: [], error: `${unmet} It’s open as a new version; your earlier one is kept.` })); switchPlan(slug, ev.slug); return; }
           const after = mid(ev.plan as TripPlan), d = after != null && before != null ? Math.round((after - before) / 10) * 10 : null;
           up((s) => ({ ...s, thoughts: [], result: `${(s.summary ?? "Your change is in").replace(/[.\s]+$/, "")}.${d == null ? "" : Math.abs(d) < 300 ? " The estimate is about the same." : ` The estimate goes ${d > 0 ? "up" : "down"} by ${inr(Math.abs(d))}, to ${inr(Math.round(after! / 10) * 10)}.`}` }));
           switchPlan(slug, ev.slug);

@@ -7,6 +7,7 @@ changed run again: a budget change re-runs almost nothing, a new stop runs that 
 from __future__ import annotations
 
 import json
+import re
 
 from backend.app import llm, prompts
 from backend.app.digest import plan_digest
@@ -20,9 +21,28 @@ async def make_patch(plan: TripPlan, instruction: str, said: str | None = None) 
         request=json.dumps(req.model_dump(mode="json", exclude={"description"}), ensure_ascii=False),
         digest=plan_digest(plan, max_chars=4000), instruction=instruction.replace('"', "'")[:500],
         said=(said or instruction).replace('"', "'")[:500], language_rule=prompts.reply_language(said or instruction))
-    return await llm.complete_json("reasoner", [{"role": "system", "content": system},
-                                                {"role": "user", "content": instruction[:500]}],
-                                   RefinePatch, temperature=0.1, max_tokens=900)
+    patch = await llm.complete_json("reasoner", [{"role": "system", "content": system},
+                                                 {"role": "user", "content": instruction[:500]}],
+                                    RefinePatch, temperature=0.1, max_tokens=900)
+    return only_what_was_asked(patch, plan, f"{instruction} {said or ''}")
+
+
+MONEY = re.compile(r"₹|\brs\.?\b|budget|cheap|cost|price|afford|expensive|spend|money|paisa|paise|sasta|sasti|mehng|kharch|\d+\s*k\b|\d{4,}", re.I)
+PACE = re.compile(r"pace|relax|slow|rush|packed|tired|tiring|rest|aaram|thak|busy|chill|fast-paced|leisure", re.I)
+
+
+def only_what_was_asked(patch: RefinePatch, plan: TripPlan, words: str) -> RefinePatch:
+    """Models like to be helpful: a "train to Delhi" also came back with a new budget and pace. Drop changes nobody asked
+    for, and day text written for a travel day (the journey is planned from route_prefs, so the text would contradict it)."""
+    c = patch.request_changes
+    if c.budget_inr is not None and not MONEY.search(words):
+        c.budget_inr = None
+    if c.pace is not None and not PACE.search(words):
+        c.pace = None
+    if patch.route_prefs:
+        travel = {i + 1 for i, d in enumerate(plan.days) if d.title.startswith(("Travel", "Return", "Head home"))} | {1, len(plan.days)}
+        patch.day_overrides = [d for d in patch.day_overrides if d.day not in travel]
+    return patch
 
 
 def learn(req: TripRequest, hints: list[dict]) -> TripRequest:
