@@ -151,6 +151,8 @@ Rules:
 - "make it cheaper" without specifics → lower budget_inr by about 25% (the engine then picks cheaper stays and routes)
   and set pace to relaxed only if that clearly helps. "more relaxed" → pace relaxed.
 - Removing a place → list it in remove_stops (and leave it out of stops).
+- Removing the budget ("no budget", "remove the budget limit", "budget doesn't matter") → clear: ["budget_inr"], and leave
+  budget_inr null.
 - Swapping or rewording a day's activity without changing places/dates → day_overrides for that day (full new items list),
   using places that exist in the plan data when possible.
 - A wish about HOW to travel ("fly back", "cab instead of the bus", "only trains") → route_prefs, one per leg:
@@ -169,7 +171,7 @@ Language for summary: {{language_rule}}
 Return ONLY a JSON object:
 {{{{"summary": str, "request_changes": {{{{...same fields as the request, only changed ones...}}}}, "remove_stops": [str],
    "route_prefs": [{{{{"leg": "outbound|return|all", "mode": "flight|train|bus|cab|null", "via": "Town, State|null", "then": "flight|train|bus|cab|null"}}}}],
-   "day_overrides": [{{{{"day": int, "title": str, "items": [str]}}}}]}}}}"""
+   "day_overrides": [{{{{"day": int, "title": str, "items": [str]}}}}], "clear": ["budget_inr"] or []}}}}"""
 
 
 PLACES = """You fix Indian travel place names so a map search finds the right place.

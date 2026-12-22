@@ -79,7 +79,7 @@ def asks_change(user: str) -> bool:
 
 def is_empty(p: Any) -> bool:
     asked = {k: v for k, v in p.request_changes.model_dump(exclude_none=True).items() if v not in ([], "")}
-    return not (asked or p.remove_stops or p.route_prefs or p.day_overrides)
+    return not (asked or p.remove_stops or p.route_prefs or p.day_overrides or p.clear)
 
 
 async def run_tool(plan: TripPlan, name: str, args: dict[str, Any]) -> str:

@@ -98,3 +98,18 @@ def test_questions_are_not_changes():
     assert not asks_change("is there a train to Delhi?") and not asks_change("kya Sangla me snow hogi")
     assert claims_change("I've switched you to a flight") and not claims_change("Sangla is lovely in February.")
 
+
+
+def test_the_budget_can_be_removed():
+    """ "No budget limit" used to be impossible: a change could set a budget but never take one away."""
+    from backend.app.graph.agents.chat import is_empty
+
+    class Plan:
+        days = [DayPlan(day=1, title="Mussoorie", items=[])]
+    patch = refine.only_what_was_asked(RefinePatch(summary="x", clear=["budget_inr"]), Plan, "remove my budget")
+    assert patch.clear == ["budget_inr"] and not is_empty(patch)
+    assert REQ.budget_inr and refine.apply_patch(REQ, patch).budget_inr is None
+    assert refine.apply_patch(REQ, RefinePatch(summary="x", request_changes=TripRequestDraft(budget_inr=0))).budget_inr is None
+    assert refine.apply_patch(REQ, RefinePatch(summary="x")).budget_inr == REQ.budget_inr  # nothing said, nothing lost
+    unasked = refine.only_what_was_asked(RefinePatch(summary="x", clear=["budget_inr"]), Plan, "train to delhi")
+    assert unasked.clear == [] and is_empty(unasked)

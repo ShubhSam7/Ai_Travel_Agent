@@ -401,6 +401,7 @@ class RefinePatch(BaseModel):
     remove_stops: list[str] = Field(default_factory=list)
     route_prefs: list[RoutePref] = Field(default_factory=list)
     day_overrides: list[DayOverride] = Field(default_factory=list)
+    clear: list[Literal["budget_inr"]] = Field(default_factory=list)  # settings to remove ("no budget limit")
 
 
 class ChatMessage(BaseModel):

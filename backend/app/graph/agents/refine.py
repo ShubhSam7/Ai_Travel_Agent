@@ -37,6 +37,8 @@ def only_what_was_asked(patch: RefinePatch, plan: TripPlan, words: str) -> Refin
     c = patch.request_changes
     if c.budget_inr is not None and not MONEY.search(words):
         c.budget_inr = None
+    if not MONEY.search(words):
+        patch.clear = [f for f in patch.clear if f != "budget_inr"]
     if c.pace is not None and not PACE.search(words):
         c.pace = None
     if patch.route_prefs:
@@ -71,6 +73,8 @@ def apply_patch(req: TripRequest, patch: RefinePatch) -> TripRequest:
     if changes.start_date or changes.days:
         base["return_date"] = None  # it would contradict the new dates
     merged = changes.merged_into(base)
+    if "budget_inr" in patch.clear or changes.budget_inr == 0:  # ₹0 is no budget, not a budget of nothing
+        merged["budget_inr"] = None
     if patch.remove_stops:
         merged["stops"] = [s for s in merged["stops"] if not any(_same_place(s["place"], r) for r in patch.remove_stops)]
     if patch.route_prefs:  # the newest wish for a leg wins; "all" replaces everything said before
