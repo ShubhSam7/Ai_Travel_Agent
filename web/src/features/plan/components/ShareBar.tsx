@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
-/** Share the trip's link (the phone's share sheet when there is one, else the clipboard), or save it as a PDF. */
+/** Share the trip's link (the phone's share sheet when there is one, else the clipboard), or save it as a PDF:
+ *  handwritten travel notes with photos, which open the print dialog once the photos have loaded. */
 export function ShareButtons({ slug, title }: { slug: string; title: string }) {
   const [copied, setCopied] = useState(false);
   async function share() {
@@ -26,7 +28,7 @@ export function ShareButtons({ slug, title }: { slug: string; title: string }) {
   return (
     <>
       <button type="button" className="a-btn" onClick={share}>{copied ? "Link copied ✓" : "Share trip"}</button>
-      <button type="button" className="a-btn" onClick={() => window.print()}>Save PDF</button>
+      <Link className="a-btn" href={`/p/${slug}/notes?print=1`}>Save PDF</Link>
     </>
   );
 }

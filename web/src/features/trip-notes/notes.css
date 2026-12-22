@@ -1,0 +1,94 @@
+/* Handwritten travel notes: ruled paper, blue ink, taped polaroids, sticky notes. Prints as an A4 PDF. */
+.n-root { --paper: #fdfaf1; --rule: #c9dbe9; --margin: #e8a3a3; --ink: #1f3a6b; --ink2: #b0413e; --pencil: #5c5a55;
+  background: #e9e4d8; color: var(--ink); min-height: 100vh; padding: 0 0 48px; font-family: var(--font-kalam), "Segoe Print", "Bradley Hand", cursive; }
+.n-msg { padding: 64px 24px; text-align: center; font-size: 1.2rem; }
+.n-bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  padding: 10px 20px; background: #fffdf7ee; border-bottom: 1px solid #d8cfbd; font-family: system-ui, sans-serif; font-size: 14px; color: #333; }
+.n-bar a { color: #333; }
+.n-bar button { font: inherit; font-weight: 600; padding: 8px 16px; border-radius: 999px; border: 0; background: var(--ink); color: #fff; cursor: pointer; }
+
+.n-paper { max-width: 820px; margin: 28px auto 0; padding: 56px 56px 48px 96px; position: relative; font-size: 18px; line-height: 32px;
+  background-color: var(--paper);
+  background-image: linear-gradient(90deg, transparent 70px, var(--margin) 70px, var(--margin) 72px, transparent 72px),
+    repeating-linear-gradient(transparent 0 31px, var(--rule) 31px 32px);
+  box-shadow: 0 2px 0 #fff inset, 0 18px 40px #0002; }
+.n-paper h1, .n-paper h2, .n-paper h3, .n-kicker, .n-num { font-family: var(--font-caveat), var(--font-kalam), cursive; font-weight: 700; }
+.n-paper :is(h1, h2, h3) { color: var(--ink); } /* the site's themes colour headings for a dark page */
+.n-paper h1 { font-size: 54px; line-height: 1.05; margin: 0; overflow-wrap: anywhere; }
+.n-paper h2 { font-size: 34px; line-height: 40px; margin: 0 0 8px; }
+.n-paper h3 { font-size: 26px; line-height: 32px; margin: 0 0 4px; }
+.n-paper ul { margin: 0; padding: 0; list-style: none; }
+.n-kicker { color: var(--ink2); font-size: 26px; margin: 0; transform: rotate(-2deg); display: inline-block; }
+.n-squiggle { width: 300px; max-width: 70%; height: 14px; display: block; margin: 4px 0 10px; }
+.n-squiggle path { fill: none; stroke: var(--ink2); stroke-width: 3; stroke-linecap: round; }
+.n-facts { margin: 0 0 8px; color: var(--pencil); }
+
+.n-collage { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 20px; margin: 24px 0 8px; }
+.n-polaroid { margin: 0; background: #fff; padding: 10px 10px 4px; width: 170px; box-shadow: 0 6px 14px #0003; position: relative; break-inside: avoid; }
+.n-polaroid.n-big { width: 220px; }
+.n-polaroid::before { content: ""; position: absolute; top: -12px; left: 50%; width: 84px; height: 24px; transform: translateX(-50%) rotate(-3deg);
+  background: #f3e3a0b3; box-shadow: 0 1px 2px #0001; }
+.n-polaroid img, .n-nophoto { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #ece7dc; }
+.n-nophoto { display: grid; place-items: center; font-size: 40px; color: #b9b2a3; }
+.n-polaroid figcaption { text-align: center; font-family: var(--font-caveat), cursive; font-size: 24px; line-height: 34px; color: #333; }
+
+.n-route { width: 100%; max-width: 420px; height: auto; display: block; margin: 8px 0; }
+.n-line { fill: none; stroke: var(--ink2); stroke-width: 2.5; stroke-dasharray: 9 7; stroke-linecap: round; }
+.n-route circle { fill: var(--paper); stroke: var(--ink); stroke-width: 2.5; }
+.n-route circle.n-home { fill: var(--ink); }
+.n-route text { font-family: var(--font-caveat), cursive; font-size: 22px; fill: var(--ink); }
+.n-overview { margin: 0 0 16px; }
+
+.n-day { padding: 32px 0 0; display: flow-root; }
+.n-day header, .n-day h2 { break-after: avoid; }
+.n-ticket, .n-float, .n-todo li { break-inside: avoid; }
+.n-day header { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.n-num { font-size: 22px; color: #fff; background: var(--ink2); padding: 0 12px; border-radius: 4px; transform: rotate(-2deg); display: inline-block; line-height: 30px; }
+.n-date { color: var(--pencil); }
+.n-float { width: 230px; margin: 6px 0 12px; }
+.n-right { float: right; margin-left: 24px; }
+.n-left { float: left; margin-right: 24px; }
+.n-ticket { border: 2px dashed var(--ink); border-radius: 10px; padding: 0 14px; margin: 4px 0 12px; background: #fffdf5; display: inline-block; max-width: 100%; }
+.n-ticket p { margin: 0; }
+.n-op { color: var(--pencil); font-size: 15px; }
+.n-todo, .n-aside { display: flow-root; } /* beside a photo, not under it */
+.n-todo li { padding-left: 32px; position: relative; }
+.n-todo li::before { content: ""; position: absolute; left: 4px; top: 8px; width: 15px; height: 15px; border: 2px solid var(--ink); border-radius: 3px; transform: rotate(-4deg); }
+.n-aside { color: var(--ink2); margin: 4px 0 0; transform: rotate(-0.6deg); }
+.n-meta { display: flex; gap: 20px; flex-wrap: wrap; color: var(--pencil); margin: 0; }
+.n-cost { margin-left: auto; color: var(--ink2); }
+
+.n-sticky { padding: 14px 20px 18px; margin: 32px 0 8px; box-shadow: 0 8px 16px #0002; transform: rotate(-1deg); line-height: 28px; break-inside: avoid; color: #2b2b2b; }
+.n-paper .n-sticky h3 { color: #2b2b2b; }
+.n-sticky li::before { content: "– "; }
+.n-yellow { background: #fff2a6; }
+.n-blue { background: #d4ecff; transform: rotate(1.2deg); }
+.n-green { background: #daf5c9; transform: rotate(-1.5deg); }
+.n-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 28px; }
+
+.n-ledger { margin-top: 32px; break-inside: avoid; }
+.n-ledger li { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px dotted transparent; }
+.n-ledger li span:last-child { font-variant-numeric: tabular-nums; }
+.n-total { color: var(--ink2); font-weight: 700; border-top: 2px solid var(--ink2); }
+.n-foot { margin-top: 40px; font-size: 14px; line-height: 22px; color: var(--pencil); font-family: system-ui, sans-serif; }
+.n-foot p { margin: 0 0 8px; }
+.n-url { color: var(--ink); word-break: break-all; }
+.n-credits a { color: inherit; }
+
+@media (max-width: 640px) {
+  .n-bar { padding: 8px 14px; } .n-bar > span { display: none; }
+  .n-paper { margin: 0; padding: 32px 18px 32px 46px; font-size: 16px; background-image: linear-gradient(90deg, transparent 32px, var(--margin) 32px, var(--margin) 34px, transparent 34px), repeating-linear-gradient(transparent 0 31px, var(--rule) 31px 32px); }
+  .n-paper h1 { font-size: 40px; }
+  .n-polaroid, .n-polaroid.n-big { width: 100%; max-width: 280px; }
+  .n-float { float: none; width: 100%; max-width: 260px; margin: 8px auto 12px; }
+}
+
+@media print {
+  /* No page margin (it would print the site's dark background): the paper's own padding repeats on every page. */
+  @page { size: A4; margin: 0; }
+  html, body { background: #fdfaf1 !important; }
+  .n-root { background: none; padding: 0; min-height: 0; }
+  .n-root, .n-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .n-paper { max-width: none; margin: 0; box-shadow: none; padding: 14mm 16mm 14mm 26mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .n-polaroid { box-shadow: 0 0 0 1px #ddd; }
+}

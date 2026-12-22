@@ -40,6 +40,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { label: "Budget", href: path.startsWith("/p/") && trip ? `/budget?trip=${trip}` : "/budget", on: path === "/budget" },
     { label: "Traveler DNA", href: "/dna", on: path === "/dna" },
   ];
+  if (path.endsWith("/notes")) return <main>{children}</main>; // the printable notebook brings its own bar
   return (
     <>
       <header className="a-root a-top no-print">

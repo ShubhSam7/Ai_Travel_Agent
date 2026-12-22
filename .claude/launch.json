@@ -37,6 +37,22 @@
         "dev"
       ],
       "port": 3005
+    },
+    {
+      "name": "web-live-api",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "NEXT_PUBLIC_API_URL=https://api-production-25178e54.up.railway.app",
+        "npm",
+        "--prefix",
+        "web",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3016"
+      ],
+      "port": 3016
     }
   ]
 }
