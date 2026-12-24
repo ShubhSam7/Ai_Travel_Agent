@@ -37,7 +37,9 @@ export function clusters<T extends { at: LonLat }>(items: T[], km: number): T[][
 }
 
 async function tile(z: number, x: number, y: number): Promise<Uint8ClampedArray> {
-  const res = await fetch(`/terrain/${z}/${x}/${y}`);
+  // The public source is slow at times; one late tile must not cost the whole map.
+  let res = await fetch(`/terrain/${z}/${x}/${y}`);
+  for (let again = 0; again < 2 && res.status >= 500; again++) res = await fetch(`/terrain/${z}/${x}/${y}`);
   if (!res.ok) throw new Error(`terrain tile ${res.status}`);
   // Pixels are numbers here, not colours: no colour profile or alpha maths may touch them.
   const bmp = await createImageBitmap(await res.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });

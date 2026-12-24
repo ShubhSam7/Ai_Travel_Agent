@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Leg, TripPlan } from "@/shared/api/types";
 import { lead, suggestions, tripNodes, type AtlasData } from "./nodes";
+import { levels, sheet, soften } from "./layers";
 import { clusters, frame, heightAt, kmBetween, rivers, snowline } from "./terrain";
 
 const leg = (mode: Leg["mode"], a: string, b: string): Leg => ({ mode, from_place: a, to_place: b, cost: { low_inr: 1, high_inr: 1 } });
@@ -70,5 +71,29 @@ describe("terrain", () => {
     expect(heightAt(g, [0.5, 0.5])).toBeCloseTo(50, 0);
     expect(snowline(31, 1)).toBeLessThan(snowline(31, 7));
     expect(snowline(18, 1)).toBeGreaterThan(9000);
+  });
+});
+
+describe("layers", () => {
+  const n = 41, hill = Float32Array.from({ length: n * n }, (_, c) => 1000 - 50 * Math.hypot((c % n) - 20, Math.floor(c / n) - 20));
+  const area = (t: number[]) => { let a = 0; for (let q = 0; q < t.length; q += 6) a += Math.abs((t[q + 2] - t[q]) * (t[q + 5] - t[q + 1]) - (t[q + 4] - t[q]) * (t[q + 3] - t[q + 1])) / 2; return a; };
+  it("cuts a round hill into round sheets, each with one closed rim", () => {
+    const { top, rim } = sheet(hill, n, n, 500); // radius 10
+    expect(Math.abs(area(top) - Math.PI * 100)).toBeLessThan(5);
+    let len = 0; const ends = new Map<string, number>(), key = (x: number, z: number) => `${x.toFixed(6)},${z.toFixed(6)}`;
+    for (let q = 0; q < rim.length; q += 4) { len += Math.hypot(rim[q + 2] - rim[q], rim[q + 3] - rim[q + 1]); for (const p of [key(rim[q], rim[q + 1]), key(rim[q + 2], rim[q + 3])]) ends.set(p, (ends.get(p) ?? 0) + 1); }
+    expect(Math.abs(len - 2 * Math.PI * 10)).toBeLessThan(2);
+    expect([...ends.values()].every((v) => v % 2 === 0)).toBe(true);
+    expect(area(sheet(hill, n, n, 800).top)).toBeLessThan(area(top));
+  });
+  it("closes a sheet that runs off the map", () => {
+    const flat = new Float32Array(100).fill(50), { top, rim } = sheet(flat, 10, 10, 10);
+    expect(area(top)).toBeCloseTo(49, 1);
+    expect(rim.length).toBeGreaterThan(0);
+  });
+  it("picks a readable number of sheets for hills, plains to peaks, and the coast", () => {
+    for (const [lo, hi] of [[1800, 5200], [300, 5400], [0, 40], [600, 2100]]) { const l = levels(lo, hi); expect(l.length).toBeGreaterThan(4); expect(l.length).toBeLessThan(20); expect([...l].sort((a, b) => a - b)).toEqual(l); }
+    expect(levels(0, 900, 14, true)[0]).toBe(1);
+    expect(soften(new Float32Array(100).fill(7), 10, 10)[55]).toBeCloseTo(7);
   });
 });
