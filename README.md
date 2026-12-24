@@ -1,18 +1,14 @@
 # AI Travel Agent
 
+**[Try it live](https://tripplanner-sand-six.vercel.app/)**
+
+[![TripPlanner home page](https://raw.githubusercontent.com/ShubhSam7/portfolio/master/public/demo/ai-travel-agent.jpg)](https://tripplanner-sand-six.vercel.app/)
+
 An India-first multi-agent travel planner, built only on free tiers: LangGraph agents, MCP tool servers, a FastAPI backend, a fine-tuned small model, and a Next.js page for sharing plans.
 
-## Status
-| Phase | What | State |
-|---|---|---|
-| 1 | Skeleton: uv project, Pydantic contracts, LiteLLM router (Groq → Gemini), FastAPI `/health`, SearXNG compose | ✅ |
-| 2 | MCP servers: **weather** ✅ · **geo** ✅ (+ metro) · **stays** ✅ · **rail** ✅ · **research** ✅ (Reddit, Instagram, X, group trips) · flight | in progress |
-| 3 | LangGraph planning graph + LLM agents: Intake (free text → trip), Narrator (AI summary), Chat (Q&A + tools), Refine (versioned re-plans) | ✅ |
-| 4 | API: `/api/plans`, share slugs, SSE progress, `/api/suggest` | ✅ |
-| 5 | Next.js web app: trip form, live progress, plan page with map, share link, PDF | ✅ |
-| 6 | Traveller insights: Reddit, Instagram, X, web ✅ · RAG + YouTube transcripts | in progress |
-| 7 | Fine-tune Qwen2.5-1.5B (Unsloth, Colab) → HF Space | — |
-| 8 | Deploy (Vercel + Render/HF + Neon) | — |
+Describe a trip in English, Hindi or Hinglish. The planner works out routes, fares, stays and weather, then lets you refine the plan by chatting.
+
+**Design rule:** the tools supply the facts (routes, fares, stays, weather) and the LLM only reasons on top of them.
 
 ## Quick start
 ```bash
@@ -111,6 +107,18 @@ npx @modelcontextprotocol/inspector uv run python -m mcp_servers.weather.server
 Place names can carry a state hint (`"Manali, Himachal Pradesh"`). Famous names that are ambiguous, and whole states (`"Goa"`), are resolved through `known_places` and `state_anchors` in the YAML.
 
 All HTTP goes through [mcp_servers/common/http.py](mcp_servers/common/http.py), which adds a SQLite cache (`data/cache.db`), per-host rate limits, retries and mirror fallback.
+
+## Status
+| Phase | What | State |
+|---|---|---|
+| 1 | Skeleton: uv project, Pydantic contracts, LiteLLM router (Groq → Gemini), FastAPI `/health`, SearXNG compose | ✅ |
+| 2 | MCP servers: **weather** ✅ · **geo** ✅ (+ metro) · **stays** ✅ · **rail** ✅ · **research** ✅ (Reddit, Instagram, X, group trips) · flight | in progress |
+| 3 | LangGraph planning graph + LLM agents: Intake (free text → trip), Narrator (AI summary), Chat (Q&A + tools), Refine (versioned re-plans) | ✅ |
+| 4 | API: `/api/plans`, share slugs, SSE progress, `/api/suggest` | ✅ |
+| 5 | Next.js web app: trip form, live progress, plan page with map, share link, PDF | ✅ |
+| 6 | Traveller insights: Reddit, Instagram, X, web ✅ · RAG + YouTube transcripts | in progress |
+| 7 | Fine-tune Qwen2.5-1.5B (Unsloth, Colab) → HF Space | — |
+| 8 | Deploy (Vercel + Render/HF + Neon) | — |
 
 ## Layout
 ```
