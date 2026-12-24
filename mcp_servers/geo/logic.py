@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import calendar
 import re
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote_plus
 
+from backend.app import safety
 from backend.app.models import Activity, CostBand, Leg, Mode
 from mcp_servers.common import fares, ola
 from mcp_servers.common.geocode import Place, geocode, haversine_km
@@ -92,20 +95,62 @@ def canonical(interests: list[str]) -> list[str]:
     return out or DEFAULT_INTERESTS
 
 
-async def road_route(origin: Place, dest: Place) -> dict[str, Any]:
-    """Driving distance/time + cab and bus cost bands. Ola Maps when OLA_MAPS_API_KEY is set, else the
-    public OSRM server, else straight-line × 1.4."""
-    if found := await ola.drive(origin.lat, origin.lon, dest.lat, dest.lon):
-        (km, minutes), source = found, "ola"
-    else:
-        url = OSRM_URL.format(lon1=origin.lon, lat1=origin.lat, lon2=dest.lon, lat2=dest.lat)
-        try:
-            data = await fetch_json(url, params={"overview": "false"}, ttl=30 * 86_400)
-            route = data["routes"][0]
-            km, minutes, source = route["distance"] / 1000, route["duration"] / 60, "osrm"
-        except (RuntimeError, KeyError, IndexError):
-            km = haversine_km(origin.lat, origin.lon, dest.lat, dest.lon) * 1.4
-            minutes, source = km / 45 * 60, "estimate"
+@dataclass
+class _Drive:
+    km: float
+    minutes: float
+    source: str
+    line: list[tuple[float, float]] | None = None  # lat, lon; only fetched when a shut pass could be on the way
+
+
+async def _drive(a: Place, b: Place, month: int | None) -> _Drive:
+    """Ola Maps when OLA_MAPS_API_KEY is set, else the public OSRM server, else straight-line × 1.4."""
+    want_line = bool(safety.shut_passes(a, b, month))
+    if want_line:
+        if full := await ola.drive_line(a.lat, a.lon, b.lat, b.lon):
+            return _Drive(full[0], full[1], "ola", full[2])
+    elif found := await ola.drive(a.lat, a.lon, b.lat, b.lon):
+        return _Drive(*found, "ola")
+    url = OSRM_URL.format(lon1=a.lon, lat1=a.lat, lon2=b.lon, lat2=b.lat)
+    try:
+        data = await fetch_json(url, params={"overview": "full", "geometries": "geojson"} if want_line else {"overview": "false"},
+                                ttl=30 * 86_400)
+        route = data["routes"][0]
+        line = [(lat, lon) for lon, lat in (route.get("geometry") or {}).get("coordinates", [])] if want_line else None
+        return _Drive(route["distance"] / 1000, route["duration"] / 60, "osrm", line)
+    except (RuntimeError, KeyError, IndexError):
+        km = haversine_km(a.lat, a.lon, b.lat, b.lon) * 1.4
+        return _Drive(km, km / 45 * 60, "estimate")
+
+
+async def _open_road(a: Place, b: Place, month: int | None, shut: list[str], tried: tuple[str, ...] = ()) -> tuple[list[_Drive], list[Place]] | None:
+    """The drive from `a` to `b` in parts, and the towns it is sent through to keep off passes shut in `month`.
+    None when no open road is known. `shut` collects the passes that were in the way."""
+    d = await _drive(a, b, month)
+    blocked = safety.shut_on_road(d.line, a, b, month)
+    if not blocked:
+        return [d], []
+    if blocked["name"] not in shut:
+        shut.append(blocked["name"])
+    for name, lat, lon in blocked.get("around", []):
+        if name in tried or min(haversine_km(lat, lon, p.lat, p.lon) for p in (a, b)) < 5:
+            continue
+        town = Place(name, lat, lon, None, "IN")
+        first = await _open_road(a, town, month, shut, (*tried, name))
+        rest = await _open_road(town, b, month, shut, (*tried, name)) if first else None
+        if first and rest:
+            return [*first[0], *rest[0]], [*first[1], town, *rest[1]]
+    return None
+
+
+async def road_route(origin: Place, dest: Place, month: int | None = None) -> dict[str, Any]:
+    """Driving distance/time + cab and bus cost bands. With the travel `month`, a road over a pass shut then is replaced
+    by the open way round; with none, there are no cab or bus options and `closed` names the pass."""
+    shut: list[str] = []
+    found = await _open_road(origin, dest, month, shut)
+    parts, through = found or ([await _drive(origin, dest, month)], [])
+    km, minutes = sum(d.km for d in parts), sum(d.minutes for d in parts)
+    source = next((s for s in ("estimate", "osrm") if any(d.source == s for d in parts)), "ola")
     bus_cfg = load_yaml("fares.yaml")["bus"]
     hill_states = ("Himachal", "Uttarakhand", "Sikkim", "Ladakh", "Jammu", "Meghalaya")
     hill = any(s in (dest.state or "") or s in (origin.state or "") for s in hill_states)
@@ -124,13 +169,28 @@ async def road_route(origin: Place, dest: Place) -> dict[str, Any]:
             booking_url=f"https://www.redbus.in/bus-tickets/{_slug(origin.name)}-to-{_slug(dest.name)}")
         for kind in ("ordinary", "ac_sleeper")
     ] if km > 30 else []
+    detour = None
+    if through:
+        detour = (f"Longer way round through {_and([p.name for p in through])}: {_and(shut)} "
+                  f"{'is' if len(shut) == 1 else 'are'} usually closed in {calendar.month_name[month or 1]}. "
+                  "Snow can still block this road, so check before you leave")
+        bus = bus[:1]  # no sleeper coaches on these roads
+        for leg in (*cab, *bus):
+            leg.through = [(p.lon, p.lat) for p in through]
+    if not found:
+        cab, bus = [], []
     return {
         "from": origin.label, "to": dest.label, "distance_km": round(km, 1),
         "drive_hours": round(minutes / 60, 1), "source": source,
         "cab_options": [l.model_dump() for l in cab],
         "bus_options": [l.model_dump() for l in bus],
         "notes": ["Hill roads: add 20-30% time buffer, avoid night driving"] if hill else [],
+        "detour": detour, "closed": None if found else _and(shut),
     }
+
+
+def _and(names: list[str]) -> str:
+    return " and ".join(filter(None, [", ".join(names[:-1]), names[-1]]))
 
 
 def _slug(s: str) -> str:
@@ -196,9 +256,25 @@ def signature_activities(place: Place, within_km: float = 40) -> list[Activity]:
         lo, hi = s.get("cost", [None, None])
         out.append(Activity(
             name=s["name"], category=s["category"], lat=lat, lon=lon, distance_km=round(dist, 1),
+            open_months=list(range(1, 13)) if s.get("all_year") else sorted(best) or None, closed_months=s.get("closed"),
             cost=CostBand(low_inr=lo, high_inr=hi) if lo is not None else None, season_note=note or None,
             source_url="https://www.google.com/search?q=" + quote_plus(s["name"])))
     return sorted(out, key=lambda a: a.distance_km or 0)
+
+
+async def add_altitudes(acts: list[Activity]) -> None:
+    """Ground height of each place (Open-Meteo elevation, 100 points a call). Left empty when it can't be read."""
+    pts = [a for a in acts if a.lat is not None and a.lon is not None]
+    for i in range(0, len(pts), 100):
+        batch = pts[i:i + 100]
+        try:
+            data = await fetch_json("https://api.open-meteo.com/v1/elevation", ttl=90 * 86_400, retries=2, timeout=10,
+                                    params={"latitude": ",".join(f"{a.lat:.4f}" for a in batch),
+                                            "longitude": ",".join(f"{a.lon:.4f}" for a in batch)})
+        except Exception:  # noqa: BLE001 — unknown height: winter filtering then leaves mountain places out
+            continue
+        for a, height in zip(batch, data.get("elevation") or []):
+            a.altitude_m = round(height) if height is not None else None
 
 
 async def nearby_attractions(place: Place, radius_km: float, interests: list[str], limit: int = 40,

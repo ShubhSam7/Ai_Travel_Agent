@@ -28,7 +28,7 @@ describe("the guided journey", () => {
   const ne = { region: { name: "North East", states: ["Assam", "Meghalaya"] }, named_places: [], days_min: 8, days_max: 10, people: 4, who: "3 friends", must_haves: ["waterfalls"], avoid: ["crowds"], said: {}, open: true };
   it("shows what it understood, and a removed limit stays removed", () => {
     let j = applyReading({ ...EMPTY_JOURNEY, words: "north east" }, { start_date: "2027-01-01", days: 10, travelers: 4 }, "north east", ne);
-    expect(understood(j).map((u) => u.text)).toEqual(["North East", "8–10 days", "4 people", "waterfalls", "Avoid crowds"]);
+    expect(understood(j).map((u) => u.text)).toEqual(["North East", "8–10 days", "4 people", "waterfalls", "Avoid crowds", expect.stringMatching(/^Starting /)]);
     expect(toJourneyRequest({ ...j, origin: "Lalitpur" }).brief).toMatchObject({ region: { name: "North East" }, days_min: 8, days_max: 10, people: 4, open: true });
     j = understood(j)[0].without(j);
     expect(toJourneyRequest(j).brief?.region).toBeNull();

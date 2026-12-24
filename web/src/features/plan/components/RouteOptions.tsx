@@ -10,7 +10,7 @@ import { Icon } from "@/shared/ui/Icon";
 const TONE = { Cheapest: "good", Fastest: "accent", Comfort: "info" } as const;
 
 function RouteCard({ opt, travelers, inPlan }: { opt: RouteOption; travelers: number; inPlan: boolean }) {
-  const mins = opt.legs.reduce((s, l) => s + (l.duration_min ?? 0), 0);
+  const mins = opt.duration_min ?? opt.legs.reduce((s, l) => s + (l.duration_min ?? 0), 0);
   return (
     <article className={`route${inPlan ? " route--picked" : ""}`}>
       <header className="route__head">

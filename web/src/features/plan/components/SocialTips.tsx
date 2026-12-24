@@ -14,7 +14,7 @@ const TYPE = { warning: "⚠️ Heads-up", scam: "🚩 Scam alert", hidden_gem: 
 const compact = new Intl.NumberFormat("en-IN", { notation: "compact" });
 
 export function SocialTips({ insights }: { insights: Insight[] }) {
-  if (!insights.length) return <p className="empty">No traveller tips found for this place yet.</p>;
+  if (!insights.length) return null;
   const order = ["reddit", "instagram", "x", "wikivoyage", "web"];
   const sorted = [...insights].sort((a, b) => order.indexOf(a.source ?? "web") - order.indexOf(b.source ?? "web"));
   return (

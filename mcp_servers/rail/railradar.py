@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 
+from backend.app import timeline
 from backend.app.config import get_settings
 from mcp_servers.common.http import cache
 
@@ -98,19 +99,20 @@ def _days_text(days: list[str]) -> str:
 
 async def verify_options(options: list, on: dt.date | None) -> list[str]:
     """Update train legs in place with RailRadar's current times and running days.
+    `on` is the day the journey starts; a second train is checked for the day it really leaves.
     Returns warnings for trains that don't run on the travel date, or no longer exist."""
-    legs = [l for o in options for l in o.legs
+    legs = [(l, o.legs, i) for o in options for i, l in enumerate(o.legs)
             if l.mode.value == "train" and l.operator and "live timetable (RailRadar)" not in (l.notes or "")]
-    numbers = {l.operator.split()[0] for l in legs}
+    numbers = {l.operator.split()[0] for l, *_ in legs}
     found = dict(zip(numbers, await asyncio.gather(*(train(n) for n in numbers))))
     warnings: list[str] = []
-    for l in legs:
+    for l, journey, i in legs:
         num = l.operator.split()[0]
         data = found.get(num)
         codes = [re.search(r"\(([A-Z]{2,5})\)\s*$", p) for p in (l.from_place, l.to_place)]
         if data is None or not all(codes):
             continue
-        c = check(data, codes[0].group(1), codes[1].group(1), on)
+        c = check(data, codes[0].group(1), codes[1].group(1), None)
         base = re.sub(r"\s*·\s*timetable as of [^·]*$", "", l.notes or "")
         if c["status"] == "missing":
             l.notes = f"{base} · ⚠ not in RailRadar's current timetable: may be discontinued, check IRCTC"
@@ -127,8 +129,9 @@ async def verify_options(options: list, on: dt.date | None) -> list[str]:
         arr = f"Arrives {c['arrive']}" + (f" (+{c['plus_days']} day)" if c["plus_days"] else "")
         base = re.sub(r"^Arrives [^·]*?(?=\s*·|$)", arr, base)
         runs = f"runs {_days_text(c['board_days'])}"
-        if c.get("runs_on_date") is False:
-            day = on.strftime("%a %d %b")
+        boards = on + dt.timedelta(days=timeline.schedule(journey)[i][0] // timeline.DAY) if on else None
+        if boards and DAYS[boards.weekday()] not in c["board_days"]:
+            day = boards.strftime("%a %d %b")
             runs = f"⚠ doesn't run on {day} ({runs})"
             warnings.append(f"Train {l.operator} doesn't leave on {day}; it {runs.split('(')[1].rstrip(')')}. "
                             "Shift the date or pick another option.")

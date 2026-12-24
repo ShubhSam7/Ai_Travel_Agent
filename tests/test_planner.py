@@ -76,7 +76,9 @@ def test_compose_budget_picks_affordable_stay_and_warns():
     assert rich.days[0].stay == "Nice Hotel"
     assert poor.days[0].stay == "Budget Hostel"
     assert any(w.startswith("Over budget") for w in poor.warnings)
-    assert any("Rafting point" in w for w in rich.warnings)
+    assert rich.stops[0].left_out == ["Rafting point"]
+    assert "Rafting point" not in [a.name for a in rich.stops[0].activities]
+    assert any(w.startswith("Left out 1 place") for w in rich.warnings)
 
 
 def test_prose_skips_listings():
@@ -133,7 +135,7 @@ LALITPUR = Place("Lalitpur", 24.69, 78.419, "Uttar Pradesh", "IN")
 
 def _fake_road(km=None):
     """Road distance = straight line × 1.3 between the two places (or a fixed km)."""
-    async def road_route(a, b, fixed=km):
+    async def road_route(a, b, month=None, fixed=km):
         km = fixed or round(planner.haversine_km(a.lat, a.lon, b.lat, b.lon) * 1.3)
         mk = lambda mode, op, cost: Leg(mode=mode, from_place=a.label, to_place=b.label, duration_min=int(km * 1.5),
                                         cost=CostBand(low_inr=cost, high_inr=cost), operator=op).model_dump()

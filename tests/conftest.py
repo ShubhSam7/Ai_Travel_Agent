@@ -54,3 +54,14 @@ def no_real_llm_calls(monkeypatch):
             raise RuntimeError("real LLM call blocked in tests")
 
     monkeypatch.setattr(llm, "router", lambda: _Blocked())
+
+
+@pytest.fixture(autouse=True)
+def no_elevation(monkeypatch):
+    """No live elevation lookups; heights are whatever a test sets."""
+    from mcp_servers.geo import logic
+
+    async def skip(acts):
+        return None
+
+    monkeypatch.setattr(logic, "add_altitudes", skip)

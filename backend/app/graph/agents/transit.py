@@ -2,7 +2,7 @@
 uses per leg (Cheapest unless another clearly suits this traveller and costs at most ~1.6x).
 
 Deterministic fatigue first; one LLM pass for the call and the notes. Legs it already judged (same from/to) are
-kept on the critic's revision pass, so a reorder only asks about the new legs."""
+kept while their options stay the same, so a reorder or a changed travel day only asks about what is new."""
 
 from __future__ import annotations
 
@@ -121,8 +121,9 @@ def apply_prefs(legs: list[dict[str, Any]], prefs: list[Any]) -> None:
 async def transit(state: dict[str, Any], config: RunnableConfig) -> dict[str, Any]:
     legs = leg_facts(state)
     prev = {x["key"]: x for x in (state.get("transit_report") or {}).get("legs", [])}
+    prev = {x["key"]: prev[x["key"]] for x in legs if x["key"] in prev and prev[x["key"]]["options"] == x["options"]}
     if all(x["key"] in prev for x in legs) and prev:
-        return {}  # revision pass with the same legs
+        return {}  # nothing new to judge
     avoid = _avoids_long(state)
     for x in legs:
         x["choose"], x["notes"] = default_choice(x, avoid), []
@@ -153,7 +154,8 @@ async def transit(state: dict[str, Any], config: RunnableConfig) -> dict[str, An
     picked = [f"{x['from']}→{x['to']}: {x['options'][x['choose']]['label']}" for x in legs if x["options"]]
     hard = [x for x in legs if x["options"] and x["options"][x["choose"]]["fatigue"] >= 7]
     vias = [("" if i == x["choose"] else "A faster option if the budget allows: ") + o["why"]
-            for x in legs for i, o in enumerate(x["options"]) if o.get("via")]
+            for x in legs for i, o in enumerate(x["options"])
+            if o.get("via") and (i == x["choose"] or o["hours"] < x["options"][x["choose"]]["hours"])]
     thought = (j.thought if j and j.thought and not overruled and not unmet else
                "Routes set — " + "; ".join(picked[:4]) + (f". {len(hard)} long, tiring leg(s) to watch." if hard else ".")
                + (f" Asked for, but {'; '.join(unmet)}." if unmet else ""))

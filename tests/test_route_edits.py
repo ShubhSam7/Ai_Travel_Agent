@@ -21,7 +21,7 @@ def opt(*legs):
 async def test_the_journey_asked_for_is_built(monkeypatch):
     asked = []
 
-    async def options(a, ap, b, bp, n, reverse=False, on=None):
+    async def options(a, ap, b, bp, n, reverse=False, on=None, month=None):
         asked.append((ap.name, bp.name, on))
         if bp is DEL:
             return [opt((Mode.bus, 12)), opt((Mode.train, 9)), opt((Mode.train, 14))]

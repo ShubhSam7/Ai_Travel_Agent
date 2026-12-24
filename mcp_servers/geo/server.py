@@ -22,10 +22,11 @@ async def locate(place: str) -> dict:
 
 
 @mcp.tool()
-async def road_route(origin: str, destination: str) -> dict:
+async def road_route(origin: str, destination: str, month: int | None = None) -> dict:
     """Driving distance and time between two places, with cab (hatchback/sedan/SUV) and bus
-    (state ordinary / AC sleeper) cost bands in INR and redBus links."""
-    return await logic.road_route(await geocode(origin), await geocode(destination))
+    (state ordinary / AC sleeper) cost bands in INR and redBus links. Give the travel month (1-12): roads over
+    mountain passes shut then are replaced by the open way round, or `closed` names the pass and there are no options."""
+    return await logic.road_route(await geocode(origin), await geocode(destination), month)
 
 
 @mcp.tool()

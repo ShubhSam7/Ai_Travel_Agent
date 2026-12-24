@@ -104,7 +104,8 @@ def _hub_stations(g: Gateway) -> list[rail_logic.Station]:
     return [s for c in rail._city_codes(g.station) if (s := rail.src().get(c))]
 
 
-async def _airport_leg(a: Place, b: Place, small_is_start: bool, g: Gateway, on: dt.date | None, travelers: int) -> list[Leg]:
+async def _airport_leg(a: Place, b: Place, small_is_start: bool, g: Gateway, on: dt.date | None, travelers: int,
+                       month: int | None = None) -> list[Leg]:
     """The flight between the hub and the far end, with the road at the far end. Tries the far end's nearest
     airports as well as its biggest: Pune's own, before Mumbai's and a 3 h bus."""
     far = b if small_is_start else a
@@ -123,7 +124,10 @@ async def _airport_leg(a: Place, b: Place, small_is_start: bool, g: Gateway, on:
         fly = Leg(mode=Mode.flight, from_place=o.label, to_place=d.label, duration_min=fe.minutes, cost=fe.cost,
                   operator=f"Flight {o.code} → {d.code}" + (" (1 stop)" if fe.stops else ""),
                   booking_url=fe.booking_url, notes=fe.notes)
-        road = await (planner._road_leg(x.place, far) if small_is_start else planner._road_leg(far, x.place))
+        try:
+            road = await (planner._road_leg(x.place, far, month) if small_is_start else planner._road_leg(far, x.place, month))
+        except planner.RoadClosed:
+            continue
         options.append([leg for leg in ((fly, road) if small_is_start else (road, fly)) if leg])
     return min(options, key=lambda legs: sum(leg.duration_min or 0 for leg in legs), default=[])
 
@@ -145,7 +149,8 @@ def _land(air: Leg, place: Place, code_end: str) -> str:
 
 
 async def options(origin: str, origin_p: Place, dest: str, dest_p: Place, on: dt.date | None, travelers: int, why: str,
-                  hub_option: Callable[[dict, str | None, str | None], Awaitable[RouteOption | None]]) -> list[RouteOption]:
+                  hub_option: Callable[[dict, str | None, str | None], Awaitable[RouteOption | None]],
+                  month: int | None = None) -> list[RouteOption]:
     """Routes through the best gateway at each small end: a train change there, and a flight from (or to) it. Each carries
     `via` and a plain-words `note`. `hub_option` is the planner's builder for two trains with a change."""
     if haversine_km(origin_p.lat, origin_p.lon, dest_p.lat, dest_p.lon) < MIN_LEG_KM:
@@ -165,10 +170,14 @@ async def options(origin: str, origin_p: Place, dest: str, dest_p: Place, on: dt
             # town ↔ hub: the train when it isn't much slower than the road
             if starts:
                 short = await _trains(near, near[0].code if near else "", hub_st, g.live, on)
-                road = await planner._road_leg(small, g.place)
+                ends = small, g.place
             else:
                 short = await _trains(hub_st, g.live, near, near[0].code if near else "", None)
-                road = await planner._road_leg(g.place, small)
+                ends = g.place, small
+            try:
+                road = await planner._road_leg(*ends, month)
+            except planner.RoadClosed:
+                road = None
             hop = planner._leg(rail_logic.to_legs(rail.src(), short[:1])[0]) if short else None
             if hop and road and (hop.duration_min or 0) > (road.duration_min or 0) + 60:
                 hop = None
@@ -191,7 +200,7 @@ async def options(origin: str, origin_p: Place, dest: str, dest_p: Place, on: dt
                                     f"then {took} to {b_name}")
                         out.append(opt)
             # hub ↔ far end by air
-            if air := await _airport_leg(origin_p, dest_p, starts, g, on, travelers):
+            if air := await _airport_leg(origin_p, dest_p, starts, g, on, travelers, month):
                 legs = [ground, *air] if starts else [*air, ground]
                 far_road = air[0] if not starts and air[0].mode is not Mode.flight else None
                 first = (f"take {_ride(far_road)} to {air[1].from_place.split(' (')[0]}, "

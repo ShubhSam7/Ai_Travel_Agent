@@ -8,7 +8,7 @@ import asyncio
 
 from pydantic import BaseModel, Field
 
-from backend.app import llm, prompts
+from backend.app import llm, money, prompts
 from backend.app.digest import plan_digest
 from backend.app.models import AiNotes, TripPlan
 
@@ -18,8 +18,20 @@ class _Savings(BaseModel):
 
 
 def over_budget(plan: TripPlan) -> bool:
-    b = plan.request.budget_inr
-    return bool(b and plan.total_cost and plan.total_cost.mid > b)
+    return bool(plan.over_budget_inr)
+
+
+def state_budget(notes: AiNotes, plan: TripPlan) -> AiNotes:
+    """Swap whatever the model said about the budget for the computed verdict."""
+    line = money.budget_line(plan)
+    if not line:
+        return notes
+    notes.overview = money.with_verdict(notes.overview, line)
+    notes.watch_outs = [w for w in notes.watch_outs if not money.mentions_budget(w)]
+    for n in notes.day_notes:
+        n.note = money.without_claims(n.note)
+    notes.day_notes = [n for n in notes.day_notes if n.note]
+    return notes
 
 
 async def narrate(plan: TripPlan) -> AiNotes:
@@ -41,7 +53,7 @@ async def narrate(plan: TripPlan) -> AiNotes:
     notes: AiNotes = res[0]
     if len(res) > 1 and not isinstance(res[1], BaseException):
         notes.savings = res[1].savings[:3]
-    return tell_gateway(ground(notes, plan), plan)
+    return state_budget(tell_gateway(ground(notes, plan), plan), plan)
 
 
 def tell_gateway(notes: AiNotes, plan: TripPlan) -> AiNotes:
@@ -49,8 +61,8 @@ def tell_gateway(notes: AiNotes, plan: TripPlan) -> AiNotes:
     own sentence. English only: a summary in another language keeps its own voice, and the route card has the note."""
     for leg in plan.legs:
         for o in leg.options:
-            if not (o.via and o.note):
-                continue
+            if not (o.via and o.note) or (o is not leg.pick and leg.pick and o.duration_min >= leg.pick.duration_min):
+                continue  # no advice to change to a route that is no faster
             if o.via not in notes.overview and prompts.detect_language(notes.overview) == "english":
                 notes.overview = f"{notes.overview.rstrip()} {'' if o is leg.pick else 'If the budget allows, there is a faster way: '}{o.note}"
             return notes

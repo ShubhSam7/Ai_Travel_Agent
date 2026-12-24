@@ -32,6 +32,8 @@ class TripState(TypedDict, total=False):
     # research: tool results by cache key (parallel steps merge into it)
     results: Annotated[dict[str, Any], merge]
     reused: list[str]
+    leg_dates: list[Any]                   # the day each leg really leaves, when that differs from the planned nights
+    date_rounds: int                       # how often legs were searched again for such a day
     # agents (commit 2 fills these)
     traveler_dna: dict[str, Any]           # cross-trip preferences sent by the browser
     intent_brief: dict[str, Any]           # Brain: vibe, must-haves, dealbreakers, pace, budget ceiling
@@ -41,7 +43,7 @@ class TripState(TypedDict, total=False):
     stays_report: dict[str, Any]           # 3-5 curated stays per stop with reasons; junk dropped
     critic_feedback: list[dict[str, Any]]  # Reality Critic issues: {kind, severity, message, target, fix}
     revision_count: int                    # hard cap: 1
-    adjustments: dict[str, Any]            # the critic's fixes for synthesize: cheapest_legs, rest_after_long_transit, avoid_stays, refetch
+    adjustments: dict[str, Any]            # the critic's fixes for synthesize: cheapest_legs, fit_dates, rest_after_long_transit, avoid_stays, refetch
     reasoning_log: Annotated[list[dict[str, Any]], operator.add]  # {agent, thought, action, t}, appended by any node
     # output
     plan: TripPlan

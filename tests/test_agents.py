@@ -91,7 +91,7 @@ async def test_subagents_run_in_parallel_and_reports_merge(tools, models, monkey
     assert plan.stops[0].stays[0].name == "Pine Homestay" and plan.stops[0].stays[0].note == "Quiet, pine views"
     assert "Doon Boys Hostel" not in [s.name for s in plan.stops[0].stays]
     assert all(o.note is None for lg in plan.legs for o in lg.options)  # the model wrote no notes
-    assert plan.review and plan.review.status == "approved" and plan.ai.overview == "Lovely trip."
+    assert plan.review and plan.review.status == "approved" and plan.ai.overview == "Lovely trip. Budget check: the typical total of ₹25,200 is within your ₹40,000 budget, with ₹14,800 to spare."
     assert [t["agent"] for t in thoughts][0] == "brain" and {"scout", "transit", "stays", "critic"} <= {t["agent"] for t in thoughts}
     assert len(state["reasoning_log"]) == len(thoughts)
 
@@ -143,7 +143,7 @@ async def test_critic_reorders_backtracking_stops_and_fetches_only_new_legs(tool
     monkeypatch.setattr(G, "geocode", geocode)
     seen: list[tuple[str, str]] = []
 
-    async def legs(o, op, d, dp, n, reverse=False, on=None):
+    async def legs(o, op, d, dp, n, reverse=False, on=None, month=None):
         seen.append((op.name, dp.name))
         return [opt("Cheapest", Mode.bus, 300, 700)]
     monkeypatch.setattr(planner, "transport_options", legs)

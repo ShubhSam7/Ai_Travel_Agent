@@ -1,3 +1,5 @@
+import { blockedReason } from "./blocked";
+import { typical } from "./format";
 import type { PlanRecord } from "@/shared/api/types";
 
 const inrFmt = new Intl.NumberFormat("en-IN");
@@ -25,14 +27,14 @@ export function shareSummary(record: PlanRecord | null): ShareSummary {
   const req = record.request;
   const stops = req.stops?.length ? req.stops.map((s) => s.place) : req.destination ? [req.destination] : [];
   const route = routeText(req.origin, stops);
-  const total = record.plan?.total_cost;
-  const cost = total ? Math.round((total.low_inr + total.high_inr) / 2) : req.budget_inr ?? null;
+  const blocked = blockedReason(record.plan), total = blocked ? null : record.plan?.total_cost;
+  const cost = total ? typical(total) : req.budget_inr ?? null;
   const facts = [
     req.days ? `${req.days} days` : null,
     `${req.travelers} traveller${req.travelers > 1 ? "s" : ""}`,
     cost ? `${total ? "~" : "budget "}₹${inrFmt.format(cost)}` : null,
   ].filter((x): x is string => Boolean(x));
-  const stopsText = record.plan?.stops?.length
+  const stopsText = blocked ? `This trip doesn’t work yet: ${blocked}.` : record.plan?.stops?.length
     ? `${record.plan.stops.length} stop${record.plan.stops.length > 1 ? "s" : ""}: trains, buses and flights for every leg, stays, things to do and a day-by-day plan.`
     : "Routes, stays, season and a day-by-day plan.";
   return { title: [route, ...facts].join(" · "), description: stopsText, route, facts };

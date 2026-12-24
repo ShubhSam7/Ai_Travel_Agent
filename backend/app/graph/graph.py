@@ -7,6 +7,9 @@
       ┌──────────────────────────── approve ─────────────────────────────────────────────────────────────────┤
       └→ narrate → END            revise (once) → synthesize, or → prepare when the stops were reordered ←──┘
 
+    A long journey moves the days after it. When synthesize finds a leg leaving on another day than it was searched
+    for, that leg goes back through run_step for the real day before the critic sees the plan.
+
 Progress events keep the format the UI already understands: (step, status, message, label).
 Emit is passed in `config["configurable"]["emit"]`.
 """
@@ -30,7 +33,7 @@ from .agents import critic as critic_agent
 from .agents.common import think
 from .agents.composer import compose_plan
 from .agents.narrator import narrate
-from .agents.research import Step, dump_results, steps_for
+from .agents.research import Step, closed_roads, dump_results, leg_date, steps_for
 from .agents.scout import scout
 from .agents.stays import curator
 from .agents.transit import transit
@@ -84,13 +87,14 @@ async def brain(state: TripState, config: RunnableConfig) -> dict:
     return {"request": req, "month": month, "stop_reqs": stop_reqs, "nights": nights, "origin_p": origin_p, "stop_ps": stop_ps,
             "suggestion": suggestion, "traveler_dna": req.traveler_dna or {},
             "intent_brief": intent.model_dump(exclude={"missions", "route", "thought", "understood"}),
-            "missions": intent.missions.model_dump(), "revision_count": 0, "adjustments": {}, "reasoning_log": [entry]}
+            "missions": intent.missions.model_dump(), "revision_count": 0, "adjustments": {},
+            "leg_dates": [], "date_rounds": 0, "reasoning_log": [entry]}
 
 
 async def prepare(state: TripState, config: RunnableConfig) -> dict:
     """Announce the step count and carry over results the parent plan already has."""
     if state.get("revision_count"):
-        return {}  # the critic moved or reordered stops: fan_out fetches only what that changed
+        return {"leg_dates": []}  # the critic moved or reordered stops: fan_out fetches only what that changed
     emit = _emit(config)
     steps = steps_for(state)
     prev = state.get("prev_results") or {}
@@ -129,11 +133,35 @@ async def gather(state: TripState) -> dict:
 async def synthesize(state: TripState, config: RunnableConfig) -> dict:
     emit = _emit(config)
     await emit("budget", "running", "Building itinerary & budget", "Building itinerary & budget")
-    plan, extras = compose_plan(state)
+    plan, extras = compose_plan(state, await closed_roads(state))
     req = state["request"]
+    dates = [lg.date for lg in plan.legs]
+    if moved := [i for i, d in enumerate(dates) if d != leg_date(state, i)]:
+        # Each round settles at least one more leg (a leg's day depends only on the legs before it). The cap is for
+        # trips that go through the same two places twice, where a pick can flip back and forth.
+        rounds = state.get("date_rounds") or 0
+        if rounds < 2 * len(dates):
+            prev = state.get("prev_results") or {}
+            known = {s.cache: prev[s.cache] for s in _leg_steps({**state, "leg_dates": dates}) if s.cache in prev}
+            return {"plan": None, "leg_dates": dates, "date_rounds": rounds + 1, "results": known}
+        for i in moved:
+            lg = plan.legs[i]
+            plan.warnings.append(f"Check that {lg.from_name.split(',')[0]} to {lg.to_name.split(',')[0]} runs on "
+                                 f"{lg.date:%a %d %b} before booking: we couldn't confirm it for that day.")
     await emit("budget", "done", f"Estimated ₹{plan.total_cost.low_inr:,}–{plan.total_cost.high_inr:,} for {req.travelers}",
                "Building itinerary & budget")
     return {"plan": plan, "extras": extras}
+
+
+def _leg_steps(state: dict) -> list[Step]:
+    return [s for s in steps_for(state) if s.key.startswith("leg")]
+
+
+def after_synthesize(state: TripState) -> list[Send] | str:
+    if state["plan"] is not None:
+        return "critic"
+    have = state.get("results") or {}
+    return [Send("run_step", {"step": s}) for s in _leg_steps(state) if s.cache not in have] or "gather"
 
 
 async def critic(state: TripState, config: RunnableConfig) -> dict:
@@ -150,6 +178,9 @@ async def critic(state: TripState, config: RunnableConfig) -> dict:
         if (i.get("fix") or {}).get("action") == "reresolve":
             plan.warnings.insert(0, f"{i['message']}. We couldn't confirm this place: check it, or type it with its state.")
     plan.review = critic_agent.verdict(state.get("critic_feedback") or issues if revised else issues, issues, revised)
+    critic_agent.block(plan.review, critic_agent.guard(plan))
+    if plan.review.status == "blocked":
+        plan.warnings = [plan.review.summary + ".", *(w for w in plan.warnings if not w.startswith("You get home about "))]
     entry = await think(config, "critic", plan.review.summary + ".", issues=len(plan.review.issues), verdict=plan.review.status)
     return {"plan": plan, "critic_feedback": issues if not revised else state.get("critic_feedback") or [],
             "reasoning_log": [entry]}
@@ -178,9 +209,13 @@ def after_revise(state: TripState) -> str:
 async def narrate_node(state: TripState, config: RunnableConfig) -> dict:
     emit, plan = _emit(config), state["plan"]
     label = "Writing your trip summary"
+    if plan.review and plan.review.status == "blocked":  # nothing to look forward to yet, so no summary that says so
+        await emit("ai", "done", "No summary: this trip doesn't work yet", label)
+        return {"plan": plan}
     await emit("ai", "running", label, label)
     try:
         plan.ai = await asyncio.wait_for(narrate(plan), NARRATE_TIMEOUT_S)
+        critic_agent.guard(plan)  # the summary is checked like the day plan
         await emit("ai", "done", plan.ai.overview[:140] or "Summary ready", label)
     except Exception as e:  # the plan is still good without the AI layer
         log.warning("narrator failed: %s", e)
@@ -208,7 +243,7 @@ def build_plan_graph(checkpointer=None):
     for agent in ("scout", "transit", "stays"):
         g.add_edge("gather", agent)
     g.add_edge(["scout", "transit", "stays"], "synthesize")
-    g.add_edge("synthesize", "critic")
+    g.add_conditional_edges("synthesize", after_synthesize, ["run_step", "gather", "critic"])
     g.add_conditional_edges("critic", after_critic, ["revise", "narrate", END])
     g.add_conditional_edges("revise", after_revise, ["prepare", "synthesize"])
     g.add_edge("narrate", END)
@@ -240,7 +275,7 @@ async def run_plan(req: TripRequest, emit, *, prev_results: dict[str, Any] | Non
     state = await plan_graph(checkpointed=remember).ainvoke(
         {"request": req, "prev_results": prev_results or {}, "parent": parent, "day_overrides": day_overrides or [], "results": {},
          "traveler_dna": req.traveler_dna or {}},
-        config={"configurable": configurable, "recursion_limit": 60},
+        config={"configurable": configurable, "recursion_limit": 100},
         **({"durability": "exit"} if remember else {}),  # one checkpoint per plan (its final state), not one per step
     )
     extras = dict(state["extras"])

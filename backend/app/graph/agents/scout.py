@@ -1,4 +1,4 @@
-"""Discovery & Vibe Scout: season verdicts, what's closed this month, the sights that fit the vibe, offbeat swaps.
+"""Discovery & Vibe Scout: season verdicts, what's left out this month, the sights that fit the vibe, offbeat swaps.
 
 Deterministic first (closures come from seasons.yaml via the research step), then one LLM pass that ranks
 activities for the vibe and writes warnings. Every name the model returns must exist in the data."""
@@ -36,7 +36,7 @@ def stop_facts(state: dict[str, Any]) -> list[dict[str, Any]]:
             "stop": p.label,
             "season": {"label": season.label, "score": season.score, "why": season.reasons[:2]} if season else None,
             "open": [f"{a.name} ({a.category})" for a in acts if a.season_ok][:18],
-            "closed": [a.name for a in acts if not a.season_ok][:8],
+            "left_out": sum(not a.season_ok for a in acts),  # a count only: the model never sees their names
             "tips": [x.text[:160] for k in ("reddit", "instagram", "x") for x in social.get(k, [])][:4],
         })
     return out
@@ -47,7 +47,7 @@ def _known(facts: list[dict[str, Any]]) -> tuple[set[str], dict[str, set[str]]]:
     acts: dict[str, set[str]] = {}
     for f in facts:
         names.add(short(f["stop"]).lower())
-        a = {x.rsplit(" (", 1)[0].lower() for x in f["open"]} | {x.lower() for x in f["closed"]}
+        a = {x.rsplit(" (", 1)[0].lower() for x in f["open"]}
         acts[f["stop"]] = a
         names |= a
     return names, acts
@@ -72,8 +72,8 @@ def _summary(facts: list[dict[str, Any]], month: int) -> str:
     for f in facts:
         s = f["season"]
         part = f"{short(f['stop'])}: {s['label'].lower()} in {calendar.month_abbr[month]}" if s else short(f["stop"])
-        if f["closed"]:
-            part += f", {len(f['closed'])} closed ({', '.join(f['closed'][:2])})"
+        if f["left_out"]:
+            part += f", {f['left_out']} left out as closed or unsafe"
         bits.append(part)
     return "Season check — " + "; ".join(bits) + "."
 

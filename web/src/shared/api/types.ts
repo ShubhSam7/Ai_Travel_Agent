@@ -60,6 +60,7 @@ export interface RouteOption {
   label: string;
   legs: Leg[];
   group_cost?: CostBand | null;
+  duration_min?: number; // door to door, waits included
   via?: string | null; // gateway city it changes at, when the direct train is poor
   note?: string | null;
 }
@@ -224,18 +225,18 @@ export interface ProgressEvent {
   /** Agent reasoning: step "__thought__" with type agent_thought / critic_check. Absent on plain progress. */
   type?: "progress" | "agent_thought" | "critic_check";
   agent?: AgentName;
-  verdict?: "revise" | "approved" | "revised";
+  verdict?: "revise" | "approved" | "revised" | "blocked";
 }
 
 export interface ReviewIssue {
-  kind: "budget" | "fatigue" | "season" | "geo" | "stay" | string;
+  kind: "dates" | "budget" | "fatigue" | "season" | "geo" | "stay" | string;
   severity: "critical" | "warning" | string;
   message: string;
   fixed: boolean;
 }
 
 export interface PlanReview {
-  status: "approved" | "revised" | string;
+  status: "approved" | "revised" | "blocked" | string;
   issues: ReviewIssue[];
   summary: string;
 }

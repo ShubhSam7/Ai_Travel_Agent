@@ -89,3 +89,21 @@ async def test_web_search_drops_relative_redirect_links(monkeypatch):
     monkeypatch.setattr(logic, "_ddg", lambda q, n: rows)
     out = await logic.web_search("tawang group trip")
     assert [r["href"] for r in out] == ["https://example-treks.in/tawang"]
+
+
+async def test_searches_name_the_region_and_drop_results_about_somewhere_else(monkeypatch):
+    from mcp_servers.research import logic
+
+    asked = []
+
+    async def fake_search(q, n=8):
+        asked.append(q)
+        return [{"title": "Things to do in Kaza", "href": "https://a.example/x", "body": "Monasteries"},
+                {"title": "Best places in Himachal Pradesh", "href": "https://b.example/y", "body": "Shimla and more"},
+                {"title": "Kazakhstan travel guide", "href": "https://c.example/z", "body": "Almaty"}]
+
+    monkeypatch.setattr(logic, "web_search", fake_search)
+    finds = await logic.activity_web("Kaza, Himachal Pradesh", ["sightseeing"])
+    assert asked == ["top places to visit in Kaza Himachal Pradesh"]
+    assert [f.title for f in finds] == ["Things to do in Kaza"]
+    assert not logic.relevant("Amazing trip and trek in Himachal Pradesh, stay at a lovely homestay", "Kaza, Himachal Pradesh")

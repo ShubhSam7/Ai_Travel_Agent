@@ -85,13 +85,13 @@ def simplify(line: list[Point], near: list[Point], fine: float = 0.0003, coarse:
     return [(round(line[i][0], 4), round(line[i][1], 4)) for i in sorted(keep)]
 
 
-async def road_line(a: Point, b: Point, near: list[Point]) -> dict[str, Any] | None:
-    """{km, path} of the drive, or None when the router can't answer (the atlas then draws a straight hop)."""
-    key = f"roadline2:{a[0]:.3f},{a[1]:.3f}:{b[0]:.3f},{b[1]:.3f}"
+async def road_line(a: Point, b: Point, near: list[Point], through: list[Point] | None = None) -> dict[str, Any] | None:
+    """{km, path} of the drive (sent `through` towns when the short road is shut), or None when the router can't answer (the atlas then draws a straight hop)."""
+    key = f"roadline2:{a[0]:.3f},{a[1]:.3f}:{b[0]:.3f},{b[1]:.3f}" + "".join(f":{x:.3f},{y:.3f}" for x, y in through or [])
     if (hit := cache().get(key)) is not None:
         return hit
     try:
-        data = await fetch_json(OSRM_URL.format(lon1=a[0], lat1=a[1], lon2=b[0], lat2=b[1]),
+        data = await fetch_json(OSRM_URL.split("{")[0] + ";".join(f"{x},{y}" for x, y in (a, *(through or []), b)),
                                 params={"overview": "full", "geometries": "geojson"}, ttl=0, retries=1, timeout=10)
         r = data["routes"][0]
         line = [(float(x), float(y)) for x, y in r["geometry"]["coordinates"]]
@@ -109,6 +109,7 @@ async def atlas(plan: TripPlan, origin: dict[str, Any] | None) -> dict[str, Any]
     stops = [(s.lon, s.lat) for s in plan.stops]
     chain = [home, *stops, home]
     segs: list[dict[str, Any]] = []
+    drives: dict[int, list[Point]] = {}  # segment → towns its road is sent through
     for li, leg in enumerate(plan.legs):
         opt = leg.pick
         a, b = (chain[li], chain[li + 1]) if li + 1 < len(chain) else (None, None)
@@ -117,13 +118,15 @@ async def atlas(plan: TripPlan, origin: dict[str, Any] | None) -> dict[str, Any]
             continue
         for i, (x, (p, q)) in enumerate(zip(opt.legs, ends(opt.legs, a, b))):
             segs.append({"leg": li, "i": i, "mode": x.mode.value, "from": place_name(x.from_place), "to": place_name(x.to_place), "a": p, "b": q})
+            if x.through:
+                drives[len(segs) - 1] = x.through
 
-    async def line(s: dict[str, Any]) -> None:
+    async def line(s: dict[str, Any], through: list[Point] | None) -> None:
         if s["mode"] in ("bus", "cab") and s["a"] and s["b"] and haversine_km(s["a"][1], s["a"][0], s["b"][1], s["b"][0]) > 0.5:
-            if got := await road_line(s["a"], s["b"], stops):
+            if got := await road_line(s["a"], s["b"], stops, through):
                 s.update(got)
 
-    tasks = [asyncio.create_task(line(s)) for s in segs]
+    tasks = [asyncio.create_task(line(s, drives.get(i))) for i, s in enumerate(segs)]
     if tasks:
         _, late = await asyncio.wait(tasks, timeout=ROADS_TIMEOUT_S)
         for t in late:

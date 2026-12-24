@@ -4,7 +4,9 @@ import Link from "next/link";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 import type { TripPlan } from "@/shared/api/types";
-import { inr, MONTHS, niceDate } from "@/shared/lib/format";
+import { blockedReason } from "@/shared/lib/blocked";
+import { inr, MONTHS, niceDate, typical } from "@/shared/lib/format";
+import { BlockedNotice } from "@/shared/ui/BlockedNotice";
 import { Icon } from "@/shared/ui/Icon";
 import { MODE_NAME, RideCard } from "@/shared/ui/RideCard";
 import { StayCard } from "@/shared/ui/StayCard";
@@ -25,7 +27,7 @@ export const Panel = forwardRef<HTMLDivElement, Props>(function Panel({ slug, pl
   const [up, setUp] = useState(false), [perHead, setPerHead] = useState(false);
   useEffect(() => { scroll.current?.scrollTo(0, 0); }, [node.id]);
 
-  const people = plan.request.travelers, cost = plan.total_cost, mid = cost ? (cost.low_inr + cost.high_inr) / 2 : null;
+  const people = plan.request.travelers, cost = plan.total_cost, mid = cost ? typical(cost) : null;
   const trip = { slug, title: [plan.request.origin, ...plan.stops.map((s) => s.name)].map(short).join(" → ") };
 
   const peek = () => (root.current?.offsetHeight ?? 0) - 236;
@@ -42,13 +44,13 @@ export const Panel = forwardRef<HTMLDivElement, Props>(function Panel({ slug, pl
     <div ref={root} className={`a-panel a-glass${up ? " up" : ""}${folded ? " a-tucked" : ""}`} inert={folded || undefined}>
       <button type="button" className="a-grab" aria-label={up ? "Collapse trip details" : "Expand trip details"} aria-expanded={up} {...grab} />
       <div ref={scroll} className="a-scroll">
-        {node.kind === "overview" ? <Overview plan={plan} nodes={nodes} heights={heights} trip={trip} /> : node.kind === "stop" ? <Stop plan={plan} node={node} height={heights[node.id]} trip={trip} /> : <Passing plan={plan} node={node} height={heights[node.id]} />}
-        <p style={{ marginTop: 18 }} className="a-sm"><Link href={`/p/${slug}`}>Read the full itinerary</Link></p>
+        {blockedReason(plan) ? <><span className="a-lab">Final check</span><h1>{trip.title}</h1><BlockedNotice plan={plan} slug={slug} /></> : node.kind === "overview" ? <Overview plan={plan} nodes={nodes} heights={heights} trip={trip} /> : node.kind === "stop" ? <Stop plan={plan} node={node} height={heights[node.id]} trip={trip} /> : <Passing plan={plan} node={node} height={heights[node.id]} />}
+        <p style={{ marginTop: 18 }} className="a-sm"><Link href={`/p/${slug}`}>{blockedReason(plan) ? "See the routes we checked" : "Read the full itinerary"}</Link></p>
       </div>
       <div className="a-foot">
         <div className="a-r">
           <div>
-            <strong>{mid == null ? "No estimate" : inr(Math.round((perHead ? mid / people : mid) / 10) * 10)}</strong>
+            <strong>{mid == null || blockedReason(plan) ? "No estimate" : inr(Math.round((perHead ? mid / people : mid) / 10) * 10)}</strong>
             <span className="a-sm a-fnt">{perHead ? "per person" : `${people} traveller${people > 1 ? "s" : ""}`} · Estimated all-in</span>
           </div>
           <div className="a-seg" role="group" aria-label="Show cost as">
@@ -70,7 +72,7 @@ type Trip = { slug: string; title: string };
 function Overview({ plan, nodes, heights, trip }: { plan: TripPlan; nodes: TripNode[]; heights: Record<string, number>; trip: Trip }) {
   const stops = plan.stops, high = Math.max(...nodes.filter((n) => n.kind === "stop").map((n) => heights[n.id] ?? -1)), from = heights[nodes[1]?.id];
   const date = plan.request.start_date, first = pick(plan.legs[0]), chosenVia = plan.legs.map(pick).find((o) => o?.via && o.note);
-  const other = plan.legs.flatMap((l) => l.options.filter((o) => o.via && o.note && o !== pick(l)))[0];
+  const other = plan.legs.flatMap((l) => l.options.filter((o) => o.via && o.note && (o.duration_min ?? minutes(o.legs)) < (pick(l)?.duration_min ?? minutes(pick(l)?.legs ?? []))))[0];
   const s = stops[0], stay = s?.stays.find((x) => x.name === s.stay_pick) ?? s?.stays[0];
   const modes = [...new Set((first?.legs ?? []).filter((l) => l.mode !== "walk").map((l) => MODE_NAME[l.mode].toLowerCase()))].join(", then ");
   return (
@@ -86,7 +88,7 @@ function Overview({ plan, nodes, heights, trip }: { plan: TripPlan; nodes: TripN
       {(chosenVia || first) && (
         <div className="a-card a-okc">
           <div className="a-h"><Icon name="gate" /> {chosenVia ? `Smart routing via ${chosenVia.via}` : "How you get there"}</div>
-          <p>{chosenVia?.note ?? <>{modes.charAt(0).toUpperCase() + modes.slice(1)}: about {Math.max(1, Math.round(minutes(first!.legs) / 60))} h on the way out.</>}</p>
+          <p>{chosenVia?.note ?? <>{modes.charAt(0).toUpperCase() + modes.slice(1)}: about {Math.max(1, Math.round((first!.duration_min ?? minutes(first!.legs)) / 60))} h on the way out.</>}</p>
           {!chosenVia && other && <p style={{ marginTop: 8 }}>A faster option via {other.via}: {other.note}</p>}
         </div>
       )}

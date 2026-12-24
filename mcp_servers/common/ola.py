@@ -50,6 +50,38 @@ async def drive(lat1: float, lon1: float, lat2: float, lon2: float) -> tuple[flo
         return None
 
 
+def _decode(line: str) -> list[tuple[float, float]]:
+    """(lat, lon) points of an encoded polyline."""
+    out, i, at = [], 0, [0, 0]
+    while i < len(line):
+        for axis in (0, 1):
+            value = shift = 0
+            while True:
+                bits = ord(line[i]) - 63
+                i += 1
+                value |= (bits & 31) << shift
+                shift += 5
+                if bits < 32:
+                    break
+            at[axis] += ~(value >> 1) if value & 1 else value >> 1
+        out.append((at[0] / 1e5, at[1] / 1e5))
+    return out
+
+
+async def drive_line(lat1: float, lon1: float, lat2: float, lon2: float) -> tuple[float, float, list[tuple[float, float]]] | None:
+    """(km, minutes, points) by road, or None. The points say which mountain passes the road goes over."""
+    a, b = f"{lat1:.5f},{lon1:.5f}", f"{lat2:.5f},{lon2:.5f}"
+    data = await _call("POST", "/routing/v1/directions",
+                       {"origin": a, "destination": b, "overview": "full", "steps": "false"},
+                       f"ola:line:{a}:{b}")
+    try:
+        route = data["routes"][0]
+        leg = route["legs"][0]
+        return leg["distance"] / 1000, leg["duration"] / 60, _decode(route.get("overview_polyline") or "")
+    except (TypeError, KeyError, IndexError):
+        return None
+
+
 async def geocode(query: str) -> dict | None:
     """{name, lat, lon, state} for the best match in India, or None."""
     data = await _call("GET", "/places/v1/geocode", {"address": query, "language": "English"},

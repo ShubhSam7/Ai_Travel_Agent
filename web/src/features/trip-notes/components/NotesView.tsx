@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 
 import type { TripPlan } from "@/shared/api/types";
 import { usePlan } from "@/shared/api/usePlan";
-import { inr, niceDate } from "@/shared/lib/format";
+import { blockedReason } from "@/shared/lib/blocked";
+import { inr, niceDate, typical } from "@/shared/lib/format";
 import { Credit, usePhoto } from "@/shared/ui/PlacePhoto";
 import { labels, type NoteDay, notebook, RIDE_ICON, scribble, short, sketch } from "../model/notes";
 
@@ -14,6 +15,8 @@ export function NotesView({ slug, print }: { slug: string; print: boolean }) {
   const { record, error } = usePlan(slug);
   if (error) return <p className="n-msg">Couldn’t open this trip: {error}</p>;
   if (!record?.plan) return <p className="n-msg" role="status">Opening your notes…</p>;
+  const blocked = blockedReason(record.plan);
+  if (blocked) return <p className="n-msg">No notes for this trip yet. {blocked}. <Link href={`/p/${slug}`}>Back to the trip</Link></p>;
   return <Notebook slug={slug} plan={record.plan} origin={record.extras?.origin} print={print} />;
 }
 
@@ -21,7 +24,7 @@ function Notebook({ slug, plan, origin, print }: { slug: string; plan: TripPlan;
   const days = notebook(plan), stops = plan.stops ?? [], people = plan.request.travelers;
   const title = [plan.request.origin, ...stops.map((s) => s.name)].map(short).filter((x, i, a) => a.indexOf(x) === i);
   const start = plan.days[0]?.date, end = plan.days.at(-1)?.date;
-  const mid = plan.total_cost ? Math.round((plan.total_cost.low_inr + plan.total_cost.high_inr) / 20) * 10 : null;
+  const mid = plan.total_cost ? typical(plan.total_cost) : null;
   const places = [...new Set([...stops.map((s) => s.name), ...days.flatMap((d) => (d.photo ? [d.photo] : []))])];
   const ready = useReadyToPrint(print);
   const before = [...new Set([...(plan.ai?.watch_outs ?? []), ...plan.warnings])].slice(0, 6);
