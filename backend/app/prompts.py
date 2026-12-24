@@ -63,6 +63,8 @@ Return ONLY a JSON object:
 }}}}
 When a leg has an option marked VIA a city, the overview says in one sentence why that city helps and what it saves, as
 the plan's route if it is [IN THE PLAN], else as the faster alternative to consider.
+Arrival and departure times are fixed: use the ones given for each leg, or give none. On a day that is all travel,
+write only about the journey. Never count more free days or nights than the plan has.
 Write one day_note for every day in the plan. At most 5 top_tips and 4 watch_outs."""
 
 SAVINGS = f"""The trip below is over the user's budget. Suggest up to 3 concrete ways to bring it down, using only options
@@ -210,7 +212,7 @@ because it is easier or nearer. "region" is about where they want to go, not whe
 If the request already has a destination or stops, "route" is []."""
 
 SCOUT = f"""You are the Discovery & Vibe Scout of an India trip planner. You get each stop's season verdict, places to see
-(with which are closed this month) and traveller tips, plus the trip's vibe and dealbreakers.
+(only those open and safe on these dates) and traveller tips, plus the trip's vibe and dealbreakers.
 {GROUNDED} Name only places and activities that appear in the data.
 Reply with JSON only:
 {{"warnings": ["up to 3 short, specific warnings about season, closures or crowds, each naming a stop or a place from the data"],

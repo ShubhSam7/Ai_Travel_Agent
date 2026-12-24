@@ -150,7 +150,7 @@ def rails(monkeypatch):
     async def between(a, b, on=None):
         return [dict(t) for t in table.get((a, b), [])]
 
-    async def road(a, b):
+    async def road(a, b, month=None):
         km = haversine_km(a.lat, a.lon, b.lat, b.lon) * 1.3
         h = round(km / 45, 1)
         leg = lambda mode: {"mode": mode, "from_place": a.label, "to_place": b.label, "duration_min": round(h * 60),  # noqa: E731
@@ -217,14 +217,19 @@ async def test_the_hub_is_told_in_the_thought_and_the_summary_digest(maps, model
 
 def test_summary_adds_the_hub_only_when_it_was_left_out():
     from backend.app.graph.agents.narrator import tell_gateway
-    from backend.app.models import AiNotes, RouteOption, TravelLeg, TripPlan
+    from backend.app.models import AiNotes, CostBand, Leg, Mode, RouteOption, TravelLeg, TripPlan
 
-    slow, hub = RouteOption(label="Cheapest", legs=[]), RouteOption(label="Fastest", legs=[], via="Bhopal", note="Take a train to Bhopal, then fly.")
+    ride = lambda m: [Leg(mode=Mode.bus, from_place="A", to_place="B", duration_min=m, cost=CostBand(low_inr=1, high_inr=1))]  # noqa: E731
+    slow = RouteOption(label="Cheapest", legs=ride(1500))
+    hub = RouteOption(label="Fastest", legs=ride(600), via="Bhopal", note="Take a train to Bhopal, then fly.")
     plan = TripPlan(request=TripRequest(origin="Lalitpur", destination="Pune"), destination="Pune",
                     legs=[TravelLeg(from_name="Lalitpur", to_name="Pune", options=[slow, hub])])
     assert tell_gateway(AiNotes(overview="A fine winter trip to Pune."), plan).overview.endswith("a faster way: Take a train to Bhopal, then fly.")
     plan.legs[0].chosen = 1
     assert "faster way" not in tell_gateway(AiNotes(overview="A fine winter trip to Pune."), plan).overview
+    plan.legs[0].chosen, slow.legs = 0, ride(300)  # the route in the plan is already quicker than the hub
+    assert tell_gateway(AiNotes(overview="A fine winter trip to Pune."), plan).overview == "A fine winter trip to Pune."
+    slow.legs = ride(1500)
     for said in ("You go through Bhopal to save time.", "Yeh trip bahut badhiya hai, aur kharcha kam hai."):
         assert tell_gateway(AiNotes(overview=said), plan).overview == said
 

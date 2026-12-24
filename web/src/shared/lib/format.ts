@@ -29,3 +29,6 @@ export function niceDate(iso?: string | null, opts: DateParts = { weekday: "shor
 }
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** The one typical total for a cost range, to the nearest ₹10 (same rounding as the server). */
+export const typical = (c: { low_inr: number; high_inr: number }) => Math.round((c.low_inr + c.high_inr) / 20) * 10;

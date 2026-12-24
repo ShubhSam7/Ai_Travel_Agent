@@ -8,14 +8,22 @@ problem it can solve. Deterministic, so it's fast, testable and never invents a 
             again in the trip's own state); else the stop order backtracks (fix: reorder with planner.best_order);
             two stops 700+ km apart on purpose are only a warning
   stay      the picked stay isn't a real stay (fix: swap it for the next one)
+  dates     the journeys, with time to change and some waking hours at every stop, don't get the traveller home by the
+            last day (fix: the cheapest routes that do; when even the quickest don't, the plan is blocked)
+
+Last, `guard` blocks what must never reach the traveller: a sight or check-in before they can be there, a closed or
+unsafe place, a claim that an over-budget trip fits, an arrival time or free day the plan doesn't have, or a journey
+that leaves before the previous one lands.
 
 The graph allows one revision: issues found → revise → compose again → critic again → approve."""
 
 from __future__ import annotations
 
+import datetime as dt
+import re
 from typing import Any
 
-from backend.app import places, planner
+from backend.app import money, places, planner, timing
 from backend.app.models import PlanReview, ReviewIssue, TripPlan
 from mcp_servers.common.geocode import haversine_km
 
@@ -25,6 +33,79 @@ from .stays import is_junk
 LONG_TRANSIT_MIN = 10 * 60
 HAUL_MIN = 14 * 60
 FAR_KM = 700
+
+
+def _names(text: str, names: list[str]) -> bool:
+    return any(re.search(rf"(?<!\w){re.escape(n)}(?!\w)", text, re.I) for n in names)
+
+
+def guard(plan: TripPlan) -> list[dict[str, Any]]:
+    """Take impossible, unsafe and false lines out of the day plan and summary. What can't be taken out (travel times
+    that overlap) comes back with no fix, and the plan is marked blocked."""
+    issues: list[dict[str, Any]] = []
+    closed = [n for s in plan.stops for n in s.left_out]
+    over = bool(plan.over_budget_inr)
+    travel = {line for lg in plan.legs if lg.pick for label in ("Travel home", *(f"Travel to {short(s.name)}" for s in plan.stops))
+              for line in planner._leg_text(lg.pick, label)}
+
+    early: list[list[str]] = [[] for _ in plan.days]  # per day, sights of a stop not reached yet
+    for st, leg in zip(plan.stops, plan.legs):
+        if leg.arrive_day is None:
+            continue
+        hour, minute = map(int, leg.arrive_time.split(":"))
+        too_late = hour * 60 + minute >= planner.EVENING_CUTOFF
+        for i in range(min(len(plan.days), leg.arrive_day + too_late)):
+            early[i] += [a.name for a in st.activities if a.name.lower() != short(st.name).lower()]
+
+    def bad(text: str, day: int) -> str | None:
+        if _names(text, closed):
+            return "closed"
+        if text in travel or text.startswith("Check out"):
+            return None
+        if timing.too_early(plan, day, text):
+            return "time"
+        if text.startswith(("Arrive in ", "Check in:")):
+            return None
+        if _names(text, early[day]):
+            return "time"
+        return "budget" if over and money.says_it_fits(text) else None
+
+    said = {"closed": "a closed or unsafe place", "time": "something before you can be there", "budget": "a false budget claim"}
+    for i, d in enumerate(plan.days):
+        found = {why for line in d.items if (why := bad(line, i))}
+        d.items = [line for line in d.items if not bad(line, i)]
+        if not d.title.startswith("Travel to ") and (why := bad(d.title, i)):
+            found.add(why)
+            d.title = f"Day {d.day}"
+        for why in sorted(found):
+            issues.append(_issue(why, "warning", f"Day {d.day}: removed {said[why]}", f"{why}{d.day}", {"action": "removed"}))
+
+    if notes := plan.ai:
+        ok = lambda text: not _names(text, closed) and not (over and money.says_it_fits(text))  # noqa: E731
+        right = lambda text: not timing.says_wrong_time(plan, text)  # noqa: E731
+        kept = money.keep_sentences(notes.overview, right)
+        if kept != notes.overview.strip():  # say it right instead
+            kept = f"{kept} {timing.line(plan)}".strip()
+        notes.overview = money.keep_sentences(kept, lambda s: s.startswith("Budget check:") or ok(s))
+        notes.watch_outs = [x for x in notes.watch_outs if ok(x) and right(x)]
+        notes.savings = [x for x in notes.savings if ok(x)]
+        for n in notes.day_notes:
+            n.note = money.keep_sentences(n.note, lambda s, n=n: right(s) and not timing.too_early(plan, n.day - 1, s))
+        notes.day_notes = [n for n in notes.day_notes if n.note and ok(n.note)]
+        notes.top_tips = [t for t in notes.top_tips if ok(t.text)]
+
+    for lg in plan.legs:
+        if lg.closed_pass and not lg.options:
+            issues.append(_issue("closed", "critical", f"Not possible: no open road from {short(lg.from_name)} to {short(lg.to_name)} "
+                                 f"because {lg.closed_pass} {'are' if ' and ' in lg.closed_pass else 'is'} usually shut on these dates", f"road-{lg.from_name}"))
+    for a, b in zip(plan.legs, plan.legs[1:]):
+        if a.arrive_day is None or b.depart_day is None:
+            continue
+        lands, leaves = (a.arrive_day, a.arrive_time), (b.depart_day, b.depart_time)
+        if leaves < lands:
+            issues.append(_issue("time", "critical", f"Not possible: you leave {short(b.from_name)} before you get there",
+                                 f"leg-{b.from_name}"))
+    return issues
 
 
 def _issue(kind: str, severity: str, message: str, target: str, fix: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -57,21 +138,57 @@ def better_order(origin_p: Any, stop_ps: list[Any]) -> tuple[list[int], int] | N
     return order, round(now - best)
 
 
+def asked_for(legs: list[Any], state: dict[str, Any]) -> set[int]:
+    """The legs whose route the traveller chose themselves."""
+    forced = {x["key"] for x in (state.get("transit_report") or {}).get("legs", []) if x.get("forced")}
+    return {i for i, lg in enumerate(legs) if f"{lg.from_name}→{lg.to_name}" in forced}
+
+
+def dates(plan: TripPlan, state: dict[str, Any]) -> list[dict[str, Any]]:
+    """Can the whole trip be done in the days there are? Worked out from the real journeys, not from the day plan."""
+    req, nights = plan.request, state.get("nights") or []
+    last = planner.last_day(req, nights)
+    if last is None or not plan.legs or len(nights) != len(plan.stops):
+        return []
+    now = planner.ways(plan.legs, nights, req.travelers, set(range(len(plan.legs))))[0]
+    if now.days <= last + 1:
+        return []
+    if not (state.get("adjustments") or {}).get("fit_dates"):
+        return [_issue("dates", "critical", f"The chosen journeys need {now.days} days, but the trip has {last + 1}", "dates",
+                       {"action": "fit_dates"})]
+    fixed = asked_for(plan.legs, state)
+    quick = planner.ways(plan.legs, nights, req.travelers, fixed)[0]
+    there = plan.legs[0]
+    day, at = divmod(quick.first, planner.timeline.DAY)
+    when = f"{req.start_date + dt.timedelta(days=day):%a %d %b}" if req.start_date else f"day {day + 1}"
+    message = (f"Not possible in {last + 1} day{'s' * (last > 0)}: even the quickest way found reaches {short(there.to_name)} about "
+               f"{planner.timeline.clock(at)} on {when}, and the whole trip needs at least {quick.days} days")
+    if fixed and planner.ways(plan.legs, nights, req.travelers)[0].days <= last + 1:
+        message += " with the route you asked for. Another route would fit"
+    return [_issue("dates", "critical", message, "dates")]
+
+
 def review(plan: TripPlan, state: dict[str, Any]) -> list[dict[str, Any]]:
     req, adj = plan.request, state.get("adjustments") or {}
-    issues: list[dict[str, Any]] = []
+    issues: list[dict[str, Any]] = dates(plan, state)
+    for lg in plan.legs:  # an unknown time is not a time that fits
+        if not lg.closed_pass and (not lg.pick or any(not x.duration_min for x in lg.pick.legs if x.mode.value != "walk")):
+            issues.append(_issue("time", "warning", f"The travel time from {short(lg.from_name)} to {short(lg.to_name)} is unknown, "
+                                 "so check that it fits your dates", f"unknown-{lg.from_name}"))
 
     # budget
-    if req.budget_inr and plan.total_cost and plan.total_cost.mid > req.budget_inr:
-        over = plan.total_cost.mid - req.budget_inr
-        forced = {x["key"] for x in (state.get("transit_report") or {}).get("legs", []) if x.get("forced")}
-        # A route the traveller asked for is theirs to change, not a saving for the critic to make.
-        dearer = [lg for lg in plan.legs if lg.options and lg.chosen != 0 and f"{lg.from_name}→{lg.to_name}" not in forced]
-        severe = plan.total_cost.mid > req.budget_inr * 1.1
+    if over := plan.over_budget_inr:
+        # A route the traveller asked for is theirs to change, not a saving for the critic to make. After the
+        # adjustments below, a leg that still isn't the cheapest is there because the cheapest takes too long.
+        fixed = asked_for(plan.legs, state)
+        dearer = [lg for i, lg in enumerate(plan.legs) if lg.options and lg.chosen != 0 and i not in fixed]
+        slow = bool(dearer) and bool(adj.get("fit_dates") or adj.get("cheapest_legs"))
+        dearer = [] if slow else dearer
+        severe = plan.total_inr > req.budget_inr * 1.1
         issues.append(_issue(
             "budget", "critical" if severe and dearer else "warning",
-            f"Typical cost ₹{plan.total_cost.mid:,} is ₹{over:,} over the ₹{req.budget_inr:,} budget"
-            + ("; cheaper routes are available" if dearer else ""),
+            f"Typical cost ₹{plan.total_inr:,} is ₹{over:,} over the ₹{req.budget_inr:,} budget"
+            + ("; cheaper routes are available" if dearer else "; cheaper routes take too long for these dates" if slow else ""),
             "total", {"action": "cheapest_legs"} if dearer and not adj.get("cheapest_legs") else None))
 
     # fatigue
@@ -81,10 +198,10 @@ def review(plan: TripPlan, state: dict[str, Any]) -> list[dict[str, Any]]:
         if minutes < LONG_TRANSIT_MIN:
             continue
         day = plan.days[di]
-        nxt = plan.days[di + 1] if di + 1 < len(plan.days) else None
+        nxt = next((d for d in plan.days[di + 1:] if not d.title.startswith("On the way")), None)
         evening = any(i.startswith("Evening:") and "rest after" not in i for i in day.items)
-        packed_next = bool(nxt and not nxt.title.startswith(("Travel to ", "Head home")) and len(nxt.items) >= 3
-                           and not nxt.items[0].startswith("Easy start"))
+        packed_next = bool(nxt and not nxt.title.startswith(("Travel to ", "Head home", "Arrive ")) and len(nxt.items) >= 3
+                           and not any(i.startswith("Easy start") for i in nxt.items))
         if evening or packed_next:
             issues.append(_issue("fatigue", "critical",
                                  f"Day {day.day}: about {minutes // 60}h on the move, then "
@@ -142,9 +259,9 @@ def needs_revision(issues: list[dict[str, Any]]) -> bool:
 def verdict(first: list[dict[str, Any]], now: list[dict[str, Any]], revised: bool) -> PlanReview:
     """The review shown on the plan: what the critic found, and which of it the revision fixed."""
     key = lambda i: (i["kind"], i["target"])  # noqa: E731
-    still = {key(i) for i in now}
-    issues = [ReviewIssue(kind=i["kind"], severity=i["severity"], message=i["message"], fixed=revised and key(i) not in still)
-              for i in first]
+    still = {key(i): i for i in now}  # what is still wrong is told as it is now
+    issues = [ReviewIssue(kind=i["kind"], severity=x["severity"], message=x["message"], fixed=revised and key(i) not in still)
+              for i in first for x in [still.get(key(i), i)]]
     seen = {key(i) for i in first}
     issues += [ReviewIssue(kind=i["kind"], severity=i["severity"], message=i["message"]) for i in now if key(i) not in seen]
     fixed = sum(i.fixed for i in issues)
@@ -156,3 +273,18 @@ def verdict(first: list[dict[str, Any]], now: list[dict[str, Any]], revised: boo
     else:
         summary = "Budget, pace, season, route and stays all check out"
     return PlanReview(status="revised" if revised else "approved", issues=issues, summary=summary)
+
+
+def block(review_: PlanReview, found: list[dict[str, Any]]) -> None:
+    """Add what `guard` did to the review; anything it couldn't remove marks the plan blocked."""
+    review_.issues += [ReviewIssue(kind=i["kind"], severity=i["severity"], message=i["message"], fixed=bool(i["fix"]))
+                       for i in sorted(found, key=lambda i: bool(i["fix"]))]
+    too_long = next((i for i in review_.issues if i.kind == "dates" and not i.fixed), None)
+    if too_long and not any(i["target"].startswith("road-") for i in found):
+        review_.status, review_.summary = "blocked", too_long.message
+    elif any(not i["fix"] for i in found):
+        why = "there is no open road on these dates" if any(i["target"].startswith("road-") for i in found) else "the travel times don't add up"
+        review_.status, review_.summary = "blocked", f"Not ready to use: {why}"
+    elif found:
+        review_.status = "revised"
+        review_.summary = f"Removed {len(found)} thing{'s' * (len(found) > 1)} that couldn't be true. {review_.summary}"

@@ -1,5 +1,6 @@
 import type { IntakeQuestion, TripBrief, TripRequest, TripRequestDraft } from "@/shared/api/types";
 import { addDaysISO } from "@/shared/lib/dates";
+import { niceDate } from "@/shared/lib/format";
 
 /** The five guided steps on the landing page, and the trip request they add up to. */
 export type Style = "Budget" | "Balanced" | "Comfort";
@@ -51,7 +52,7 @@ export function applyReading(j: Journey, d: TripRequestDraft, words: string, bri
 export interface Understood { key: string; text: string; tone: "want" | "avoid"; without: (j: Journey) => Journey }
 
 export function understood(j: Journey): Understood[] {
-  const b = j.brief, out: Understood[] = [];
+  const b = j.brief, d = j.draft, out: Understood[] = [];
   const edit = (p: (x: TripBrief) => Partial<TripBrief>) => (s: Journey): Journey => (s.brief ? { ...s, brief: { ...s.brief, ...p(s.brief) } } : s);
   if (b?.region) out.push({ key: "region", text: b.region.name, tone: "want", without: edit(() => ({ region: null })) });
   for (const s of stopsOf(j)) out.push({ key: `stop:${s.place}`, text: s.place.split(",")[0], tone: "want", without: (x) => ({ ...x, dropped: [...x.dropped, s.place] }) });
@@ -59,6 +60,11 @@ export function understood(j: Journey): Understood[] {
   if (b?.people) out.push({ key: "people", text: b.people === 1 ? "Just you" : `${b.people} people`, tone: "want", without: edit(() => ({ people: null, who: "" })) });
   for (const m of b?.must_haves ?? []) out.push({ key: `must:${m}`, text: m, tone: "want", without: edit((x) => ({ must_haves: x.must_haves.filter((y) => y !== m) })) });
   for (const a of b?.avoid ?? []) out.push({ key: `avoid:${a}`, text: `Avoid ${a}`, tone: "avoid", without: edit((x) => ({ avoid: x.avoid.filter((y) => y !== a) })) });
+  if (d?.origin && j.origin === d.origin) out.push({ key: "origin", text: `From ${d.origin.split(",")[0]}`, tone: "want", without: (x) => ({ ...x, origin: "", draft: x.draft && { ...x.draft, origin: null } }) });
+  if (d?.start_date && j.from === d.start_date) out.push({ key: "date", text: `Starting ${niceDate(d.start_date)}`, tone: "want", without: (x) => ({ ...x, from: "", to: "", draft: x.draft && { ...x.draft, start_date: null } }) });
+  if (d?.budget_inr && j.budget === String(d.budget_inr)) out.push({ key: "budget", text: `Budget ₹${d.budget_inr.toLocaleString("en-IN")}`, tone: "want", without: (x) => ({ ...x, budget: "", draft: x.draft && { ...x.draft, budget_inr: null } }) });
+  for (const i of d?.interests ?? []) out.push({ key: `interest:${i}`, text: i[0].toUpperCase() + i.slice(1), tone: "want", without: (x) => ({ ...x, draft: x.draft && { ...x.draft, interests: x.draft.interests?.filter((y) => y !== i) } }) });
+  if (d?.pace) out.push({ key: "pace", text: `${d.pace[0].toUpperCase()}${d.pace.slice(1)} pace`, tone: "want", without: (x) => ({ ...x, draft: x.draft && { ...x.draft, pace: null } }) });
   return out;
 }
 

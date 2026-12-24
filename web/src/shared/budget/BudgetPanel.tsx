@@ -12,7 +12,7 @@ import { breakdown, budgetStatus, chosenIndex, isChanged, perPerson, type Catego
 
 const COLOR: Record<CategoryKey, string> = { transit: "var(--accent)", stays: "var(--good)", food: "var(--flight)", local: "var(--faint)" };
 const choiceKey = (slug: string) => `tripplanner:budget:${slug}`;
-const minutes = (o: RouteOption) => o.legs.reduce((n, l) => n + (l.duration_min ?? 0), 0);
+const minutes = (o: RouteOption) => o.duration_min ?? o.legs.reduce((n, l) => n + (l.duration_min ?? 0), 0);
 
 export function useLegChoice(slug: string | null) {
   const [choice, setChoice] = useState<LegChoice>({});

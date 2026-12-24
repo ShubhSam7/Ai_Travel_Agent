@@ -16,7 +16,7 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
-from backend.app import planner
+from backend.app import planner, safety
 from backend.app.config import get_settings
 from backend.app.models import (
     Activity, GroupTrip, Insight, MetroInfo, RouteOption, SeasonVerdict, Stay, WebFind,
@@ -62,16 +62,38 @@ def by_key(state: dict) -> dict[str, Any]:
     return {s.key: results.get(s.cache) for s in steps_for(state)}
 
 
-async def leg_task(an: str, ap: Place, bn: str, bp: Place, travelers: int, on: dt.date | None, asked: Any) -> list[RouteOption]:
+async def leg_task(an: str, ap: Place, bn: str, bp: Place, travelers: int, on: dt.date | None, asked: Any,
+                   month: int | None = None) -> list[RouteOption]:
     """The usual options, plus the exact journey the traveller asked for ("via Delhi") when they asked for one."""
-    opts = await planner.transport_options(an, ap, bn, bp, travelers, on=on)
+    opts = await planner.transport_options(an, ap, bn, bp, travelers, on=on, month=month)
     if asked is None:
         return opts
     try:
-        own = await planner.via_route(an, ap, asked.via, await geocode(asked.via), bn, bp, asked.mode, asked.then, travelers, on)
+        own = await planner.via_route(an, ap, asked.via, await geocode(asked.via), bn, bp, asked.mode, asked.then, travelers, on, month)
     except Exception:  # noqa: BLE001 — an unknown town or no route: the transit agent reports it as unmet
         own = None
     return [*opts, own] if own else opts
+
+
+def leg_date(state: dict, i: int) -> dt.date | None:
+    """The day leg `i` is searched for: the day the composed plan leaves on once that is known (a long journey pushes
+    everything after it), until then the day it would leave if travel took no time."""
+    known = state.get("leg_dates") or []
+    if len(known) == len(state["nights"]) + 1:
+        return known[i]
+    start = state["request"].start_date
+    return start + dt.timedelta(days=sum(state["nights"][:i])) if start else None
+
+
+async def closed_roads(state: dict) -> dict[int, str]:
+    """For legs with no way to travel: the pass, shut on those dates, that the road needs. The road lookup is cached."""
+    found, ch, out = by_key(state), chain(state), {}
+    for i, ((_, a), (_, b)) in enumerate(zip(ch, ch[1:])):
+        month = on.month if (on := leg_date(state, i)) else state["month"]
+        if not found.get(f"leg{i}") and safety.shut_passes(a, b, month):
+            if shut := (await geo.road_route(a, b, month=month))["closed"]:
+                out[i] = shut
+    return out
 
 
 def steps_for(state: dict) -> list[Step]:
@@ -86,12 +108,11 @@ def steps_for(state: dict) -> list[Step]:
     for i in range(len(ch) - 1):
         (an, ap), (bn, bp) = ch[i], ch[i + 1]
         label = f"Routes {ap.name} → {bp.name}" if multi else ("Finding routes there" if i == 0 else "Finding routes back")
-        # Same date the composer gives this leg, so trains that don't leave that day are left out.
-        on = req.start_date + dt.timedelta(days=sum(nights[:i])) if req.start_date else None
+        on = leg_date(state, i)  # trains that don't leave that day are left out
         asked = next((p for p in reversed(req.route_prefs) if p.via and p.leg == ("outbound" if i == 0 else "return" if i == len(ch) - 2 else "")), None)
         key = f"|via:{_norm(asked.via)}:{asked.mode and asked.mode.value}:{asked.then and asked.then.value}" if asked else ""
-        out.append(Step(f"leg{i}", f"leg|{_norm(an)}|{_norm(bn)}|{req.travelers}|{on}{key}", label,
-                        lambda an=an, ap=ap, bn=bn, bp=bp, on=on, asked=asked: leg_task(an, ap, bn, bp, req.travelers, on, asked),
+        out.append(Step(f"leg{i}", f"leg|{_norm(an)}|{_norm(bn)}|{req.travelers}|{on or month}|dated{key}", label,
+                        lambda an=an, ap=ap, bn=bn, bp=bp, on=on, asked=asked: leg_task(an, ap, bn, bp, req.travelers, on, asked, month),
                         fmt_routes))
 
     async def season_task(p: Place) -> SeasonVerdict:
@@ -104,7 +125,8 @@ def steps_for(state: dict) -> list[Step]:
     async def acts_task(p: Place) -> list[Activity]:
         radius = 35 if any(h in (p.state or "") for h in HILLS) else 20
         acts = await geo.nearby_attractions(p, radius, req.interests, limit=40, per_interest=10)
-        planner._mark_season(acts, p.state, month)
+        await geo.add_altitudes(acts)
+        safety.mark(acts, p.state, month)
         return acts
 
     async def guide_task(p: Place) -> dict[str, Any]:
@@ -122,11 +144,11 @@ def steps_for(state: dict) -> list[Step]:
         out += [
             Step(f"season{i}", f"season|{pk}|{month}|{interests}", "Season & weather" + sfx, lambda p=p: season_task(p),
                  lambda v: f"{v.label} ({v.score}/10)" + (f" — {v.reasons[0]}" if v.reasons else "")),
-            Step(f"acts{i}", f"acts|{pk}|{month}|{interests}", "Places & activities" + sfx, lambda p=p: acts_task(p),
-                 lambda a: f"{len(a)} places: " + ", ".join(
-                     f"{n} {c}" for c, n in sorted(Counter(x.category for x in a).items(), key=lambda t: -t[1]))),
-            Step(f"web{i}", f"web|{pk}|{interests}", "Web search per interest" + sfx,
-                 lambda p=p: research.activity_web(p.name, req.interests or ["sightseeing"]), lambda w: f"{len(w)} guides & operators"),
+            Step(f"acts{i}", f"acts|{pk}|{month}|{interests}|months", "Places & activities" + sfx, lambda p=p: acts_task(p),
+                 lambda a: f"{sum(x.season_ok for x in a)} places" + "".join(
+                     f"{', ' if i else ': '}{n} {c}" for i, (c, n) in enumerate(Counter(x.category for x in a if x.season_ok).most_common()))),
+            Step(f"web{i}", f"web|{pk}|{interests}|regional", "Web search per interest" + sfx,
+                 lambda p=p: research.activity_web(p.query, req.interests or ["sightseeing"]), lambda w: f"{len(w)} guides & operators"),
             Step(f"stays{i}", f"stays|{pk}", "Places to stay" + sfx, lambda p=p: stays.find_stays(p, 5, None, False, 12),
                  lambda s: f"{len(s)} stays: " + ", ".join(sorted({x.kind.value.replace('_', ' ') for x in s}))),
             Step(f"guide{i}", f"guide|{pk}", "Travel guide" + sfx, lambda p=p: guide_task(p),

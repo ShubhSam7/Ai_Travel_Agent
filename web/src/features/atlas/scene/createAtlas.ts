@@ -83,10 +83,10 @@ export function createAtlas(canvas: HTMLCanvasElement, opts: {
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     const span = grid.hi - grid.lo, step = [10, 20, 50, 100, 200, 500].find((s) => span / s < (wide ? 12 : 34)) ?? 500;
     const mat = new THREE.ShaderMaterial({
-      uniforms: { ...uni, lo: { value: grid.lo }, hi: { value: Math.max(grid.hi, grid.lo + (wide ? 900 : 350)) }, snowAt: { value: snowline(lat, month) + (wide ? 550 : 0) }, stepM: { value: step },
+      uniforms: { ...uni, plains: { value: wide || grid.hi - grid.lo < 400 ? 1 : 0 }, lo: { value: grid.lo }, hi: { value: Math.max(grid.hi, grid.lo + (wide ? 900 : 350)) }, snowAt: { value: snowline(lat, month) + (wide ? 550 : 0) }, stepM: { value: step },
         wide: { value: wide ? new THREE.Vector3(0.2, 0.62, 0.5) : new THREE.Vector3(0.1, 0.5, 0.8) }, halfSize: { value: new THREE.Vector2(size / 2, depth / 2) }, cell: { value: new THREE.Vector2(dx * 4, dz * 4) } },
       vertexShader: "attribute vec2 ext; varying vec2 vE; varying vec3 vN, vP; void main(){ vE=ext; vN=normal; vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      fragmentShader: `varying vec2 vE; varying vec3 vN, vP; uniform vec3 bg,r0,r1,r2,r3,r4,snow,river,sea,line,wide; uniform float lineA,mesh,amb,lo,hi,snowAt,stepM; uniform vec2 halfSize,cell;
+      fragmentShader: `varying vec2 vE; varying vec3 vN, vP; uniform vec3 bg,r0,r1,r2,r3,r4,snow,river,sea,line,wide; uniform float lineA,mesh,amb,lo,hi,snowAt,stepM,plains; uniform vec2 halfSize,cell;
         float hash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
         float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
         void main(){
@@ -97,13 +97,14 @@ export function createAtlas(canvas: HTMLCanvasElement, opts: {
           c=mix(c,snow,s*.92);
           float key=max(dot(n,normalize(vec3(-.55,.62,-.56))),0.), rim=max(dot(n,normalize(vec3(.6,.35,.5))),0.);
           c*=amb+(1.12-amb)*key+.1*rim;
+          c=mix(c,mix(r3,r4,.4),plains*(1.-smoothstep(300.,900.,e))*(1.-amb)*1.1); // flat lowland has no relief to catch the light
           float f=e/stepM, w=fwidth(f), L=1.-smoothstep(0.,1.4,abs(fract(f-.5)-.5)/max(w,1e-4));
           float f5=f/5., w5=fwidth(f5), L5=1.-smoothstep(0.,1.6,abs(fract(f5-.5)-.5)/max(w5,1e-4));
           float land=smoothstep(-1.,2.,e);
           c=mix(c,line,(L*lineA+L5*lineA*1.1)*(1.-smoothstep(.25,.7,w))*land);
           c=mix(c,river,smoothstep(wide.x,wide.y,vE.y)*wide.z);
           c=mix(sea,c,land);
-          vec2 q=vP.xz/cell, qw=fwidth(q), g=1.-smoothstep(vec2(0.),vec2(1.3),abs(fract(q-.5)-.5)/qw); c=mix(c,line,max(g.x,g.y)*mesh*(1.-smoothstep(.1,.5,max(qw.x,qw.y))));
+          vec2 q=vP.xz/cell, qw=fwidth(q), g=1.-smoothstep(vec2(0.),vec2(1.3),abs(fract(q-.5)-.5)/qw); c=mix(c,line,max(g.x,g.y)*mesh*(1.+plains*(1.-smoothstep(300.,900.,e))*3.)*(1.-smoothstep(.1,.5,max(qw.x,qw.y))));
           vec2 d=abs(vP.xz)/halfSize; float r=pow(pow(d.x,5.)+pow(d.y,5.),.2); float a=1.-smoothstep(.72,.99,r+(ns-.5)*.05);
           gl_FragColor=vec4(mix(bg,c,a),1.); }`,
     });
@@ -173,18 +174,18 @@ export function createAtlas(canvas: HTMLCanvasElement, opts: {
       if (wide) {
         const every = Math.max(1, Math.floor(path.length / 130)), pts = path.filter((_, i) => i % every === 0 || i === path.length - 1).map((p) => w.p3(p, 0.035));
         if (mode === "flight") { const [a, b] = [pts[0].y, pts.at(-1)!.y], lift = Math.min(pts[0].distanceTo(pts.at(-1)!) * 0.16, 1.4); pts.forEach((p, i) => { const t = i / (pts.length - 1); p.y = a * (1 - t) + b * t + Math.sin(Math.PI * t) * lift; }); }
-        if (pts[0].distanceTo(pts.at(-1)!) > 0.12) w.routes.add(tube(pts, 0.017, mode, order));
+        if (pts[0].distanceTo(pts.at(-1)!) > 0.12) w.routes.add(tube(pts, 0.028, mode, order));
         return;
       }
       if (mode === "flight") return; // the arc belongs to the wide map
       let run: THREE.Vector3[] = [];
       const runs = [run];
       for (const p of path) if (w.inside(p, 0.06)) run.push(w.p3(p, 0.045)); else if (run.length) runs.push((run = []));
-      for (const r of runs) if (r.length > 2) w.routes.add(tube(r, 0.021, mode, order));
+      for (const r of runs) if (r.length > 2) w.routes.add(tube(r, 0.034, mode, order));
     });
     for (const n of nodes) {
       if (!n.at || n.kind === "home" || !w.inside(n.at)) continue;
-      const s = wide ? 0.8 : 1, ring = new THREE.MeshBasicMaterial({ color: n.kind === "gateway" ? "#10B981" : THEMES[theme].train, side: THREE.DoubleSide, transparent: true, depthTest: false });
+      const s = wide ? 1.1 : 1.35, ring = new THREE.MeshBasicMaterial({ color: n.kind === "gateway" ? "#10B981" : THEMES[theme].train, side: THREE.DoubleSide, transparent: true, depthTest: false });
       const a = new THREE.Mesh(new THREE.RingGeometry(0.07 * s, 0.1 * s, 40), ring), dot = new THREE.Mesh(new THREE.SphereGeometry(0.045 * s, 18, 12), new THREE.MeshBasicMaterial({ color: "#ffffff", depthTest: false })), pin = new THREE.Group();
       a.rotation.x = -Math.PI / 2; a.renderOrder = 4; dot.renderOrder = 5;
       pin.add(a, dot);

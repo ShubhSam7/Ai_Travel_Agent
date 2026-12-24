@@ -8,8 +8,10 @@ import type { StopPlan, TravelLeg, TripPlan } from "@/shared/api/types";
 import { usePlan } from "@/shared/api/usePlan";
 import { chosenIndex } from "@/shared/budget/budget";
 import { useActiveSlug } from "@/shared/lib/activePlan";
-import { inr, MONTHS, niceDate } from "@/shared/lib/format";
+import { blockedReason } from "@/shared/lib/blocked";
+import { inr, MONTHS, niceDate, typical } from "@/shared/lib/format";
 import { ensureTrip } from "@/shared/lib/myTrips";
+import { BlockedNotice } from "@/shared/ui/BlockedNotice";
 import { Icon } from "@/shared/ui/Icon";
 import { Credit, PlaceFigure, usePhoto } from "@/shared/ui/PlacePhoto";
 import { ProgressTimeline } from "@/shared/ui/ProgressTimeline";
@@ -41,22 +43,39 @@ export function PlanView({ slug: initialSlug }: { slug: string }) {
     { from_name: req.origin, to_name: plan.destination, date: req.start_date, options: plan.outbound },
     { from_name: plan.destination, to_name: req.origin, date: plan.days.at(-1)?.date, options: plan.inbound },
   ];
+  if (blockedReason(plan)) return <Blocked slug={record.slug} plan={plan} legs={legs} />;
   return <Feed slug={record.slug} plan={plan} legs={legs} origin={record.extras?.origin} progress={<ProgressTimeline events={events} live={false} />} />;
 }
 
+/** A trip the final check stopped: why, what was found, and how to change it. No day plan, stays or total to follow. */
+function Blocked({ slug, plan, legs }: { slug: string; plan: TripPlan; legs: TravelLeg[] }) {
+  const stops = plan.stops ?? [], notes = plan.warnings.filter((w) => !w.startsWith(blockedReason(plan)!));
+  useEffect(() => { ensureTrip(slug, plan.request, { place: stops[0]?.name, stops: stops.length, days: plan.request.days ?? plan.days.length }); }, [slug, plan, stops]);
+  return (
+    <div className="a-root a-wrap">
+      <header><h1>{short(plan.request.origin)} to {short(stops.at(-1)?.name ?? plan.destination)}</h1></header>
+      <BlockedNotice plan={plan} slug={slug} />
+      {notes.length > 0 && <ul className="a-list" style={{ marginTop: 18 }}>{notes.map((w) => <li key={w}>{w}</li>)}</ul>}
+      <div style={{ marginTop: 18 }}><CriticNote review={plan.review} /></div>
+      <section className="a-blk" id="travel"><h2>Routes we checked</h2><RouteOptions legs={legs} travelers={plan.request.travelers} /></section>
+    </div>
+  );
+}
+
 function Feed({ slug, plan, legs, origin, progress }: { slug: string; plan: TripPlan; legs: TravelLeg[]; origin?: { name: string; lat: number; lon: number }; progress: React.ReactNode }) {
-  const stops = plan.stops ?? [], people = plan.request.travelers, cost = plan.total_cost, mid = cost ? Math.round((cost.low_inr + cost.high_inr) / 20) * 10 : null;
+  const stops = plan.stops ?? [], people = plan.request.travelers, cost = plan.total_cost, mid = cost ? typical(cost) : null;
   const from = short(legs[0]?.from_name ?? plan.request.origin), title = `${from} to ${short(stops.at(-1)?.name ?? plan.destination)}`;
   const trip = { slug, title: [plan.request.origin, ...stops.map((s) => s.name)].map(short).join(" → ") };
   useEffect(() => { ensureTrip(slug, plan.request, { place: stops[0]?.name, stops: stops.length, days: plan.days.length, cost: mid }); }, [slug, plan, stops, mid]);
   const cover = usePhoto(stops.length ? stops[stops.length > 1 ? 1 : 0].name : plan.destination), start = plan.days[0]?.date, end = plan.days.at(-1)?.date;
 
-  // "Travel to …" days take the legs in order; the last day goes home.
+  // "Travel to …" days take the legs in order; "Head home" takes the last one.
   let leg = -1;
   const days = plan.days.map((d, i) => {
-    const moving = d.title.startsWith("Travel to ") || i === plan.days.length - 1;
-    if (moving) leg = i === plan.days.length - 1 ? legs.length - 1 : leg + 1;
-    const l = moving ? legs[leg] : undefined, stop = moving && i < plan.days.length - 1 ? stops[leg] : undefined;
+    const homeward = d.title === "Head home";
+    const moving = d.title.startsWith("Travel to ") || homeward;
+    if (moving) leg = homeward ? legs.length - 1 : leg + 1;
+    const l = moving ? legs[leg] : undefined, stop = moving && !homeward ? stops[leg] : undefined;
     return { d, route: l?.options[chosenIndex(l)], title: l ? `${short(l.from_name)} to ${short(l.to_name)}` : d.title, photo: stop?.name };
   });
   const sights = [...new Map(stops.flatMap((s) => s.activities.filter((a) => a.season_ok && a.category !== "food").slice(0, 3).map((a) => [a.name, { a, s }] as const))).values()].slice(0, 6);
@@ -123,7 +142,7 @@ function Feed({ slug, plan, legs, origin, progress }: { slug: string; plan: Trip
 
           <section className="a-blk" id="places"><h2>Everything we found</h2>
             {stops.map((s, i) => <details key={s.name} className="a-more"><summary>{short(s.name)}: all stays, sights and tips</summary><StopSection stop={s} index={i} multi={stops.length > 1} save={{ slug, tripTitle: trip.title }} /></details>)}
-            <details className="a-more"><summary>Group trips you could join</summary><GroupTrips trips={plan.group_trips ?? []} budgetPerPerson={plan.request.budget_inr ? Math.round(plan.request.budget_inr / people) : null} /></details>
+            {(plan.group_trips?.length ?? 0) > 0 && <details className="a-more"><summary>Group trips you could join</summary><GroupTrips trips={plan.group_trips!} budgetPerPerson={plan.request.budget_inr ? Math.round(plan.request.budget_inr / people) : null} /></details>}
             <details className="a-more no-print"><summary>How this plan was made</summary>{progress}</details>
           </section>
         </div>

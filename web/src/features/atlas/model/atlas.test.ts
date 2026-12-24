@@ -44,6 +44,10 @@ describe("the trip as a timeline", () => {
     expect(suggestions(plan)).toContain("Take the train on the way home");
     expect(suggestions(plan).some((s) => s.startsWith("Drop"))).toBe(false); // only two stops
   });
+  it("suggests the length a blocked trip needs", () => {
+    const review = { status: "blocked", issues: [], summary: "Not possible in 3 days: the whole trip needs at least 4 days" };
+    expect(suggestions({ ...plan, review })).toEqual(["Make it 4 days", "Suggest a closer place"]);
+  });
 });
 
 describe("terrain", () => {

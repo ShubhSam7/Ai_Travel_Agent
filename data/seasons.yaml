@@ -94,6 +94,19 @@ regions:
   Delhi:
     base: [7, 8, 8, 5, 3, 3, 5, 5, 6, 8, 7, 7]
 
+# Mountain passes a road can cross, and the months they are usually shut by snow. Roads over a shut pass are not offered.
+# Typical months, not live status: the exact dates move every year, so partly shut months count as shut.
+# around: towns [name, lat, lon] on a road that avoids the pass, tried in order. No `around` = no other road.
+# bypassed: the main road doesn't use the pass (Atal Tunnel under Rohtang), so it counts only when the router's road does.
+passes:
+  - {name: Kunzum Pass, at: [32.3956, 77.6353], closed: [11, 12, 1, 2, 3, 4, 5], around: [[Reckong Peo, 31.5376, 78.2756]]}
+  - {name: Rohtang Pass, at: [32.3716, 77.2466], closed: [11, 12, 1, 2, 3, 4, 5], bypassed: true}
+  - {name: Baralacha La, at: [32.7586, 77.4200], closed: [11, 12, 1, 2, 3, 4], around: [[Srinagar, 34.0837, 74.7973]]}
+  - {name: Shinku La, at: [32.9089, 77.2000], closed: [11, 12, 1, 2, 3, 4]}
+  - {name: Zoji La, at: [34.2789, 75.4722], closed: [12, 1, 2, 3]}
+  - {name: Jalori Pass, at: [31.5353, 77.3725], closed: [12, 1, 2, 3], around: [[Shimla, 31.1016, 77.1674], [Mandi, 31.7080, 76.9318]], bypassed: true}
+  - {name: Sach Pass, at: [33.0060, 76.2399], closed: [10, 11, 12, 1, 2, 3, 4, 5, 6]}
+
 # Interest keywords the agents use -> canonical keys above
 interest_aliases:
   trek: trekking

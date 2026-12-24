@@ -9,8 +9,9 @@ import datetime as dt
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 
+from . import money, timeline
 from .regions import Region
 
 
@@ -138,6 +139,7 @@ class Leg(BaseModel):
     operator: str | None = None  # train number/name, airline, bus operator
     booking_url: str | None = None
     notes: str | None = None
+    through: list[tuple[float, float]] | None = None  # lon, lat of towns a drive is sent through to avoid a shut pass
 
 
 class RouteOption(BaseModel):
@@ -146,6 +148,12 @@ class RouteOption(BaseModel):
     group_cost: CostBand | None = None  # whole group: per-person fares × travellers, cabs per car
     via: str | None = None  # gateway city this route changes at, when the direct train is poor ("Bhopal")
     note: str | None = None  # the Transit agent's trade-off note ("overnight train saves Day 1")
+
+    @computed_field
+    @property
+    def duration_min(self) -> int:
+        """Door to door, waits included."""
+        return timeline.door_to_door(self.legs)
 
     @property
     def total_cost(self) -> CostBand:
@@ -164,6 +172,10 @@ class Activity(BaseModel):
     cost: CostBand | None = None
     season_ok: bool = True
     season_note: str | None = None
+    open_months: list[int] | None = None    # months it is known to run well; None = unknown
+    closed_months: list[int] | None = None  # months it is known not to run
+    altitude_m: int | None = None
+    difficulty: str | None = None  # easy | moderate | hard
     source_url: str | None = None
 
 
@@ -265,6 +277,7 @@ class StopPlan(BaseModel):
     season: SeasonVerdict | None = None
     activities: list[Activity] = Field(default_factory=list)
     stays: list[Stay] = Field(default_factory=list)
+    left_out: list[str] = Field(default_factory=list)  # activities unsafe or closed on these dates
     stay_pick: str | None = None
     insights: list[Insight] = Field(default_factory=list)
     web_finds: list[WebFind] = Field(default_factory=list)
@@ -278,7 +291,13 @@ class TravelLeg(BaseModel):
     to_name: str
     date: dt.date | None = None
     options: list[RouteOption] = Field(default_factory=list)
+    closed_pass: str | None = None  # with no options: the pass, shut on these dates, that the road needs
     chosen: int = 0  # the option the plan uses (the Brain or the Critic may pick other than Cheapest)
+    # Worked out from the chosen option: trip day (0 = first day) and clock time it leaves and arrives.
+    depart_day: int | None = None
+    depart_time: str | None = None
+    arrive_day: int | None = None
+    arrive_time: str | None = None
 
     @property
     def pick(self) -> RouteOption | None:
@@ -311,11 +330,26 @@ class TripPlan(BaseModel):
     parent: str | None = None  # slug of the plan this one was refined from
     review: PlanReview | None = None  # the Reality Critic's audit
 
+    @computed_field
+    @property
+    def total_inr(self) -> int | None:
+        """The one rounded typical total shown everywhere."""
+        c = self.total_cost
+        return money.rounded(c.low_inr, c.high_inr) if c else None
+
+    @computed_field
+    @property
+    def over_budget_inr(self) -> int | None:
+        """How far over the limit (0 = within it); None without a budget."""
+        if self.total_inr is None or not self.request.budget_inr:
+            return None
+        return max(self.total_inr - self.request.budget_inr, 0)
+
 
 # ---------------------------------------------------------------- LLM contracts
 
 class ReviewIssue(BaseModel):
-    kind: str          # budget | fatigue | season | geo | stay
+    kind: str          # budget | fatigue | season | geo | stay | closed | time | dates
     severity: str      # critical | warning
     message: str
     fixed: bool = False
@@ -324,7 +358,7 @@ class ReviewIssue(BaseModel):
 class PlanReview(BaseModel):
     """What the Reality Critic checked and what the one revision changed."""
 
-    status: str = "approved"  # approved | revised
+    status: str = "approved"  # approved | revised | blocked
     issues: list[ReviewIssue] = Field(default_factory=list)
     summary: str = ""
 

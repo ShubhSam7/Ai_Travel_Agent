@@ -3,10 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import type { AgentName, ChatEntry, RefinePatch } from "@/shared/api/types";
+import type { AgentName, ChatEntry, RefinePatch, TripPlan } from "@/shared/api/types";
 import { switchPlan } from "@/shared/lib/activePlan";
+import { replanVerdict } from "@/shared/budget/budget";
 import { rememberHint } from "@/shared/lib/travelerDna";
 import { applyPatch, getChat, sendChat, type ChatEvent } from "@/shared/api/chat";
+import { getPlan } from "@/shared/api/usePlan";
 
 interface Replan { summary: string; thoughts: { agent: AgentName; text: string }[] }
 const AGENT: Record<AgentName, string> = { brain: "Brain", scout: "Scout", transit: "Transit", stays: "Stays", critic: "Critic" };
@@ -68,6 +70,7 @@ export default function ChatPanel({ slug, onClose }: { slug: string; onClose: ()
     const abort = new AbortController();
     abortRef.current = abort;
     let finished = false;
+    const before = await getPlan(slug).then((r) => r.plan).catch(() => null);
     try {
       await sendChat(slug, text, (ev: ChatEvent) => {
         if (ev.type === "token") setStreaming((s) => ({ ...s, text: (s?.text ?? "") + ev.text, tool: undefined }));
@@ -87,7 +90,8 @@ export default function ChatPanel({ slug, onClose }: { slug: string; onClose: ()
           setReplan((r) => r && { ...r, thoughts: [...r.thoughts, { agent: ev.agent, text: ev.message }].slice(-4) });
         } else if (ev.type === "plan_updated") {
           setReplan(null);
-          setNotice("Your plan is updated. The previous version keeps its own link.");
+          const v = before ? replanVerdict(before, ev.plan as TripPlan, text) : null;
+          setNotice(`${v && !v.met ? `Not there yet. ${v.text}` : "Your plan is updated."} The previous version keeps its own link.`);
           switchPlan(slug, ev.slug); // page, URL and this drawer move to the new version
         } else if (ev.type === "error") {
           finished = true;
@@ -147,7 +151,7 @@ export default function ChatPanel({ slug, onClose }: { slug: string; onClose: ()
         {entries.map((m, i) => (
           <div key={i} className={`bubble bubble--${m.role}`}>
             {m.role === "assistant" ? <Rich text={m.content} /> : m.content}
-            {m.applied && <p className="chat__applied small">✓ Applied as a new version: {m.applied.summary}</p>}
+            {m.applied && <p className="chat__applied small">Applied as a new version: {m.applied.summary}</p>}
             {m.proposal && proposalCard(m.proposal)}
           </div>
         ))}

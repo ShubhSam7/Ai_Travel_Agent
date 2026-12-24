@@ -1,6 +1,6 @@
 import type { PlanReview } from "@/shared/api/types";
 
-const KIND: Record<string, string> = { budget: "Budget", fatigue: "Pace", season: "Season", geo: "Route", stay: "Stay" };
+const KIND: Record<string, string> = { dates: "Dates", budget: "Budget", fatigue: "Pace", season: "Season", geo: "Route", stay: "Stay", closed: "Closed", time: "Timing" };
 
 /** What the Reality Critic checked, and what its one revision fixed. Older plans have no review. */
 export function CriticNote({ review }: { review?: PlanReview | null }) {

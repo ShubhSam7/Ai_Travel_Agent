@@ -1,5 +1,6 @@
 "use client";
 
+import { typical } from "@/shared/lib/format";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -54,7 +55,7 @@ function TripAtlas({ slug, plan }: { slug: string; plan: NonNullable<ReturnType<
   useEffect(() => setControls(document.getElementById(CONTROLS_ID)), []);
   useEffect(() => {
     const c = plan.total_cost;
-    ensureTrip(slug, plan.request, { place: plan.stops[0]?.name, stops: plan.stops.length, days: plan.days.length, cost: c ? Math.round((c.low_inr + c.high_inr) / 2) : null });
+    ensureTrip(slug, plan.request, { place: plan.stops[0]?.name, stops: plan.stops.length, days: plan.days.length, cost: c ? typical(c) : null });
   }, [slug, plan]);
   useEffect(() => {
     let off = false;
@@ -223,7 +224,7 @@ function TripAtlas({ slug, plan }: { slug: string; plan: NonNullable<ReturnType<
         <div ref={line} className="a-line a-glass" role="group" aria-label="Trip timeline">
           {nodes.map((n, i) => <TimelineStop key={n.id} node={n} state={i === index ? "on" : i < index ? "was" : ""} first={i === 0} onClick={() => choose(n.id)} />)}
         </div>
-        <Dock slug={slug} plan={plan} />
+        <Dock slug={slug} plan={plan} touring={touring} />
       </div>
 
       <div className="a-side a-glass">

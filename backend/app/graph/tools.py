@@ -66,6 +66,11 @@ def _date(on: str | None) -> dt.date | None:
     return dt.date.fromisoformat(on) if on else None
 
 
+def _month(on: str | None) -> int:
+    """The travel month; about a month from now when no date is given, as in the planner."""
+    return (_date(on) or dt.date.today() + dt.timedelta(days=30)).month
+
+
 @tool
 async def resolve_indian_place(name: str, context: list[str] | None = None) -> dict[str, Any]:
     """Place a name (any spelling, Hindi or Hinglish) on the map; `context` = the other stops of the trip."""
@@ -88,7 +93,7 @@ async def get_season_and_weather(place: str, month: int, interests: list[str] | 
 async def search_trains_and_transit(origin: str, destination: str, travelers: int = 1, on: str | None = None) -> dict[str, Any]:
     """Cheapest / Fastest / Comfort ways between two places: trains (live, with hub changes), buses, cabs, flights."""
     a, b = await _place(origin), await _place(destination)
-    options = await planner.transport_options(origin, a, destination, b, travelers, on=_date(on))
+    options = await planner.transport_options(origin, a, destination, b, travelers, on=_date(on), month=_month(on))
     return {"from": a.label, "to": b.label, "options": options}
 
 
@@ -99,10 +104,11 @@ async def trains_between(origin: str, destination: str, limit: int = 8) -> dict[
 
 
 @tool
-async def get_road_leg(origin: str, destination: str) -> dict[str, Any]:
-    """Driving distance and time, with cab and bus cost bands (Ola Maps, else OSRM)."""
+async def get_road_leg(origin: str, destination: str, on: str | None = None) -> dict[str, Any]:
+    """Driving distance and time, with cab and bus cost bands (Ola Maps, else OSRM). Give the travel date `on`: a road over
+    a mountain pass shut then is replaced by the open way round, or `closed` names the pass and there is no road."""
     a, b = await _place(origin), await _place(destination)
-    return {"from": a.label, "to": b.label, **await geo.road_route(a, b)}
+    return {"from": a.label, "to": b.label, **await geo.road_route(a, b, month=_month(on))}
 
 
 @tool

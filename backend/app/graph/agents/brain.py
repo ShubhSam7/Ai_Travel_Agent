@@ -177,6 +177,9 @@ async def revise(state: dict[str, Any], lookup: places.Lookup | None = None) -> 
         if action == "cheapest_legs" and not adj.get("cheapest_legs"):
             adj["cheapest_legs"] = True
             done.append("switched every leg to its cheapest option")
+        elif action == "fit_dates" and not adj.get("fit_dates"):
+            adj["fit_dates"] = True
+            done.append("looked for routes that get you home by your last day")
         elif action == "rest_after_long_transit" and not adj.get("rest_after_long_transit"):
             adj["rest_after_long_transit"] = True
             done.append("kept the evenings after long journeys free and the next mornings light")
@@ -198,6 +201,8 @@ async def revise(state: dict[str, Any], lookup: places.Lookup | None = None) -> 
             order = fix["order"]
     if adj["refetch"] and (found_order := critic.better_order(state["origin_p"], stop_ps)):
         order = found_order[0]  # only now, with every stop in its real place, does the order mean something
+    if adj.get("fit_dates") or adj.get("cheapest_legs"):  # the new routes may be long ones, and nobody checks a third time
+        adj["rest_after_long_transit"] = True
     if order:
         stop_reqs, stop_ps, nights = ([xs[i] for i in order] for xs in (stop_reqs, stop_ps, nights))
         adj["refetch"] = True

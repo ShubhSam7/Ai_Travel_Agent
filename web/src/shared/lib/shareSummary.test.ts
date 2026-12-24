@@ -22,6 +22,13 @@ describe("share previews", () => {
     expect(shareSummary(record({ plan: null, status: "running" })).facts).toEqual(["10 days", "3 travellers", "budget ₹1,50,000"]);
   });
 
+  it("says so when the trip can't be done, and gives no total", () => {
+    const review = { status: "blocked", summary: "Not possible in 3 days", issues: [] };
+    const s = shareSummary(record({ plan: { total_cost: { low_inr: 1, high_inr: 3 }, stops: [{}], review } }));
+    expect(s.description).toBe("This trip doesn’t work yet: Not possible in 3 days.");
+    expect(s.facts).toEqual(["10 days", "3 travellers", "budget ₹1,50,000"]);
+  });
+
   it("shortens long routes and handles a missing plan", () => {
     expect(routeText("Delhi", ["A", "B", "C", "D", "Leh"])).toBe("Delhi → A → … → Leh");
     expect(shareSummary(null).title).toBe("TripPlanner · India trip plan");

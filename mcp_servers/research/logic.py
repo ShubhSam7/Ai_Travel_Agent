@@ -87,11 +87,21 @@ def looks_like_tip(text: str) -> bool:
     return len(text) >= 40 and not shouting and not BOILERPLATE.search(text.strip())
 
 
+def in_region(place: str) -> str:
+    """"Kaza, Himachal Pradesh" → "Kaza Himachal Pradesh": searches always say which region."""
+    return " ".join(x.strip() for x in place.split(",")[:2] if x.strip())
+
+
+def mentions(text: str, place: str) -> bool:
+    """Whether the text names the place itself (not merely its state). "Konkan (Ratnagiri)" matches either name."""
+    names = [n.strip() for n in re.split(r"[()/]", place.split(",")[0]) if n.strip()]
+    return any(re.search(rf"(?<!\w){re.escape(n)}(?!\w)", text or "", re.I) for n in names)
+
+
 def relevant(text: str, place: str, min_hits: int = 1) -> bool:
-    words = [w for w in re.split(r"[\s,]+", place.lower()) if len(w) > 3]
     hits = len(set(m.group(0).lower() for m in TRAVEL_WORDS.finditer(text)))
     return (hits >= min_hits and looks_like_tip(text) and not NOT_TRAVEL.search(text)
-            and any(w in text.lower() for w in words))
+            and (mentions(text, place) or "#" + re.sub(r"[^a-z0-9]", "", place.split(",")[0].lower()) in text.lower()))
 
 
 def dedupe(items: list[Insight]) -> list[Insight]:
@@ -168,12 +178,12 @@ async def instagram_insights(place: str, limit: int = 6) -> list[Insight]:
 
 async def x_insights(place: str, limit: int = 5) -> list[Insight]:
     name = place.split(",")[0].strip()
-    data = await _sc("/v1/twitter/search/posts", {"query": f"{name} trip"})  # long phrases match nothing
+    data = await _sc("/v1/twitter/search/posts", {"query": f"{in_region(place)} trip"})  # long phrases match nothing
     out = []
     for t in (data or {}).get("posts", []):
         leg = t.get("legacy") or {}
         text = leg.get("full_text") or ""
-        if not relevant(text, name, min_hits=2):  # X is noisy: demand two travel signals
+        if not relevant(text, place, min_hits=2):  # X is noisy: demand two travel signals
             continue
         posted = None
         try:
@@ -207,8 +217,8 @@ def _snippet_rows(found: list[dict]) -> list[dict]:
 
 
 def _reddit_rows(place: str) -> list[dict]:
-    name = place.split(",")[0].strip()
-    found = reddit.search_reddit_urls(f"{name} trip tips", 5)
+    found = [f for f in reddit.search_reddit_urls(f"{in_region(place)} trip tips", 5)
+             if mentions(f"{f.get('title', '')} {f.get('snippet', '')}", place)]
     rows = []
     for t in reddit.fetch_threads([f["url"] for f in found[:3]], max_comments=8):
         for c in t["comments"]:
@@ -223,7 +233,7 @@ def _reddit_rows(place: str) -> list[dict]:
 
 
 async def reddit_insights(place: str, limit: int = 6) -> list[Insight]:
-    key = f"reddit6:{place.lower()}"  # v6: comments + search excerpts
+    key = f"reddit7:{place.lower()}"  # v7: only threads that name the place
     rows = _cached(key)
     if rows is None:
         try:
@@ -384,20 +394,36 @@ INTEREST_QUERY = {
 }
 
 
+# A search for "top places in Kaza" also finds what a word means, a course or a song.
+NOT_GUIDES = re.compile(r"youtube\.com|facebook\.com|pinterest\.|dictionary|thesaurus|merriam-webster|collinsdictionary|wiktionary|"
+                        r"vocabulary\.com|britannica|translate\.|imdb\.|spotify\.|genius\.com|tophat\.com|coursera\.", re.I)
+VISIT_WORDS = re.compile(r"things to do|places|attractions?|sightseeing|touris\w*|cafes?|restaurants?|food|temples?|monaster\w*|"
+                         r"waterfalls?|lakes?|beach\w*|rafting|paragliding|kayak\w*|scuba|adventure|heritage|hik\w+", re.I)
+
+
+def is_guide(text: str, url: str, place: str) -> bool:
+    """A page about visiting the place: it names it, and says where it is or what a visitor does there."""
+    if NOT_GUIDES.search(urlparse(url).hostname or "") or not mentions(f"{text} {url.replace('-', ' ')}", place):
+        return False
+    region = place.split(",")[1].strip() if "," in place else ""
+    return bool(region and mentions(text, region) or TRAVEL_WORDS.search(text) or VISIT_WORDS.search(text))
+
+
 async def activity_web(place: str, interests: list[str], per_interest: int = 4) -> list[WebFind]:
-    name = place.split(",")[0].strip()
     wanted = [i for i in interests if i in INTEREST_QUERY] or ["sightseeing"]
-    batches = await asyncio.gather(*(web_search(INTEREST_QUERY[i].format(p=name), 8) for i in wanted))
+    batches = await asyncio.gather(*(web_search(INTEREST_QUERY[i].format(p=in_region(place)), 8) for i in wanted))
     out: list[WebFind] = []
+    seen: set[str] = set()  # one page often answers two interests: list it once
     for interest, rows in zip(wanted, batches):
         n, hosts = 0, set()
         for r in rows:
             url = r.get("href", "")
             host = urlparse(url).hostname or ""
-            if not url or host in hosts or any(d in url for d in ("youtube.com", "facebook.com", "pinterest.")):
-                continue
-            hosts.add(host)  # one result per site per interest
             blob = f"{r.get('title', '')} {r.get('body', '')}"
+            if not url or host in hosts or url in seen or not is_guide(blob, url, place):
+                continue
+            seen.add(url)
+            hosts.add(host)  # one result per site per interest
             ps = prices(blob, lo=200)
             out.append(WebFind(interest=interest, title=clean(r.get("title", ""), 100), url=url,
                                snippet=clean(r.get("body", ""), 200), price_from_inr=min(ps) if ps else None))

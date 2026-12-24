@@ -12,11 +12,12 @@ from backend.app.models import Activity, CostBand, DayOverride, StopPlan, Travel
 from mcp_servers.common.knowledge import load_yaml
 from mcp_servers.stays import logic as stays
 
+from .critic import asked_for
 from .research import chain, steps_for
 from .stays import curate
 
 
-def compose_plan(state: dict) -> tuple[TripPlan, dict[str, Any]]:
+def compose_plan(state: dict, closed: dict[int, str] | None = None) -> tuple[TripPlan, dict[str, Any]]:
     req, stop_ps, nights = state["request"], state["stop_ps"], state["nights"]
     results = state.get("results") or {}
     by_key = {s.key: results.get(s.cache) for s in steps_for(state)}
@@ -38,24 +39,26 @@ def compose_plan(state: dict) -> tuple[TripPlan, dict[str, Any]]:
                                                  high_inr=round(s.price_per_night.high_inr * m, -1))
         social = get(f"social{i}") or {}
         guide = get(f"guide{i}")
-        arrive_idx = sum(nights[:i])
-        links = {}
-        if req.start_date and nights[i]:
-            ci = req.start_date + dt.timedelta(days=arrive_idx)
-            links = stays.booking_links(p.name, ci, ci + dt.timedelta(days=nights[i]), min(req.travelers, 16))
         stop_plans.append(StopPlan(
             name=p.label, lat=p.lat, lon=p.lon, nights=nights[i], season=season,
             activities=ranked(get(f"acts{i}") or [], rank.get(p.label, [])), stays=st_list,
             insights=planner.guide_tips(guide) + [x for k in ("reddit", "instagram", "x") for x in social.get(k, [])],
             web_finds=get(f"web{i}") or [], metro=get(f"metro{i}"),
-            guide_url=guide["url"] if guide else None, booking_links=links,
+            guide_url=guide["url"] if guide else None,
         ))
     ch = chain(state)
-    legs = [TravelLeg(from_name=ch[i][1].label, to_name=ch[i + 1][1].label,
-                      date=(req.start_date + dt.timedelta(days=sum(nights[:i]))) if req.start_date else None,
+    legs = [TravelLeg(from_name=ch[i][1].label, to_name=ch[i + 1][1].label,  # planner.compose sets the date
                       options=get(f"leg{i}") or []) for i in range(len(ch) - 1)]
+    for i, name in (closed or {}).items():
+        legs[i].closed_pass = name
     apply_transit(legs, state.get("transit_report") or {}, cheapest=bool(adj.get("cheapest_legs")))
+    if adj.get("fit_dates") or adj.get("cheapest_legs"):  # the cheapest route is no saving when it misses the last day
+        fit_dates(legs, state)
     plan = planner.compose(req, stop_plans, legs, get("groups") or [], get("metro_origin"))
+    for st, p in zip(plan.stops, stop_ps):  # booking dates follow the real arrival, not the planned one
+        if st.arrive and st.nights:
+            st.booking_links = stays.booking_links(p.name, st.arrive, st.arrive + dt.timedelta(days=st.nights),
+                                                   min(req.travelers, 16))
     for x in (state.get("transit_report") or {}).get("legs", []):
         if x.get("unmet"):
             plan.warnings.append(f"You asked for a {x['unmet']} from {x['from']} to {x['to']}, but none was found; "
@@ -101,6 +104,19 @@ def apply_transit(legs: list[TravelLeg], report: dict[str, Any], cheapest: bool 
             leg.chosen = 0 if cheapest and not r.get("forced") else r.get("choose", 0)
 
 
+def fit_dates(legs: list[TravelLeg], state: dict) -> None:
+    """Swap the picks for the cheapest routes that get the traveller home by the last day, or for the quickest when none
+    do. Picks that fit already stay, and so does a route the traveller asked for."""
+    req, nights = state["request"], state["nights"]
+    last = planner.last_day(req, nights)
+    if last is None or planner.ways(legs, nights, req.travelers, set(range(len(legs))))[0].days <= last + 1:
+        return
+    found = planner.ways(legs, nights, req.travelers, asked_for(legs, state))
+    best = next((w for w in reversed(found) if w.days <= last + 1), found[0])
+    for leg, k in zip(legs, best.picks):
+        leg.chosen = k
+
+
 def rest_after_long_transit(plan: TripPlan) -> None:
     """After 10h+ on the move: no evening plans that day, and an easy start (two sights at most) the next."""
     from .critic import LONG_TRANSIT_MIN, travel_days
@@ -112,16 +128,20 @@ def rest_after_long_transit(plan: TripPlan) -> None:
         day = plan.days[di]
         if any(i.startswith("Evening:") for i in day.items):
             day.items = [i for i in day.items if not i.startswith("Evening:")] + ["Evening: rest after the long journey"]
-        nxt = plan.days[di + 1] if di + 1 < len(plan.days) else None
-        if nxt and not nxt.title.startswith(("Travel to ", "Head home")) and len(nxt.items) > 2:
-            nxt.items = ["Easy start: sleep in after yesterday's journey", *nxt.items[:2]]
+        nxt = next((d for d in plan.days[di + 1:] if not d.title.startswith("On the way")), None)
+        if nxt and not nxt.title.startswith(("Travel to ", "Head home", "Arrive ")) and len(nxt.items) > 2:
+            arrival = [i for i in nxt.items if i.startswith(("Arrive in ", "Check in:"))]
+            sights = [i for i in nxt.items if i not in arrival]
+            nxt.items = [*arrival, "Easy start: take it slow after the journey", *sights[:2]]
 
 
 def apply_day_overrides(plan: TripPlan, overrides: list[DayOverride]) -> None:
+    unsafe = [n.lower() for s in plan.stops for n in s.left_out]
     for o in overrides:
         for d in plan.days:
             if d.day == o.day:
-                if o.title:
+                safe = lambda text: not any(n in text.lower() for n in unsafe)  # noqa: E731
+                if o.title and safe(o.title):
                     d.title = o.title
-                if o.items:
-                    d.items = o.items
+                if items := [i for i in o.items or [] if safe(i)]:
+                    d.items = items

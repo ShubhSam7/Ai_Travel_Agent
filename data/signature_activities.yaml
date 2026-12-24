@@ -1,6 +1,10 @@
 # Experiences a place is known for that map data misses: they are run by operators (paragliding, rafting,
 # scuba, safaris), not mapped as landmarks. Shown first for any stop within 40 km of `at`.
-# cost: rough per-person INR band (confirm locally); best: months when it runs or is best (empty = all year).
+# cost: rough per-person INR band (confirm locally).
+# best: the nicest months, shown as advice. Outside them it is still offered, except in the mountains from November to
+#   April, where it is left out because snow may shut it.
+# closed: months it doesn't run or isn't safe (a partly closed month counts). Never offered then.
+# all_year: true only when it is known to run in every month, snow or not. Without it, the winter height rules apply.
 # category must be one of: sightseeing, culture, trek, nature, water, adventure, food.
 
 - name: Tandem paragliding, Billing to Bir
@@ -8,6 +12,7 @@
   at: [32.0436, 76.7268]   # Bir landing site
   cost: [2500, 4000]
   best: [3, 4, 5, 10, 11]
+  closed: [7, 8, 9]   # banned 15 Jul to 15 Sep
   note: One of the world's top paragliding sites; flights pause in the monsoon (Jul-Sep).
 - name: Triund ridge trek from McLeod Ganj
   category: trek
@@ -20,6 +25,7 @@
   at: [32.3160, 77.1570]
   cost: [1000, 3500]
   best: [4, 5, 6, 9, 10]
+  closed: [7, 8]
 - name: Kheerganga trek and hot spring from Barshaini
   category: trek
   at: [32.0040, 77.4380]
@@ -31,38 +37,44 @@
   at: [30.1420, 78.3900]
   cost: [600, 1500]
   best: [3, 4, 5, 6, 9, 10, 11]
+  closed: [7, 8]
   note: Rafting stops during the monsoon (about Jul-Aug).
 - name: Evening Ganga aarti at Parmarth Niketan
   category: culture
   at: [30.1230, 78.3180]
   cost: [0, 0]
+  all_year: true
 - name: Jeep safari in Jim Corbett National Park
   category: nature
   at: [29.3920, 79.1290]   # Ramnagar
   cost: [1500, 3500]
   best: [11, 12, 1, 2, 3, 4, 5, 6]
-  note: Book zones (Bijrani, Jhirna, Dhikala) online in advance; Dhikala is closed mid-Jun to mid-Nov.
+  note: Book zones (Bijrani, Jhirna, Dhikala) online in advance; Dhikala is closed mid-Jun to mid-Nov; Jhirna and Dhela are open all year.
 - name: Skiing and the chairlift at Auli
   category: adventure
   at: [30.5290, 79.5660]
   cost: [1000, 3000]
   best: [1, 2, 3]
+  closed: [4, 5, 6, 7, 8, 9, 10, 11]   # no snow to ski on
 - name: Gulmarg Gondola
   category: adventure
   at: [34.0490, 74.3810]
   cost: [800, 2000]
+  all_year: true
   note: Phase 2 to Apharwat (about 3,950 m) is weather-dependent.
 - name: Jeep safari in Kaziranga National Park
   category: nature
   at: [26.5860, 93.4130]   # Kohora, central range
   cost: [1500, 4000]
   best: [11, 12, 1, 2, 3, 4]
+  closed: [5, 6, 7, 8, 9, 10]
   note: The park is closed roughly May to October.
 - name: Boating on the clear Umngot river, Dawki
   category: water
   at: [25.1880, 92.0200]
   cost: [500, 1500]
   best: [11, 12, 1, 2, 3, 4]
+  closed: [6, 7, 8, 9]
   note: The water is clearest in the dry months.
 - name: Double-decker living root bridge trek, Nongriat
   category: trek
@@ -79,22 +91,26 @@
   at: [11.9700, 92.9900]
   cost: [4500, 7500]
   best: [11, 12, 1, 2, 3, 4, 5]
+  closed: [6, 7, 8, 9]
 - name: Parasailing and water sports at Baga and Calangute
   category: water
   at: [15.5560, 73.7520]
   cost: [500, 2000]
   best: [10, 11, 12, 1, 2, 3, 4, 5]
+  closed: [6, 7, 8, 9]
   note: Water sports stop for the monsoon (Jun-Sep).
 - name: Beach trek from Om Beach to Paradise Beach
   category: trek
   at: [14.5190, 74.3210]
   cost: [0, 300]
   best: [10, 11, 12, 1, 2, 3]
+  closed: [6, 7, 8, 9]   # slippery cliff path in the monsoon
 - name: White-water rafting on the Kali river, Dandeli
   category: adventure
   at: [15.2500, 74.6200]
   cost: [1000, 2500]
   best: [10, 11, 12, 1, 2, 3, 4, 5]
+  closed: [6, 7, 8, 9]
 - name: Houseboat cruise on the Alappuzha backwaters
   category: water
   at: [9.4980, 76.3290]
@@ -105,6 +121,7 @@
   at: [15.3380, 76.4600]
   cost: [200, 500]
   best: [10, 11, 12, 1, 2, 3]
+  closed: [6, 7, 8, 9]   # river too high in the monsoon
 - name: Camel safari and a night in the Sam sand dunes
   category: adventure
   at: [26.8400, 70.5300]
@@ -123,9 +140,11 @@
   at: [26.0170, 76.5030]
   cost: [1500, 4000]
   best: [10, 11, 12, 1, 2, 3, 4, 5, 6]
+  closed: [7, 8, 9]
   note: Core zones close in the monsoon (Jul-Sep).
 - name: Scuba diving in Puducherry
   category: water
   at: [11.9300, 79.8300]
   cost: [5000, 8000]
   best: [2, 3, 4, 5, 6, 7, 8, 9]
+  closed: [11, 12, 1]   # north-east monsoon

@@ -3,7 +3,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { inr } from "@/shared/lib/format";
 
 export function GroupTrips({ trips, budgetPerPerson }: { trips: GroupTrip[]; budgetPerPerson?: number | null }) {
-  if (!trips.length) return <p className="empty">No group departures found for these places right now.</p>;
+  if (!trips.length) return null;
   return (
     <div>
       <p className="muted small">

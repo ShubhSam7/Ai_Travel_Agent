@@ -34,7 +34,7 @@ export function JourneyFlow() {
   const router = useRouter();
   const [j, setJ, ready] = useSessionState<Journey>("trip-journey", EMPTY_JOURNEY, (v) => ({ ...EMPTY_JOURNEY, ...v }));
   const [reading, setReading] = useState(false), [unread, setUnread] = useState(false), [creating, setCreating] = useState(false), [error, setError] = useState<string | null>(null), [unknown, setUnknown] = useState<Unknown[]>([]);
-  const [hubs, setHubs] = useState<Gateway[]>([]), [locating, setLocating] = useState<"" | "busy" | string>("");
+  const [hubs, setHubs] = useState<Gateway[]>([]), [blank, setBlank] = useState(false), [locating, setLocating] = useState<"" | "busy" | string>("");
   const pending = useRef<Promise<unknown>>(Promise.resolve()), latest = useRef(j), first = useRef<HTMLInputElement>(null), top = useRef<HTMLDivElement>(null);
   latest.current = j;
   const set = (p: Partial<Journey>) => setJ((s) => ({ ...s, ...p }));
@@ -136,10 +136,11 @@ export function JourneyFlow() {
     <>
       <h1>Your next journey starts somewhere.</h1>
       <p>Tell us where you want to go. We’ll figure out the best way to get there.</p>
-      <form className="a-bar a-glass" onSubmit={(e) => { e.preventDefault(); if (!j.words.trim()) { first.current?.focus(); return; } read(j.words); go(1); }}>
-        <input ref={first} value={j.words} onChange={(e) => set({ words: e.target.value })} aria-label="Where do you want to go?" placeholder="Quiet cedar valleys in Himachal, in January" maxLength={1500} />
+      <form className="a-bar a-glass" onSubmit={(e) => { e.preventDefault(); if (!j.words.trim()) { setBlank(true); first.current?.focus(); return; } read(j.words); go(1); }}>
+        <input ref={first} value={j.words} onChange={(e) => { setBlank(false); set({ words: e.target.value }); }} aria-label="Where do you want to go?" placeholder="Cedar valleys in January" aria-describedby={blank ? "blank-hint" : undefined} maxLength={1500} />
         <button className="a-btn pri">Start planning</button>
       </form>
+      {blank && <p id="blank-hint" className="a-err" role="alert" style={{ marginTop: 10 }}>Type a place or the kind of trip you want, or pick a mood below.</p>}
       <p className="a-sm" style={{ marginTop: 18, marginBottom: 0 }}>English, Hindi or Hinglish. Or <Link href="/plan">build it stop by stop</Link>.</p>
     </>,
     <>

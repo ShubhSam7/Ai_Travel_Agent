@@ -3,7 +3,7 @@ import { inrRange } from "@/shared/lib/format";
 import { CATEGORY_ICON } from "../model/display";
 
 export function ThingsToDo({ activities }: { activities: Activity[] }) {
-  if (!activities.length) return <p className="empty">No attractions found nearby.</p>;
+  if (!activities.length) return null;
   const groups = activities.reduce<Record<string, Activity[]>>((acc, a) => {
     (acc[a.category] ??= []).push(a);
     return acc;

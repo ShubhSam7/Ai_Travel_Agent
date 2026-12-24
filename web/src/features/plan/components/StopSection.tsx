@@ -43,15 +43,17 @@ export function StopSection({ stop, index, multi, save }: {
       )}
       <MetroDetail metro={stop.metro} />
 
-      <h3 className="sub">Things to do around {short}</h3>
+      {(stop.activities.length > 0 || stop.web_finds.length > 0) && <h3 className="sub">Things to do around {short}</h3>}
       <ThingsToDo activities={stop.activities} />
       <WebFinds finds={stop.web_finds} />
 
-      <h3 className="sub">What travellers say</h3>
+      {stop.insights.length > 0 && <h3 className="sub">What travellers say</h3>}
       <SocialTips insights={stop.insights} />
 
-      <h3 className="sub">Where to stay in {short}</h3>
-      <StayList stays={stop.stays} picked={stop.stay_pick} links={stop.booking_links} save={save && { ...save, city: stop.name }} />
+      {(stop.stays.length > 0 || stop.booking_links) && <>
+        <h3 className="sub">Where to stay in {short}</h3>
+        <StayList stays={stop.stays} picked={stop.stay_pick} links={stop.booking_links} save={save && { ...save, city: stop.name }} />
+      </>}
     </section>
   );
 }

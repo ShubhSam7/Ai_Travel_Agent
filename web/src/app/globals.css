@@ -433,8 +433,6 @@ details summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } .progress div { transition: none; } }
 
 /* chat */
-.chat-fab { position: fixed; right: 20px; bottom: 20px; z-index: 1001; border: 0; border-radius: 999px; padding: 12px 20px; font: inherit; font-weight: 500; background: var(--text); color: var(--bg); box-shadow: 0 8px 24px rgba(2, 6, 16, 0.18); cursor: pointer; }
-.chat-fab:hover { background: var(--accent-hover); }
 .chat { position: fixed; right: 0; top: 0; bottom: 0; z-index: 1001; width: min(440px, 100vw); display: grid; grid-template-rows: auto 1fr auto; background: var(--surface); border-left: 1px solid var(--border); box-shadow: -12px 0 40px rgba(2, 6, 16, 0.10); }
 .chat__head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--border); }
 .chat__head h2, .chat__head strong { font-family: var(--serif); font-size: 1.2rem; font-weight: 500; }
@@ -506,7 +504,6 @@ details summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
   .planner__side { position: static; }
   .preview__body { height: 420px; }
   .workspace { padding: 22px 16px 90px; }
-  .chat-fab { bottom: 78px; }
 }
 @media (max-width: 760px) {
   .details__row3, .details__row2 { grid-template-columns: 1fr; }
@@ -528,7 +525,7 @@ details summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
 
 /* ---------- print / Save PDF ---------- */
 @media print {
-  .no-print, .topbar, .sidenav, .footer, .map, .tabs, .toc, .chat-fab, .wake { display: none !important; }
+  .no-print, .topbar, .sidenav, .footer, .map, .tabs, .toc, .wake { display: none !important; }
   .workspace { padding: 0; max-width: none; }
   body { background: #fff; color: #000; }
   .section, .card, .stat { box-shadow: none; break-inside: avoid; }

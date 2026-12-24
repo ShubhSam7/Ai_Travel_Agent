@@ -11,6 +11,7 @@ and turns change requests into a patch (RefinePatch) that the API applies right 
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 import logging
@@ -18,6 +19,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from backend.app import llm, prompts
+from backend.app import money, safety
 from backend.app.digest import plan_digest, section
 from backend.app.models import TripPlan
 from mcp_servers.common.geocode import geocode
@@ -51,7 +53,8 @@ TOOLS = [
         {"place": S, "kind": S}, ["place"]),
     _fn("trains_between", "Direct trains between two Indian cities with class-wise fares (2016 timetable snapshot).",
         {"origin": S, "destination": S}, ["origin", "destination"]),
-    _fn("web_search", "Search the web (operators, opening hours, permits, events, prices).", {"query": S}, ["query"]),
+    _fn("web_search", "Search the web (operators, opening hours, permits, events, prices). Give the place it is about.",
+        {"query": S, "place": S}, ["query", "place"]),
     _fn("propose_change", "The user wants to change the plan. Pass their request as one clear instruction; it is applied "
         "right away as a new version of the plan.", {"instruction": S}, ["instruction"]),
     _fn("remember_preference", "Save a lasting travel preference the user stated, for their future trips.",
@@ -89,7 +92,13 @@ async def run_tool(plan: TripPlan, name: str, args: dict[str, Any]) -> str:
         days = await weather.forecast(await geocode(args["place"]), min(int(args.get("days") or 7), 14))
         return json.dumps(days, default=str)
     if name == "nearby_places":
-        acts = await geo.nearby_attractions(await geocode(args["place"]), 25, [args["interest"]], limit=12, per_interest=12)
+        place = await geocode(args["place"])
+        acts = await geo.nearby_attractions(place, 25, [args["interest"]], limit=12, per_interest=12)
+        start = plan.request.start_date
+        month = start.month if start else next((s.season.month for s in plan.stops if s.season), dt.date.today().month)
+        await geo.add_altitudes(acts)
+        safety.mark(acts, place.state, month)
+        acts = [a for a in acts if a.season_ok]
         return "\n".join(f"{a.name} ({a.category}, {a.distance_km} km)" + (f" <{a.source_url}>" if a.source_url else "") for a in acts) or "Nothing found."
     if name == "find_stays":
         kinds = [args["kind"]] if args.get("kind") else None
@@ -100,7 +109,15 @@ async def run_tool(plan: TripPlan, name: str, args: dict[str, Any]) -> str:
         res = await rail.trains_between(args["origin"], args["destination"], limit=6)
         return json.dumps({k: res.get(k) for k in ("trains", "note", "via_railheads") if k in res}, default=str)
     if name == "web_search":
-        hits = await research.web_search(args["query"], n=6)
+        query, about = args["query"], str(args.get("place") or "")
+        if about:  # say which region, and keep only results that name the place
+            stop = next((s.name for s in plan.stops if research.mentions(s.name, about)), about)
+            region = stop.split(",")[1].strip() if "," in stop else ""
+            query = f"{query} {about} {region}".strip()
+        hits = await research.web_search(query, n=6)
+        if about:
+            hits = [h for h in hits if research.mentions(
+                f"{h.get('title')} {h.get('body') or h.get('snippet')} {str(h.get('href') or '').replace('-', ' ')}", about)]
         return "\n".join(f"{h.get('title')} <{h.get('href') or h.get('url')}>: {(h.get('body') or h.get('snippet') or '')[:300]}"
                          for h in hits) or "No results."
     return f"Unknown tool {name}"
@@ -140,6 +157,9 @@ async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str, no
                     content = f"{patch.summary.rstrip('. ')}. Planning the new version now."
                 elif claims_change(content):
                     content = "I haven't changed the plan: I couldn't turn that into a change. Could you say it another way?"
+            if money.mentions_budget(content) and (line := money.budget_line(plan)):
+                # While a change is being planned the new total isn't known, so no verdict at all.
+                content = money.with_verdict(content, "" if proposal else line)
             done = {"type": "done", "content": content}
             if proposal:
                 done["proposal"] = proposal

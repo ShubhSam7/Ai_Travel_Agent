@@ -1,4 +1,5 @@
 import type { CostBand, TravelLeg, TripPlan } from "@/shared/api/types";
+import { inr, typical } from "@/shared/lib/format";
 
 /** Which option the user picked for each leg (leg index → option index). Missing = the route the plan uses. */
 export type LegChoice = Record<number, number>;
@@ -56,7 +57,7 @@ export function breakdown(plan: Pick<TripPlan, "legs" | "cost_breakdown">, choic
   const categories = parts.map(([key, label, c]) => ({ key, label, low: c.low_inr, high: c.high_inr }));
   const low = categories.reduce((n, c) => n + c.low, 0);
   const high = categories.reduce((n, c) => n + c.high, 0);
-  return { categories, low, high, mid: Math.round((low + high) / 2) };
+  return { categories, low, high, mid: typical({ low_inr: low, high_inr: high }) };
 }
 
 /** Divide a group amount per person (rounded to the rupee). */
@@ -70,4 +71,22 @@ export function budgetStatus(mid: number, budget: number | null | undefined) {
   const pct = Math.round((mid / budget) * 100);
   const state: BudgetState = pct > 100 ? "over" : pct >= 90 ? "close" : "under";
   return { state, pct, left: budget - mid };
+}
+
+const ASKED_CHEAPER = /cheap|(reduce|lower|cut)\b.*\b(budget|cost|price)|sasta|kharcha kam/i;
+
+/** Whether a re-planned trip did what was asked. Only `met` may be shown as done. */
+export function replanVerdict(before: TripPlan, after: TripPlan, asked: string): { met: boolean; text: string } {
+  if (after.review?.status === "blocked") return { met: false, text: after.review.summary };
+  const unmet = (after.warnings ?? []).find((w) => w.startsWith("You asked for"));
+  if (unmet) return { met: false, text: unmet };
+  const was = before.total_cost ? typical(before.total_cost) : null;
+  const now = after.total_cost ? typical(after.total_cost) : null;
+  if (now == null) return { met: true, text: "" };
+  const budget = after.request.budget_inr, change = was == null ? 0 : now - was;
+  const moved = was == null || Math.abs(change) < 300 ? `The estimate is about the same, ${inr(now)}.`
+    : `The estimate goes ${change > 0 ? "up" : "down"} by ${inr(Math.abs(change))}, to ${inr(now)}.`;
+  if (budget && now > budget) return { met: false, text: `${moved} That is still ${inr(now - budget)} over your ${inr(budget)} budget.` };
+  if (ASKED_CHEAPER.test(asked) && change >= 0) return { met: false, text: `I couldn’t make it cheaper. ${moved}` };
+  return { met: true, text: moved };
 }
