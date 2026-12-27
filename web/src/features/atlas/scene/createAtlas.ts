@@ -11,7 +11,7 @@ import { clusters, frame, heightAt, loadGrid, snowline, type Grid, type LonLat }
 type RouteMode = "train" | "road" | "flight" | "walk";
 interface Palette { bg: string; ramp: string[]; snow: string; river: string; sea: string; edge: string; shade: string; tree: string; train: string; road: string; flight: string; walk: string }
 const THEMES: Record<Theme, Palette> = {
-  dark: { bg: "#0B101B", ramp: ["#22345C", "#33497A", "#4C6494", "#7488B4", "#A3B2D2"], snow: "#D3DCF2", river: "#2C86B5", sea: "#0B2133", edge: "#F2F5FF", shade: "#33457F", tree: "#3B7F7A", road: "#67E8F9", train: "#38BDF8", flight: "#818CF8", walk: "#CBD5E1" },
+  dark: { bg: "#0B101B", ramp: ["#3D568C", "#48639C", "#5974A8", "#7A8FBB", "#A3B2D2"], snow: "#D3DCF2", river: "#2C86B5", sea: "#0B2133", edge: "#F2F5FF", shade: "#33457F", tree: "#3B7F7A", road: "#67E8F9", train: "#38BDF8", flight: "#818CF8", walk: "#CBD5E1" },
   light: { bg: "#F6F8FB", ramp: ["#DCE6E2", "#D3E0D6", "#DDDDCB", "#DAD3C6", "#E4E2E0"], snow: "#F7F9FE", river: "#4F86D9", sea: "#D3E3F4", edge: "#FFFFFF", shade: "#8E9BBC", tree: "#4C8076", road: "#0E7490", train: "#1D4ED8", flight: "#6366F1", walk: "#475569" },
 };
 const PLATE = 0.12; // thickness of the base the sheets stand on
@@ -269,14 +269,14 @@ export function createAtlas(canvas: HTMLCanvasElement, opts: {
     // The whole route: back away until every place fits in the open part of the screen.
     const pts = nodes.filter((n) => n.at).map((n) => w.p3(n.at!)), bb = new THREE.Box3().setFromPoints(pts.length ? pts : [new THREE.Vector3()]), t = bb.getCenter(new THREE.Vector3()), dir = new THREE.Vector3(0.05, 0.7, 0.71).normalize();
     const probe = new THREE.PerspectiveCamera(cam.fov, cam.aspect, 0.1, 400), v = new THREE.Vector3();
-    for (let d = 5; d < 58; d *= 1.05) {
+    for (let d = 5; d < 58; d *= 1.03) {
       for (let pass = 0; pass < 3; pass++) {
         probe.position.copy(t).addScaledVector(dir, d); probe.lookAt(t); probe.updateMatrixWorld();
         const ys = pts.map((p) => v.copy(p).project(probe).y), mid = (Math.max(...ys) + Math.min(...ys)) / 2;
         t.z -= mid * d * 0.34;
       }
       probe.position.copy(t).addScaledVector(dir, d); probe.lookAt(t); probe.updateMatrixWorld();
-      if (pts.every((p) => { v.copy(p).project(probe); return Math.abs(v.x) < uw * 0.8 && Math.abs(v.y) < uh * 0.8; })) return { t, p: probe.position.clone() };
+      if (pts.every((p) => { v.copy(p).project(probe); return Math.abs(v.x) < uw * 0.92 && Math.abs(v.y) < uh * 0.88; })) return { t, p: probe.position.clone() };
     }
     return { t, p: t.clone().addScaledVector(dir, 58) };
   }

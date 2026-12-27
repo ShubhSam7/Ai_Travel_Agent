@@ -144,7 +144,8 @@ def test_chat_change_applies_itself_as_a_new_version(client, monkeypatch):
     assert rec["status"] == "done" and rec["parent"] == slug and rec["plan"]["request"]["days"] == 5  # persisted
     assert client.get(f"/api/plans/{slug}").json()["plan"]["request"]["days"] == 3  # the old link is unchanged
     chat_new = client.get(f"/api/plans/{new}/chat").json()  # the conversation continues on the new version
-    assert [m["role"] for m in chat_new] == ["user", "assistant"] and chat_new[1]["applied"]["summary"] == "5 days instead of 3"
+    assert [m["role"] for m in chat_new] == ["user", "assistant", "assistant"] and chat_new[1]["applied"]["summary"] == "5 days instead of 3"
+    assert chat_new[2]["content"].startswith("The new version is ready")  # what it came to, in the page's own numbers
     assert "proposal" not in chat_new[1]
     # The stated preference shapes the new version, but a shared link never shows it.
     assert main.store.get(new)["request"]["traveler_dna"] == {"dislikes": ["overnight buses"]}

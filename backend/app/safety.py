@@ -4,6 +4,7 @@ Roads over a mountain pass that is shut in the travel month are found here too, 
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from mcp_servers.common.geocode import Place, haversine_km
@@ -48,6 +49,34 @@ def mark(acts: list, state: str | None, month: int) -> None:
         a.difficulty = a.difficulty or DIFFICULTY.get(a.category, "easy")
         if reason := _unsafe(a, state or "", month):
             a.season_ok, a.season_note = False, reason
+
+
+TREKS = re.compile(r"\b(treks?|trekking|hik(?:e|es|ing)|trails?|camping)\b", re.I)
+SAYS_SHUT = re.compile(r"\b(clos(?:ed?|es|ing|ure)|shut|snow\w*|block(?:ed|s)?|not|no|never|avoid|unsafe|inaccessible|until|reopens?|cannot|can['’]?t|won['’]?t|isn['’]?t|"
+                       r"aren['’]?t|band|nahi|mat)\b", re.I)
+
+
+def interest_shut(interest: str, state: str | None, month: int) -> bool:
+    """Whether that kind of activity is usually closed or unsafe there in that month."""
+    closed = load_yaml("seasons.yaml")["regions"].get(state or "", {}).get("closed", {})
+    return month in closed.get(interest, []) or (interest == "trekking" and month in WINTER and state in MOUNTAIN_STATES)
+
+
+def link_in_season(interest: str, title: str, state: str | None, month: int) -> bool:
+    """A web page is worth showing when what it is about can be done in that month."""
+    return not (interest_shut(interest, state, month) or (interest_shut("trekking", state, month) and TREKS.search(title)))
+
+
+def shut_near(points: list[tuple[float, float]], month: int, km: float = 150) -> list[str]:
+    """Passes and places snowed in that month within reach of the trip."""
+    know = load_yaml("seasons.yaml")
+    return [p["name"] for p in [*know["passes"], *know["snowed_in"]] if month in p["closed"]
+            and any(haversine_km(*p["at"], *q) <= km for q in points)]
+
+
+def wrongly_open(text: str, shut: list[str]) -> bool:
+    """Names a shut place without saying that it is shut."""
+    return any(re.search(rf"(?<!\w){re.escape(n)}(?!\w)", text, re.I) for n in shut) and not SAYS_SHUT.search(text)
 
 
 def shut_passes(a: Place, b: Place, month: int | None) -> list[dict[str, Any]]:

@@ -23,7 +23,7 @@ def test_advice_is_kept(text):
     "This trip is within your budget.", "The total is over budget.", "It fits comfortably in your ₹40,000 budget.",
     "All of this is **within your ₹40,000 budget**.", "Your budget covers everything.", "You'll have ₹5,000 to spare.",
     "You can easily afford this trip.", "The plan stays within ₹40,000.", "The cost exceeds your budget by ₹3,000.",
-    "Your budget is tight for this trip.", "You are ₹2,000 over.", "यह यात्रा आपके बजट में है।", "Yeh trip aapke budget mein hai."])
+    "Your budget is tight for this trip.", "You are ₹2,000 over.", "Budget fits comfortably at the typical ₹16,490.", "That leaves about ₹3,500 spare.", "यह यात्रा आपके बजट में है।", "Yeh trip aapke budget mein hai."])
 def test_claims_are_dropped(text):
     assert money.without_claims(f"Carry cash. {text}") == "Carry cash."
 

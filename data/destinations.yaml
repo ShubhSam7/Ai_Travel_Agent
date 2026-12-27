@@ -1,25 +1,26 @@
 # Candidate destinations for "suggest somewhere". state must match a key in seasons.yaml regions.
 # tags use the canonical interest keys (trekking, water, beach, nature, sightseeing, culture, adventure, food).
 # tier: rough daily cost level 1 (cheap) - 3 (pricey). Extend freely.
-- {name: Manali, state: Himachal Pradesh, tags: [trekking, adventure, nature], tier: 2}
-- {name: Kasol, state: Himachal Pradesh, tags: [trekking, nature], tier: 1}
-- {name: Spiti Valley, place: Kaza, state: Himachal Pradesh, tags: [trekking, adventure, culture], tier: 2}
-- {name: Rishikesh, state: Uttarakhand, tags: [water, adventure, culture], tier: 1}
-- {name: Mussoorie, state: Uttarakhand, tags: [nature, sightseeing], tier: 2}
-- {name: Auli, place: Joshimath, state: Uttarakhand, tags: [trekking, adventure, nature], tier: 2}
-- {name: Leh, state: Ladakh, tags: [adventure, trekking, culture], tier: 3}
-- {name: Srinagar, state: Jammu and Kashmir, tags: [nature, sightseeing, culture], tier: 2}
-- {name: Goa, state: Goa, tags: [beach, water, food], tier: 2}
-- {name: Gokarna, state: Karnataka, tags: [beach, trekking], tier: 1}
-- {name: Coorg, place: Madikeri, state: Karnataka, tags: [nature, trekking, food], tier: 2}
-- {name: Munnar, state: Kerala, tags: [nature, trekking], tier: 2}
-- {name: Alleppey, place: Alappuzha, state: Kerala, tags: [water, nature, food], tier: 2}
-- {name: Varkala, state: Kerala, tags: [beach, water], tier: 2}
-- {name: Lonavala, state: Maharashtra, tags: [trekking, nature], tier: 1}
-- {name: Udaipur, state: Rajasthan, tags: [culture, sightseeing, food], tier: 2}
-- {name: Jaisalmer, state: Rajasthan, tags: [culture, adventure], tier: 2}
-- {name: Gangtok, state: Sikkim, tags: [nature, culture, trekking], tier: 2}
-- {name: Shillong, state: Meghalaya, tags: [nature, trekking, water], tier: 2}
-- {name: Havelock Island, place: Port Blair, state: Andaman and Nicobar, tags: [beach, water], tier: 3}
-- {name: Pondicherry, place: Puducherry, state: Tamil Nadu, tags: [beach, culture, food], tier: 2}
-- {name: Ooty, state: Tamil Nadu, tags: [nature, sightseeing], tier: 2}
+# at: [lat, lon], to suggest somewhere closer. high: too high or snowed in to be an easier choice in winter.
+- {name: Manali, state: Himachal Pradesh, tags: [trekking, adventure, nature], tier: 2, at: [32.2432, 77.1892]}
+- {name: Kasol, state: Himachal Pradesh, tags: [trekking, nature], tier: 1, at: [32.0098, 77.3148]}
+- {name: Spiti Valley, place: Kaza, state: Himachal Pradesh, tags: [trekking, adventure, culture], tier: 2, at: [32.226, 78.072], high: true}
+- {name: Rishikesh, state: Uttarakhand, tags: [water, adventure, culture], tier: 1, at: [30.0869, 78.2676]}
+- {name: Mussoorie, state: Uttarakhand, tags: [nature, sightseeing], tier: 2, at: [30.4598, 78.0644]}
+- {name: Auli, place: Joshimath, state: Uttarakhand, tags: [trekking, adventure, nature], tier: 2, at: [30.529, 79.566], high: true}
+- {name: Leh, state: Ladakh, tags: [adventure, trekking, culture], tier: 3, at: [34.1526, 77.5771], high: true}
+- {name: Srinagar, state: Jammu and Kashmir, tags: [nature, sightseeing, culture], tier: 2, at: [34.0837, 74.7973]}
+- {name: Goa, state: Goa, tags: [beach, water, food], tier: 2, at: [15.4909, 73.8278]}
+- {name: Gokarna, state: Karnataka, tags: [beach, trekking], tier: 1, at: [14.5479, 74.3188]}
+- {name: Coorg, place: Madikeri, state: Karnataka, tags: [nature, trekking, food], tier: 2, at: [12.4244, 75.7382]}
+- {name: Munnar, state: Kerala, tags: [nature, trekking], tier: 2, at: [10.0889, 77.0595]}
+- {name: Alleppey, place: Alappuzha, state: Kerala, tags: [water, nature, food], tier: 2, at: [9.4981, 76.3388]}
+- {name: Varkala, state: Kerala, tags: [beach, water], tier: 2, at: [8.7379, 76.7163]}
+- {name: Lonavala, state: Maharashtra, tags: [trekking, nature], tier: 1, at: [18.7546, 73.4062]}
+- {name: Udaipur, state: Rajasthan, tags: [culture, sightseeing, food], tier: 2, at: [24.5787, 73.6863]}
+- {name: Jaisalmer, state: Rajasthan, tags: [culture, adventure], tier: 2, at: [26.9157, 70.9083]}
+- {name: Gangtok, state: Sikkim, tags: [nature, culture, trekking], tier: 2, at: [27.3389, 88.6065]}
+- {name: Shillong, state: Meghalaya, tags: [nature, trekking, water], tier: 2, at: [25.5788, 91.8933]}
+- {name: Havelock Island, place: Port Blair, state: Andaman and Nicobar, tags: [beach, water], tier: 3, at: [12.0167, 92.9833]}
+- {name: Pondicherry, place: Puducherry, state: Tamil Nadu, tags: [beach, culture, food], tier: 2, at: [11.9258, 79.798]}
+- {name: Ooty, state: Tamil Nadu, tags: [nature, sightseeing], tier: 2, at: [11.4102, 76.695]}

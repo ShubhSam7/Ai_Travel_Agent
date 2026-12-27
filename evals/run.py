@@ -9,6 +9,7 @@ import asyncio
 import datetime as dt
 import json
 import logging
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -55,6 +56,8 @@ async def one(case: dict[str, Any], full: bool) -> dict[str, Any]:
 
     body = {"origin": c["origin"], "start_date": c["start"], "days": c["days"], "travelers": c["people"], "stops": stops,
             "interests": interests, "description": case["text"]}
+    if budget := (t.get("draft") or {}).get("budget_inr"):  # the landing page sends the budget it read, too
+        body["budget_inr"] = budget
     if brief and "brief" in TripRequest.model_fields:
         body["brief"] = brief
     req, config = TripRequest.model_validate(body), {"configurable": {"emit": emit, "think": think}}
@@ -69,13 +72,56 @@ async def one(case: dict[str, Any], full: bool) -> dict[str, Any]:
 
     if full and "route" in t:
         try:
-            plan, _ = await G.run_plan(req, emit, think=think)
+            plan, extras = await G.run_plan(req, emit, think=think)
             raw = plan.model_dump(mode="json")
-            t |= {"plan": trace.slim(raw), "evidence": trace.evidence(raw)}
+            t |= {"plan": trace.slim(raw), "evidence": trace.evidence(raw), "map": await _map(plan, extras)}
         except Exception as e:  # noqa: BLE001
             t["plan_error"] = f"{type(e).__name__}: {e}"[:300]
         t["plan_s"] = clock()
+        if "plan" in t and case.get("look_up"):
+            t["found"] = await _look_up(plan, case["look_up"])
+        if "plan" in t and case.get("then"):
+            await asyncio.sleep(PAUSE_S)
+            t["chat"] = await _then(plan, extras, case["then"]["say"], emit, think)
+        t["plan_s"] = clock()
     return t
+
+
+async def _map(plan: Any, extras: dict[str, Any]) -> dict[str, Any]:
+    from backend.app import atlas
+
+    return trace.drawn(await atlas.atlas(plan, extras.get("origin")))
+
+
+async def _look_up(plan: Any, name: str) -> list[dict[str, str]]:
+    """The pages the chat would lean on when asked about a place."""
+    from backend.app.graph.agents import chat
+
+    said = await chat.run_tool(plan, "web_search", {"query": name, "place": name})
+    return [{"title": m[1], "url": m[2], "text": m[3]} for m in re.finditer(r"^(.*?) <(https?://[^>]+)>: ?(.*)$", said, re.M)]
+
+
+async def _then(plan: Any, extras: dict[str, Any], say: str, emit: Any, think: Any) -> dict[str, Any]:
+    """One chat message on the finished trip, and the new version it leads to."""
+    from backend.app.graph import graph as G
+    from backend.app.graph.agents import chat, refine
+    from backend.app.graph.agents.research import load_results
+    from backend.app.models import RefinePatch
+
+    out: dict[str, Any] = {"say": say, "reply": "", "changed": False}
+    try:
+        patch = None
+        async for ev in chat.chat_turn(plan, [], say):
+            if ev["type"] == "proposal":
+                patch = RefinePatch.model_validate(ev["patch"])
+            elif ev["type"] == "done":
+                out["reply"] = ev["content"]
+        if patch:
+            new, more = await G.run_plan(refine.apply_patch(plan.request, patch), emit, prev_results=load_results(extras["results"]), parent="x", think=think)
+            out |= {"changed": True, "plan": trace.slim(new.model_dump(mode="json")), "map": await _map(new, more)}
+    except Exception as e:  # noqa: BLE001 — a failed stage is a result here
+        out["error"] = f"{type(e).__name__}: {e}"[:300]
+    return out
 
 
 async def run(cases: list[dict[str, Any]], label: str, app: Path, full: bool, fresh: bool, save_world: Path) -> Path:

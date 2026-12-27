@@ -1,24 +1,12 @@
 """Narrator: the LLM writes an overview, a note per day, the best tips and watch-outs on top of the computed plan.
-When the trip is over budget it also asks for concrete savings. It reads only the plan digest, and tips are kept
+Ways to save are worked out in code (ideas.py), not here. It reads only the plan digest, and tips are kept
 only when their source link really is in the plan."""
 
 from __future__ import annotations
 
-import asyncio
-
-from pydantic import BaseModel, Field
-
 from backend.app import llm, money, prompts
 from backend.app.digest import plan_digest
 from backend.app.models import AiNotes, TripPlan
-
-
-class _Savings(BaseModel):
-    savings: list[str] = Field(default_factory=list)
-
-
-def over_budget(plan: TripPlan) -> bool:
-    return bool(plan.over_budget_inr)
 
 
 def state_budget(notes: AiNotes, plan: TripPlan) -> AiNotes:
@@ -37,22 +25,11 @@ def state_budget(notes: AiNotes, plan: TripPlan) -> AiNotes:
 async def narrate(plan: TripPlan) -> AiNotes:
     digest = plan_digest(plan)
     rule = prompts.language_rule(plan.request.description)
-    notes_job = llm.complete_json("reasoner", [
+    notes = await llm.complete_json("reasoner", [
         {"role": "system", "content": prompts.NARRATOR.format(language_rule=rule)},
         {"role": "user", "content": digest},
     ], AiNotes, temperature=0.4, max_tokens=2000)
-    jobs = [notes_job]
-    if over_budget(plan):
-        jobs.append(llm.complete_json("fast", [
-            {"role": "system", "content": prompts.SAVINGS.format(language_rule=rule)},
-            {"role": "user", "content": digest},
-        ], _Savings, temperature=0.3, max_tokens=600))
-    res = await asyncio.gather(*jobs, return_exceptions=True)
-    if isinstance(res[0], BaseException):
-        raise res[0]
-    notes: AiNotes = res[0]
-    if len(res) > 1 and not isinstance(res[1], BaseException):
-        notes.savings = res[1].savings[:3]
+    notes.savings = []
     return state_budget(tell_gateway(ground(notes, plan), plan), plan)
 
 

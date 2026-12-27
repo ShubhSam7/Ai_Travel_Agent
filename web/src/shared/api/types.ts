@@ -15,6 +15,7 @@ export interface TripBrief {
   named_places: string[];
   days_min: number | null;
   days_max: number | null;
+  month?: number | null; // "in January", when they named no day
   people: number | null;
   who: string;
   must_haves: string[];
@@ -195,6 +196,14 @@ export interface TripPlan {
   ai?: AiNotes | null;
   parent?: string | null;
   review?: PlanReview | null;
+  ideas?: TripIdea[]; // what to try when it's over budget or can't be done; missing on older trips
+  over_budget_inr?: number | null; // 0 = within it, null = no budget
+}
+
+export interface TripIdea {
+  kind: string;
+  text: string;
+  ask?: string | null; // the chat message that tries it
 }
 
 export interface PlaceRef {

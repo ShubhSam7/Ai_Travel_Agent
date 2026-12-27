@@ -27,6 +27,7 @@ function Notebook({ slug, plan, origin, print }: { slug: string; plan: TripPlan;
   const mid = plan.total_cost ? typical(plan.total_cost) : null;
   const places = [...new Set([...stops.map((s) => s.name), ...days.flatMap((d) => (d.photo ? [d.photo] : []))])];
   const ready = useReadyToPrint(print);
+  const savings = plan.ideas?.map((i) => i.text) ?? plan.ai?.savings ?? []; // trips made before `ideas` had the AI's own tips
   const before = [...new Set([...(plan.ai?.watch_outs ?? []), ...plan.warnings])].slice(0, 6);
 
   return (
@@ -59,7 +60,7 @@ function Notebook({ slug, plan, origin, print }: { slug: string; plan: TripPlan;
 
         <div className="n-pair">
           {(plan.ai?.top_tips.length ?? 0) > 0 && <Sticky title="Best tips" items={plan.ai!.top_tips.slice(0, 5).map((t) => t.text)} tone="blue" />}
-          {(plan.ai?.savings.length ?? 0) > 0 && <Sticky title="Ways to save" items={plan.ai!.savings.slice(0, 5)} tone="green" />}
+          {savings.length > 0 && <Sticky title={plan.ideas ? "Ways to make it fit" : "Ways to save"} items={savings.slice(0, 5)} tone="green" />}
         </div>
 
         {plan.total_cost && (

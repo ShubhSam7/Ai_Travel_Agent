@@ -69,7 +69,7 @@ function TripAtlas({ slug, plan }: { slug: string; plan: NonNullable<ReturnType<
   const measure = useCallback(() => {
     sizes.current.clear();
     const p = panel.current, d = dock.current;
-    if (!p || !d) return;
+    if (!p || !d || d.querySelector(".a-chips")) return; // suggestions open for a moment: don't move the map under them
     const bottom = window.innerHeight - d.getBoundingClientRect().top + 10;
     atlas.current?.setFree(isPhone() ? { left: 0, right: 0, top: 70, bottom } : { left: p.classList.contains("a-tucked") ? 0 : p.offsetWidth + 34, right: 60, top: 76, bottom });
   }, []);

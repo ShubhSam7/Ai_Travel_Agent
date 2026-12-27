@@ -17,7 +17,7 @@ from mcp_servers.common import ola, photos
 from mcp_servers.common.geocode import geocode, haversine_km
 from mcp_servers.research import logic as research
 
-from . import gateways, llm, places, planner, tiles
+from . import gateways, ideas, llm, places, planner, tiles
 from . import atlas as atlas_data
 from .config import get_settings
 from .graph.agents import chat as chat_agent
@@ -297,6 +297,7 @@ async def _follow_replan(new_slug: str, queue: asyncio.Queue) -> AsyncIterator[s
             continue
         rec = _public(store.get(new_slug) or {})
         if msg["type"] == "done" and rec.get("plan"):
+            store.add_chat(new_slug, "assistant", ideas.outcome(TripPlan.model_validate(rec["plan"])))
             yield _sse("plan_updated", {"slug": new_slug, "parent": rec.get("parent"), "plan": rec["plan"]})
         else:
             yield _sse("error", {"error": f"The new version couldn't be planned ({(msg.get('error') or 'unknown')[:160]}).",

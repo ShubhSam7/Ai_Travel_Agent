@@ -28,6 +28,7 @@ export function niceDate(iso?: string | null, opts: DateParts = { weekday: "shor
   return opts.weekday ? `${wd}, ${parts}` : parts;
 }
 
+export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** The one typical total for a cost range, to the nearest ₹10 (same rounding as the server). */

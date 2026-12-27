@@ -109,23 +109,32 @@ async def run_tool(plan: TripPlan, name: str, args: dict[str, Any]) -> str:
         res = await rail.trains_between(args["origin"], args["destination"], limit=6)
         return json.dumps({k: res.get(k) for k in ("trains", "note", "via_railheads") if k in res}, default=str)
     if name == "web_search":
-        query, about = args["query"], str(args.get("place") or "")
-        if about:  # say which region, and keep only results that name the place
-            stop = next((s.name for s in plan.stops if research.mentions(s.name, about)), about)
-            region = stop.split(",")[1].strip() if "," in stop else ""
-            query = f"{query} {about} {region}".strip()
-        hits = await research.web_search(query, n=6)
-        if about:
-            hits = [h for h in hits if research.mentions(
-                f"{h.get('title')} {h.get('body') or h.get('snippet')} {str(h.get('href') or '').replace('-', ' ')}", about)]
+        query, about = args["query"], str(args.get("place") or "").strip()
+        names = [s.name for s in plan.stops]
+        if not about:  # the place it names, else the one it must be about
+            about = next((n for n in [*names, plan.request.origin] if research.mentions(query, n)), names[0] if names else "")
+        about = next((n for n in names if research.mentions(n, about)), about)  # the trip's own name for it says the state
+        region = next((n.split(",")[1].strip() for n in names if "," in n), "")
+        hits = research.about_place(await research.web_search(f"{query} {research.in_region(about)}".strip(), n=6), about, region)
         return "\n".join(f"{h.get('title')} <{h.get('href') or h.get('url')}>: {(h.get('body') or h.get('snippet') or '')[:300]}"
-                         for h in hits) or "No results."
+                         for h in hits) or ("No results. Say you found nothing about it. Don't name other places instead unless the plan "
+                                            "or a tool says they are open on these dates.")
     return f"Unknown tool {name}"
+
+
+def _shut(plan: TripPlan) -> list[str]:
+    """What must not be suggested on these dates: left out of the plan as unsafe, or snowed in nearby."""
+    points = [(s.lat, s.lon) for s in plan.stops]
+    return [*(safety.shut_near(points, plan.request.start_date.month) if plan.request.start_date else []),
+            *(n for s in plan.stops for n in s.left_out)]
 
 
 async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str, notes: str = "") -> AsyncIterator[dict[str, Any]]:
     """`notes`: what the planner's agents concluded (from the plan's checkpoint), when available."""
     notes = f"\nWhat the planner's agents concluded (use it to explain choices):\n{notes}" if notes else ""
+    shut = _shut(plan)
+    if shut:
+        notes += f"\nClosed, unsafe or not known to be open on these dates; never suggest them or call them open: {', '.join(shut[:30])}."
     said = [m["content"] for m in reversed(history) if m["role"] == "user"][:3]
     messages: list[dict[str, Any]] = [{"role": "system", "content": prompts.CHAT.format(
         digest=plan_digest(plan), notes=notes, language_rule=prompts.reply_language(user, *said))}]
@@ -157,9 +166,14 @@ async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str, no
                     content = f"{patch.summary.rstrip('. ')}. Planning the new version now."
                 elif claims_change(content):
                     content = "I haven't changed the plan: I couldn't turn that into a change. Could you say it another way?"
-            if money.mentions_budget(content) and (line := money.budget_line(plan)):
-                # While a change is being planned the new total isn't known, so no verdict at all.
-                content = money.with_verdict(content, "" if proposal else line)
+            content = money.keep_sentences(content, lambda s: not safety.wrongly_open(s, shut))
+            if proposal:  # the new total isn't known yet, so no verdict at all
+                content = money.without_claims(content)
+            elif money.mentions_budget(content) and (line := money.budget_line(plan)):
+                content = money.with_verdict(content, line)
+            if not content.strip():  # the model said nothing we can stand behind
+                content = f"{summary}. Planning the new version now." if proposal and (summary := proposal["summary"].rstrip(". ")) \
+                    else "Planning the new version now." if proposal else "I don't have a reliable answer to that. Could you ask it another way?"
             done = {"type": "done", "content": content}
             if proposal:
                 done["proposal"] = proposal

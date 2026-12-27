@@ -73,6 +73,13 @@ export function budgetStatus(mid: number, budget: number | null | undefined) {
   return { state, pct, left: budget - mid };
 }
 
+/** How far a trip is over its budget (0 = within it); null without a budget or a total. The backend's number, when it has one. */
+export function overBudget(plan: Pick<TripPlan, "request" | "total_cost" | "over_budget_inr">): number | null {
+  if (plan.over_budget_inr != null) return plan.over_budget_inr;
+  const budget = plan.request.budget_inr;
+  return budget && plan.total_cost ? Math.max(typical(plan.total_cost) - budget, 0) : null;
+}
+
 const ASKED_CHEAPER = /cheap|(reduce|lower|cut)\b.*\b(budget|cost|price)|sasta|kharcha kam/i;
 
 /** Whether a re-planned trip did what was asked. Only `met` may be shown as done. */

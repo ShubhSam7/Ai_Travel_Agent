@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { ChatMessage, IntakeResult, TripRequestDraft } from "@/shared/api/types";
 import { useSessionState } from "@/shared/lib/useSessionState";
@@ -31,12 +31,16 @@ export function DescribeTrip({ onDraft, onPlan, planning }: {
   const [messages, setMessages] = useSessionState<ChatMessage[]>("trip-describe-messages", []);
   const [draft, setDraft] = useSessionState<TripRequestDraft | null>("trip-describe-draft", null);
   const [result, setResult] = useSessionState<IntakeResult | null>("trip-describe-result", null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [blank, setBlank] = useState(false);
 
   async function send(content: string) {
     const said = content.trim();
-    if (!said || busy) return;
+    if (busy) return;
+    if (!said) { setBlank(true); return box.current?.focus(); }
+    setBlank(false);
     const convo: ChatMessage[] = [...messages, { role: "user", content: said }];
     setBusy(true);
     setError(null);
@@ -104,10 +108,12 @@ export function DescribeTrip({ onDraft, onPlan, planning }: {
         }}
       >
         <textarea
+          ref={box}
           className="describe__text"
+          aria-describedby={blank ? "describe-hint" : undefined}
           value={text}
           rows={messages.length ? 2 : 3}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => { setBlank(false); setText(e.target.value); }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
@@ -121,15 +127,16 @@ export function DescribeTrip({ onDraft, onPlan, planning }: {
         <div className="describe__actions">
           <div className="chips">
             {!messages.length && QUICK.map((q) => (
-              <button key={q.label} type="button" className="chip" onClick={() => setText(q.text)}>{q.label}</button>
+              <button key={q.label} type="button" className="chip" onClick={() => { setBlank(false); setText(q.text); }}>{q.label}</button>
             ))}
           </div>
-          <button type="submit" className="btn btn--primary" disabled={busy || !text.trim()}>
+          <button type="submit" className="btn btn--primary" disabled={busy}>
             <Icon name="sparkle" size={16} /> {busy ? "Reading…" : messages.length ? "Send" : "Plan with AI"}
           </button>
         </div>
       </form>
 
+      {blank && <p id="describe-hint" className="form__error" role="alert">{messages.length ? "Type an answer first." : "Type where you’d like to go, or tap an example above."}</p>}
       {error && <p className="form__error" role="alert">{error}</p>}
       {result?.ready && (
         <div className="describe__ready">

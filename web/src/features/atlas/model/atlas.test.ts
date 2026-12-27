@@ -37,6 +37,14 @@ describe("the trip as a timeline", () => {
     expect(nodes[4].days.map((d) => d.day)).toEqual([3, 4]);
     expect(nodes[3].order).toEqual([1, 2]);
   });
+  it("shows a stop from the day they get there, not the day they set off", () => {
+    const day = (i: number) => `2027-01-${String(8 + i).padStart(2, "0")}`;
+    const dated = { ...plan, days: plan.days.map((d, i) => ({ ...d, date: day(i) })), stops: plan.stops.map((s, i) => ({ ...s, arrive: day(i ? 2 : 1) })) };
+    const late = tripNodes(dated, data);
+    expect(late.map((n) => n.days[0]?.date)).toEqual([undefined, day(0), undefined, day(1), day(2), day(4)]); // the change in Sirhind: that night or the next morning, so no date
+    expect(late[3].days.map((d) => d.day)).toEqual([2]);
+    expect(late[4].days.map((d) => d.day)).toEqual([3, 4]);
+  });
   it("cuts a note at a sentence, not at a decimal point", () => {
     expect(lead("Walk to the lake (7.5 km). Pack lunch. Then rest.", 40)).toBe("Walk to the lake (7.5 km). Pack lunch.");
     expect(lead("A winter loop. This one goes on for far too long to fit. Short end.", 30)).toBe("A winter loop.");
@@ -44,6 +52,10 @@ describe("the trip as a timeline", () => {
   it("suggests changes that make sense for this trip", () => {
     expect(suggestions(plan)).toContain("Take the train on the way home");
     expect(suggestions(plan).some((s) => s.startsWith("Drop"))).toBe(false); // only two stops
+  });
+  it("suggests what would make the trip fit first", () => {
+    const ideas = [{ kind: "shorter", text: "Make it 4 days: about ₹2,000 less.", ask: "Make it 4 days" }, { kind: "cheaper", text: "Stay at X" }];
+    expect(suggestions({ ...plan, ideas })).toEqual(["Make it 4 days"]);
   });
   it("suggests the length a blocked trip needs", () => {
     const review = { status: "blocked", issues: [], summary: "Not possible in 3 days: the whole trip needs at least 4 days" };

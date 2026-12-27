@@ -67,11 +67,23 @@ def _amounts(x: Any) -> set[int]:
     return {int(x)} if isinstance(x, (int, float)) and not isinstance(x, bool) and x >= 100 else set()
 
 
+def typical(low: int, high: int) -> int:
+    """The one total the app shows for a price range, to the nearest ₹10."""
+    return (low + high + 10) // 20 * 10
+
+
+def drawn(atlas: dict[str, Any]) -> dict[str, Any]:
+    """What the 3D view is given to draw, without the road lines."""
+    return {"origin": atlas.get("origin"), "segments": [{k: s.get(k) for k in ("leg", "mode", "from", "to", "a", "b")} for s in atlas["segments"]]}
+
+
 def slim(plan: dict[str, Any]) -> dict[str, Any]:
     """The parts of a finished trip the checks read."""
-    people = max(plan["request"].get("travelers") or 1, 1)
+    people, ai = max(plan["request"].get("travelers") or 1, 1), plan.get("ai") or {}
     amounts = _amounts({k: plan.get(k) for k in ("total_cost", "cost_breakdown", "legs", "stops", "days")} | {"b": plan["request"].get("budget_inr")})
     low, high = plan["total_cost"]["low_inr"], plan["total_cost"]["high_inr"]
+    if budget := plan["request"].get("budget_inr"):
+        amounts.add(abs(budget - typical(low, high)))
     amounts |= {low // people, high // people, (low + high) // 2, (low + high) // 2 // people}
     for leg in plan["legs"]:
         for o in leg["options"]:
@@ -80,11 +92,16 @@ def slim(plan: dict[str, Any]) -> dict[str, Any]:
     return {
         "request": {k: plan["request"].get(k) for k in ("travelers", "days", "budget_inr", "start_date")},
         "stops": [{"name": s["name"], "nights": s["nights"], "arrive": s.get("arrive"), "lat": s["lat"], "lon": s["lon"],
-                   "activities": [a["name"] for a in s.get("activities", [])][:12], "stay": s.get("stay_pick")} for s in plan["stops"]],
+                   "activities": [a["name"] for a in s.get("activities", [])][:12], "stay": s.get("stay_pick"),
+                   "links": [{"title": w.get("title"), "url": w.get("url"), "text": w.get("snippet") or ""} for w in s.get("web_finds") or []]} for s in plan["stops"]],
         "legs": [{"from_name": g["from_name"], "to_name": g["to_name"], "date": g.get("date"), "chosen": g.get("chosen") or 0,
+                  "depart_day": g.get("depart_day"), "arrive_day": g.get("arrive_day"),
                   "options": [{"label": o["label"], "legs": [{"mode": x["mode"], "duration_min": x.get("duration_min"), "cost": x.get("cost")} for x in o["legs"]]}
                               for o in g["options"]]} for g in plan["legs"]],
-        "days": [{"title": d["title"], "items": d["items"]} for d in plan["days"]],
+        "days": [{"date": d.get("date"), "title": d["title"], "items": d["items"]} for d in plan["days"]],
         "total_cost": plan["total_cost"], "review": plan.get("review"), "warnings": plan.get("warnings") or [],
-        "overview": (plan.get("ai") or {}).get("overview", ""), "amounts": sorted(amounts),
+        "overview": ai.get("overview", ""), "amounts": sorted(amounts),
+        "notes": [str(x.get("note") or x.get("text") or "") if isinstance(x, dict) else str(x)
+                  for k in ("day_notes", "top_tips", "watch_outs", "savings") for x in ai.get(k) or []],
+        "ideas": [i["text"] for i in plan.get("ideas") or []],
     }

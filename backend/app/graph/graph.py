@@ -24,7 +24,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
-from backend.app import llm, places, planner
+from backend.app import ideas, llm, places, planner
 from backend.app.models import StopRequest, TripPlan, TripRequest
 from mcp_servers.common.geocode import geocode
 
@@ -181,6 +181,7 @@ async def critic(state: TripState, config: RunnableConfig) -> dict:
     critic_agent.block(plan.review, critic_agent.guard(plan))
     if plan.review.status == "blocked":
         plan.warnings = [plan.review.summary + ".", *(w for w in plan.warnings if not w.startswith("You get home about "))]
+    plan.ideas = ideas.for_trip(plan, state["nights"], critic_agent.asked_for(plan.legs, state), state["origin_p"], state["stop_ps"], state["month"])
     entry = await think(config, "critic", plan.review.summary + ".", issues=len(plan.review.issues), verdict=plan.review.status)
     return {"plan": plan, "critic_feedback": issues if not revised else state.get("critic_feedback") or [],
             "reasoning_log": [entry]}

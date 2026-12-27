@@ -61,6 +61,7 @@ class TripBrief(BaseModel):
     named_places: list[str] = Field(default_factory=list, max_length=8)  # towns they named: go to exactly these
     days_min: int | None = Field(None, ge=1, le=60)  # "8-10 days" stays a range
     days_max: int | None = Field(None, ge=1, le=60)
+    month: int | None = Field(None, ge=1, le=12)  # "in January", when they named no day; start_date may still hold a guessed 1st
     people: int | None = Field(None, ge=1, le=50)
     who: str = Field("", max_length=80)               # "3 friends", "parents and a toddler"
     must_haves: list[str] = Field(default_factory=list, max_length=8)
@@ -329,6 +330,7 @@ class TripPlan(BaseModel):
     ai: AiNotes | None = None
     parent: str | None = None  # slug of the plan this one was refined from
     review: PlanReview | None = None  # the Reality Critic's audit
+    ideas: list[TripIdea] = Field(default_factory=list)  # what to try when it doesn't fit the budget or the dates
 
     @computed_field
     @property
@@ -353,6 +355,14 @@ class ReviewIssue(BaseModel):
     severity: str      # critical | warning
     message: str
     fixed: bool = False
+
+
+class TripIdea(BaseModel):
+    """One way to make a trip fit, worked out in code (see ideas.py)."""
+
+    kind: str  # cheaper | shorter | longer | later | closer | budget
+    text: str
+    ask: str | None = None  # the chat message that makes this change; None = nothing the chat can do for them
 
 
 class PlanReview(BaseModel):
@@ -380,7 +390,7 @@ class AiNotes(BaseModel):
     day_notes: list[DayNote] = Field(default_factory=list)
     top_tips: list[Tip] = Field(default_factory=list)
     watch_outs: list[str] = Field(default_factory=list)
-    savings: list[str] = Field(default_factory=list)  # only when the trip is over budget
+    savings: list[str] = Field(default_factory=list)  # older trips only; newer ones have TripPlan.ideas
     language: str | None = None  # "en" | "hi" | "hinglish": the style the user wrote in
 
 

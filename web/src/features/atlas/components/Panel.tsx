@@ -5,8 +5,10 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 
 import type { TripPlan } from "@/shared/api/types";
 import { blockedReason } from "@/shared/lib/blocked";
+import { overBudget } from "@/shared/budget/budget";
 import { inr, MONTHS, niceDate, typical } from "@/shared/lib/format";
 import { BlockedNotice } from "@/shared/ui/BlockedNotice";
+import { Ideas } from "@/shared/ui/Ideas";
 import { Icon } from "@/shared/ui/Icon";
 import { MODE_NAME, RideCard } from "@/shared/ui/RideCard";
 import { StayCard } from "@/shared/ui/StayCard";
@@ -27,7 +29,7 @@ export const Panel = forwardRef<HTMLDivElement, Props>(function Panel({ slug, pl
   const [up, setUp] = useState(false), [perHead, setPerHead] = useState(false);
   useEffect(() => { scroll.current?.scrollTo(0, 0); }, [node.id]);
 
-  const people = plan.request.travelers, cost = plan.total_cost, mid = cost ? typical(cost) : null;
+  const people = plan.request.travelers, cost = plan.total_cost, mid = cost ? typical(cost) : null, over = overBudget(plan);
   const trip = { slug, title: [plan.request.origin, ...plan.stops.map((s) => s.name)].map(short).join(" → ") };
 
   const peek = () => (root.current?.offsetHeight ?? 0) - 236;
@@ -52,6 +54,7 @@ export const Panel = forwardRef<HTMLDivElement, Props>(function Panel({ slug, pl
           <div>
             <strong>{mid == null || blockedReason(plan) ? "No estimate" : inr(Math.round((perHead ? mid / people : mid) / 10) * 10)}</strong>
             <span className="a-sm a-fnt">{perHead ? "per person" : `${people} traveller${people > 1 ? "s" : ""}`} · Estimated all-in</span>
+            {over != null && !blockedReason(plan) && <span className={`a-sm ${over ? "a-err" : "a-mut"}`} style={{ display: "block" }}>{over ? `${inr(over)} over your ${inr(plan.request.budget_inr!)} budget` : `Within your ${inr(plan.request.budget_inr!)} budget`}</span>}
           </div>
           <div className="a-seg" role="group" aria-label="Show cost as">
             {[["Total", false], ["Per person", true]].map(([t, v]) => <button key={String(t)} type="button" className={perHead === v ? "on" : ""} aria-pressed={perHead === v} onClick={() => setPerHead(v as boolean)}>{t}</button>)}
@@ -85,6 +88,7 @@ function Overview({ plan, nodes, heights, trip }: { plan: TripPlan; nodes: TripN
         {date && <span>{MONTHS[Number(date.slice(5, 7)) - 1]} {date.slice(0, 4)}</span>}
       </div>
       <p className="a-lead">{lead(plan.ai?.overview) || `${stops.map((x) => short(x.name)).join(", ")}, in ${plan.days.length} days.`}</p>
+      {(plan.ideas?.length ?? 0) > 0 && <div className="a-card a-ice"><div className="a-h"><Icon name="alert" /> Over your budget</div><Ideas ideas={plan.ideas} title="Ways to make it fit" /></div>}
       {(chosenVia || first) && (
         <div className="a-card a-okc">
           <div className="a-h"><Icon name="gate" /> {chosenVia ? `Smart routing via ${chosenVia.via}` : "How you get there"}</div>
@@ -116,7 +120,7 @@ function HeadsUp({ stop }: { stop: TripPlan["stops"][number] }) {
 }
 
 function Stop({ plan, node, height, trip }: { plan: TripPlan; node: TripNode; height?: number; trip: Trip }) {
-  const s = node.stop!, stay = s.stays.find((x) => x.name === s.stay_pick) ?? s.stays[0], note = plan.ai?.day_notes.find((n) => n.day === (node.days[1] ?? node.days[0])?.day)?.note;
+  const s = node.stop!, stay = s.stays.find((x) => x.name === s.stay_pick) ?? s.stays[0], note = plan.ai?.day_notes.find((n) => n.day === node.days[0]?.day)?.note;
   return (
     <>
       <span className="a-lab">Stop {node.no}{s.name.includes(",") ? ` · ${s.name.split(",").slice(1).join(",").trim()}` : ""}</span>

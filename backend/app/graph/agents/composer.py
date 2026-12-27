@@ -7,7 +7,7 @@ import copy
 import datetime as dt
 from typing import Any
 
-from backend.app import planner
+from backend.app import planner, safety
 from backend.app.models import Activity, CostBand, DayOverride, StopPlan, TravelLeg, TripPlan
 from mcp_servers.common.knowledge import load_yaml
 from mcp_servers.stays import logic as stays
@@ -43,7 +43,7 @@ def compose_plan(state: dict, closed: dict[int, str] | None = None) -> tuple[Tri
             name=p.label, lat=p.lat, lon=p.lon, nights=nights[i], season=season,
             activities=ranked(get(f"acts{i}") or [], rank.get(p.label, [])), stays=st_list,
             insights=planner.guide_tips(guide) + [x for k in ("reddit", "instagram", "x") for x in social.get(k, [])],
-            web_finds=get(f"web{i}") or [], metro=get(f"metro{i}"),
+            web_finds=[w for w in get(f"web{i}") or [] if safety.link_in_season(w.interest, w.title, p.state, state["month"])], metro=get(f"metro{i}"),
             guide_url=guide["url"] if guide else None,
         ))
     ch = chain(state)
@@ -54,7 +54,8 @@ def compose_plan(state: dict, closed: dict[int, str] | None = None) -> tuple[Tri
     apply_transit(legs, state.get("transit_report") or {}, cheapest=bool(adj.get("cheapest_legs")))
     if adj.get("fit_dates") or adj.get("cheapest_legs"):  # the cheapest route is no saving when it misses the last day
         fit_dates(legs, state)
-    plan = planner.compose(req, stop_plans, legs, get("groups") or [], get("metro_origin"))
+    groups = [g for g in get("groups") or [] if all(safety.link_in_season("", g.title, p.state, state["month"]) for p in stop_ps)]
+    plan = planner.compose(req, stop_plans, legs, groups, get("metro_origin"))
     for st, p in zip(plan.stops, stop_ps):  # booking dates follow the real arrival, not the planned one
         if st.arrive and st.nights:
             st.booking_links = stays.booking_links(p.name, st.arrive, st.arrive + dt.timedelta(days=st.nights),

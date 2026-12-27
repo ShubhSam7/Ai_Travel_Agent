@@ -75,6 +75,15 @@ def clean(text: str, limit: int = 300) -> str:
     return text
 
 
+# A search result's title is sometimes several titles run together: "Best trails in Kaza | AllTrailsTHE 5 BEST Kaza…".
+_RUN_ON = re.compile(r"^(.{10,}?\s[|\-–—]\s[A-Z][a-z]+(?:[A-Z][a-z]+)*)(?=\d|[A-Z]{2,}).{25,}$", re.S)
+
+
+def one_title(title: str) -> str:
+    """Only the first title of a run-together one."""
+    return _RUN_ON.sub(r"\1", (title or "").strip())
+
+
 NOT_TRAVEL = re.compile(r"\b(film|movie|trailer|song|album|cricket|ipl|election|mla|bjp|congress|box office|ott|netflix)\b", re.I)
 
 
@@ -274,7 +283,7 @@ async def web_search(query: str, n: int = 8) -> list[dict]:
     if (hit := _cached(key)) is None:
         hit = await asyncio.to_thread(_ddg, query, n)
         _store(key, hit, WEEK if hit else 3600)
-    return [r for r in hit if _is_web_url(r.get("href"))]  # also cleans results cached before this check
+    return [{**r, "title": one_title(r.get("title", ""))} for r in hit if _is_web_url(r.get("href"))]  # also cleans results cached before this check
 
 
 PRICE_RE = re.compile(r"(?:₹|rs\.?|inr)\s?([1-9]\d{0,2}(?:,\d{2,3})+|[1-9]\d{2,5})(?!\d)", re.I)
@@ -399,6 +408,18 @@ NOT_GUIDES = re.compile(r"youtube\.com|facebook\.com|pinterest\.|dictionary|thes
                         r"vocabulary\.com|britannica|translate\.|imdb\.|spotify\.|genius\.com|tophat\.com|coursera\.", re.I)
 VISIT_WORDS = re.compile(r"things to do|places|attractions?|sightseeing|touris\w*|cafes?|restaurants?|food|temples?|monaster\w*|"
                          r"waterfalls?|lakes?|beach\w*|rafting|paragliding|kayak\w*|scuba|adventure|heritage|hik\w+", re.I)
+
+
+def about_place(hits: list[dict], place: str, region: str = "") -> list[dict]:
+    """The search results that really are about visiting the place, without singers, apps and dictionaries.
+    `region`: the state the trip is in, for a place that doesn't say its own."""
+    place = place if "," in place or not region else f"{place}, {region}"
+    keep = []
+    for h in hits:
+        url, text = str(h.get("href") or h.get("url") or ""), f"{h.get('title')} {h.get('body') or h.get('snippet') or ''}"
+        if is_guide(text, url, place) and not NOT_TRAVEL.search(text):
+            keep.append(h)
+    return keep
 
 
 def is_guide(text: str, url: str, place: str) -> bool:

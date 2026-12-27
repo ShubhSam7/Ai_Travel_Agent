@@ -76,6 +76,79 @@ def test_each_fault_is_caught_at_its_stage(change, name, stage):
     assert next(c for c in checks.run(CASE, t) if c.name == name).stage == stage
 
 
+# ---------------------------------------------------------------- limits a trip can carry: budget, closed places, a chat change, the 3D view
+
+DELHI, JIBHI = [77.2, 28.6], [77.35, 31.6]
+MAP = {"origin": DELHI, "segments": [{"leg": 0, "mode": "bus", "a": DELHI, "b": JIBHI}, {"leg": 1, "mode": "bus", "a": JIBHI, "b": DELHI}]}
+FULL = {**CASE, "shut": ["Parang La"], "look_up": "Balaari Top", "then": {"say": "Make it 5 days under 20000", "days": 5, "budget": 20000}}
+
+
+def whole(**paths):
+    """A trip with a budget, links, dated journeys, a drawn route and one chat change. Everything in it is right."""
+    t = copy.deepcopy(GOOD)
+    p = t["plan"]
+    p["request"] |= {"budget_inr": 20000, "start_date": "2027-03-01"}
+    p |= {"total_cost": {"low_inr": 10000, "high_inr": 14020}, "overview": "About ₹12,010, within your ₹20,000 budget. Parang La is closed.", "notes": [], "ideas": [],
+          "amounts": [12010, 20000], "days": [{"title": f"Day {i}", "items": ["Jibhi Waterfall"]} for i in range(5)]}
+    p["stops"][0] |= {"lat": 31.6, "lon": 77.35, "links": [{"title": "Things to do in Jibhi", "url": "https://hills.example/a", "text": "Falls and trails"}]}
+    p["legs"][0] |= {"depart_day": 0, "arrive_day": 0}
+    p["legs"][1] |= {"depart_day": 4, "arrive_day": 4}
+    t |= {"map": copy.deepcopy(MAP), "found": [], "chat": {"say": "Make it 5 days under 20000", "reply": "Planning the new version now.", "changed": True, "plan": copy.deepcopy(p), "map": copy.deepcopy(MAP)}}
+    for path, value in paths.items():
+        *keys, last = path.split("__")
+        at = t
+        for k in keys:
+            at = at[int(k) if k.isdigit() else k]
+        at[int(last) if last.isdigit() else last] = value
+    return t
+
+
+def limits(t):
+    return failed(t, {**FULL, "read": {**CASE["read"], "none": []}})
+
+
+def test_a_whole_good_trip_passes_everything():
+    assert limits(whole()) == set()
+
+
+DEAR = {"low_inr": 20000, "high_inr": 24140}
+
+
+@pytest.mark.parametrize("change,name", [
+    ({"plan__days__0__items": ["Trek to Parang La"]}, "nothing closed that month"),
+    ({"plan__overview": "Cross Parang La for the views."}, "nothing closed that month"),
+    ({"plan__stops__0__links": [{"title": "Jibhi (singer), top songs", "url": "https://music.example", "text": ""}]}, "web pages are about the trip"),
+    ({"found": [{"title": "Top Hat | Learn anything", "url": "https://tophat.example", "text": "For classrooms"}]}, "web pages are about the trip"),
+    ({"plan__total_cost": DEAR}, "budget words match the total"),
+    ({"plan__total_cost": DEAR, "plan__overview": "The budget fits comfortably."}, "budget words match the total"),
+    ({"plan__overview": "This is over your budget."}, "budget words match the total"),
+    ({"plan__total_cost": DEAR, "plan__overview": "₹2,070 over your ₹20,000 budget."}, "suggests what would fit"),
+    ({"plan__legs__0__arrive_day": 1}, "the dates can work"),
+    ({"plan__legs__1__arrive_day": 5}, "home on time"),
+    ({"map__segments__0__b": [73.9, 15.4]}, "the 3D view shows this plan"),
+    ({"map__segments__1__mode": "flight"}, "the 3D view shows this plan"),
+    ({"map__segments": MAP["segments"][:1]}, "the 3D view shows this plan"),
+    ({"chat__reply": " "}, "chat answers"),
+    ({"chat": {"say": "Make it 5 days", "reply": "Done!", "changed": False}}, "chat makes the change"),
+    ({"chat__plan__request__budget_inr": None}, "chat makes the change"),
+    ({"chat__plan__total_cost": DEAR, "chat__reply": "It fits your budget."}, "chat agrees with the new total"),
+    ({"chat__plan__total_cost": DEAR}, "budget words match the total (after the chat)"),
+    ({"chat__map__segments__0__b": [73.9, 15.4]}, "the 3D view shows this plan (after the chat)"),
+])
+def test_each_limit_is_caught(change, name):
+    assert name in limits(whole(**change))
+
+
+def test_a_trip_over_budget_that_says_so_and_offers_a_way_is_fine():
+    t = whole(plan__total_cost=DEAR, plan__overview="₹2,070 over your ₹20,000 budget.", plan__ideas=["Make it 4 days: about ₹2,100 less."], plan__amounts=[2070, 20000])
+    assert limits(t) == set()
+
+
+def test_a_night_on_the_road_counts():
+    t = whole(plan__legs__0__arrive_day=1, plan__stops__0__arrive="2027-03-02", plan__stops__0__nights=3)
+    assert not {"keeps days and people", "the dates can work"} & limits(t)
+
+
 def test_too_far_for_the_days():
     short = {**CASE, "confirmed": {**CASE["confirmed"], "days": 2}}
     assert "leaves time to be there" in failed(broken(route__0__lat=32.2, route__0__lon=78.1), short)

@@ -524,6 +524,7 @@ def _travel_days(stops: list[StopPlan], legs: list[TravelLeg], last: int | None 
     Returns the visits, the day the traveller heads home and when that journey leaves and arrives."""
     opts = [leg.pick for leg in legs]
     after = lambda i: opts[i + 1] if i + 1 < len(opts) else None  # noqa: E731
+    spare = max(last - sum(s.nights for s in stops), 0) if last is not None else 0  # days no stop has claimed
     latest = [last] * len(stops)  # the last day to leave each stop and still be home in time
     if last is not None and stops:
         latest[-1] = last - _travel_length(_span(after(len(stops) - 1)))
@@ -547,6 +548,9 @@ def _travel_days(stops: list[StopPlan], legs: list[TravelLeg], last: int | None 
         j = go(i, leave)
         arrive_day = j[1] // timeline.DAY if j else leave
         planned += st.nights
+        # Nights asked for are spent there: a night lost on the road comes out of the days still free.
+        extra = min(spare, max(arrive_day + st.nights - planned, 0))
+        spare, planned = spare - extra, planned + extra
         until = max(planned if latest[i] is None else min(planned, latest[i]),
                     _moves_on(j[1], after(i), st.nights > 0) if j else arrive_day + 1)
         visits.append(_Visit(leave, arrive_day, j[1] % timeline.DAY if j else None, until))
@@ -636,8 +640,10 @@ def compose(req: TripRequest, stops: list[StopPlan], legs: list[TravelLeg], grou
         elif not leg.options:
             warnings.append(f"No train/bus route found automatically for {leg.from_name.split(',')[0]} → "
                             f"{leg.to_name.split(',')[0]} — check flights or nearby hubs.")
+    going = [req.destination or "", *(s.place for s in req.stops), *([req.brief.region.name] if req.brief and req.brief.region else [])]
     for st in stops:  # nothing unsafe goes further: not to the day plan, the summary or the chat
-        st.left_out = [a.name for a in st.activities if not a.season_ok]
+        own = {n.strip(" )").lower() for name in (st.name, *going) for n in name.split(",")[0].split(" (")}  # "Spiti" is where they are going, not a shut sight
+        st.left_out = [a.name for a in st.activities if not a.season_ok and a.name.lower() not in own]
         st.activities = [a for a in st.activities if a.season_ok]
         if n := len(st.left_out):
             warnings.append(f"Left out {n} place{'s' * (n > 1)} near {st.name.split(',')[0]}: closed, or access on your "

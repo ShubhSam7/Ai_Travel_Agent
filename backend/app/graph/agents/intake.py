@@ -9,12 +9,16 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
+import re
 
 from backend.app import llm, prompts
 from backend.app.models import ChatMessage, IntakeQuestion, IntakeResult, TripRequestDraft
 from backend.app.regions import in_words, settle
 from mcp_servers.common.geocode import candidate_states, norm
 
+# "in January", "jan mein". Only the clear short forms; "may" and "mar" are also ordinary words (English, Hindi).
+_MONTHS = r"jan(?:uary)?|feb(?:ruary)?|march|apr(?:il)?|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+MONTH = re.compile(rf"\b({_MONTHS})\b|\b(?:in|of|this|next|early|mid|late|during)\s+(may|mar)\b|\b(may|mar)\s+(?:mein|me|month|end)\b", re.I)
 INTERESTS = {"trekking", "water", "beach", "nature", "sightseeing", "culture", "adventure", "food"}
 
 
@@ -33,7 +37,23 @@ async def intake(messages: list[ChatMessage], draft: TripRequestDraft | None = N
     res.request.interests = [i for i in dict.fromkeys(x.strip().lower() for x in res.request.interests) if i in INTERESTS]
     finish_brief(res, " ".join(reversed(said)))
     await check(res, today)
+    res.brief.month = month_only(" ".join(reversed(said)), res.request.start_date)
     return res
+
+
+def month_only(words: str, start: dt.date | None) -> int | None:
+    """The month, when that is all they said about when. The model turns "in January" into 1 January, a day nobody named."""
+    month = month_in(words)
+    guessed = start and start.day == 1 and start.month == month and not re.search(r"\b(0?1|1st|first|new year)\b", words, re.I)
+    return month if not start or guessed else None
+
+
+def month_in(words: str) -> int | None:
+    """The month they named; the last one when they changed their mind."""
+    if not (found := MONTH.findall(words)):
+        return None
+    name = next(x for x in found[-1] if x)[:3].lower()
+    return ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].index(name) + 1
 
 
 def _grounded(quote: str, words: str) -> bool:

@@ -67,13 +67,6 @@ Arrival and departure times are fixed: use the ones given for each leg, or give 
 write only about the journey. Never count more free days or nights than the plan has.
 Write one day_note for every day in the plan. At most 5 top_tips and 4 watch_outs."""
 
-SAVINGS = f"""The trip below is over the user's budget. Suggest up to 3 concrete ways to bring it down, using only options
-that appear in the data (a cheaper route option, a cheaper stay that is listed, one night fewer somewhere, dropping a paid
-activity). Say roughly how much each saves when the data allows it.
-{GROUNDED}
-Language: {{language_rule}}
-Return ONLY a JSON object: {{{{"savings": ["...", "..."]}}}}"""
-
 INTAKE = f"""You are the Intake agent of an India-first travel planner. Turn the user's own words (English, Hindi or
 Hinglish) into a structured trip request, and ask short follow-up questions for what's missing.
 

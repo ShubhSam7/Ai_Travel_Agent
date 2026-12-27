@@ -81,6 +81,12 @@ def apply_patch(req: TripRequest, patch: RefinePatch) -> TripRequest:
         legs = {p.leg for p in patch.route_prefs}
         kept = [] if "all" in legs else [p for p in base.get("route_prefs") or [] if p["leg"] not in legs]
         merged["route_prefs"] = kept + [p.model_dump(mode="json") for p in patch.route_prefs]
+    if changes.days and all(s["nights"] for s in merged["stops"]) and sum(s["nights"] for s in merged["stops"]) + 1 < changes.days:
+        # "Make it 6 days": the new days have to go somewhere, so nights kept from before no longer hold.
+        old = {s["place"]: s["nights"] for s in base["stops"]}
+        for s in merged["stops"]:
+            if len(merged["stops"]) == 1 or old.get(s["place"]) == s["nights"]:
+                s["nights"] = None
     added = len(merged["stops"]) - len(base["stops"])
     if added > 0 and not changes.days and not changes.return_date:
         # "Add Hampi" means a longer trip, not squeezing the old stops: ~2 nights per new stop.

@@ -8,8 +8,9 @@ from typing import Any
 import yaml
 
 ROOT = Path(__file__).resolve().parent
-KEYS = {"id", "kind", "text", "confirmed", "read", "states", "places", "must", "avoid", "asks", "refuse", "held_back"}
-READ = {"region", "days", "people", "start", "origin", "budget", "places", "must", "avoid", "none"}
+KEYS = {"id", "kind", "text", "confirmed", "read", "states", "places", "must", "avoid", "asks", "refuse", "held_back", "shut", "then", "look_up"}
+READ = {"region", "days", "people", "start", "origin", "budget", "month", "places", "must", "avoid", "none"}
+THEN = {"say", "days", "budget"}
 
 
 def load(ids: list[str] | None = None, held_back: bool = False) -> list[dict[str, Any]]:
@@ -19,7 +20,7 @@ def load(ids: list[str] | None = None, held_back: bool = False) -> list[dict[str
         out += yaml.safe_load(f.read_text())
     seen: set[str] = set()
     for c in out:
-        bad = (set(c) - KEYS) | (set(c.get("read", {})) - READ)
+        bad = (set(c) - KEYS) | (set(c.get("read", {})) - READ) | (set(c.get("then", {})) - THEN)
         if bad or c["id"] in seen or set(c["confirmed"]) != {"origin", "start", "days", "people"}:
             raise ValueError(f"case {c.get('id')}: unknown field, repeated id or incomplete `confirmed` {sorted(bad)}")
         seen.add(c["id"])

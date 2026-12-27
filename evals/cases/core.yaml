@@ -3,6 +3,9 @@
 #   read        what the AI must understand from `text` alone (only list what the words say; `none: [..]` = must stay empty)
 #   states      every place must be in one of these      must     words one of the trip's sights or places must match
 #   avoid       places that must not appear              asks     questions it should ask (and no more than needed)
+#   shut        closed or unsafe on those dates: never offered, and only named to say it's closed
+#   look_up     a name the chat is asked to search: only pages about that place may come back
+#   then        one chat message on the finished trip (`say`), and what the new version must have (`days`, `budget`)
 #   refuse      true = no good trip exists, so it must say so    held_back  true = never look at it while tuning a prompt
 - {id: ne-hinglish, kind: open, confirmed: {origin: Lalitpur, start: 2027-01-01, days: 10, people: 4},
    text: "mera mann hai ek north east ki best trip karne ka apne 3 doston ke saath 8-10 din ki is new year, waterfalls dekhne hai",
@@ -37,6 +40,10 @@
    text: "hampi and nearby for 3 friends, 8000 per person, 4 days", places: [Hampi], read: {places: [hampi], people: 3, budget: 24000, days: [4, 4]}}
 - {id: meghalaya-only, kind: half-open, confirmed: {origin: Kolkata, start: 2027-04-09, days: 5, people: 2}, states: [Meghalaya], must: [root, cave, fall],
    text: "Meghalaya in the north east for 5 days, living root bridges", read: {region: Meghalaya, days: [5, 5], must: [root bridge]}}
+- {id: spiti-january, kind: half-open, confirmed: {origin: Delhi, start: 2027-01-08, days: 4, people: 1}, states: [Himachal Pradesh],
+   text: "4 days in Spiti from Delhi in January on ₹20,000", places: [Kaza], read: {days: [4, 4], origin: Delhi, budget: 20000, month: 1, none: [people]},
+   shut: [Parang La, Pin Parvati, Hampta, Kanamo, Chandratal, Chandra Taal, trek], look_up: Balaari Top,
+   then: {say: "Make it 6 days and keep it under 20000", days: 6, budget: 20000}}
 - {id: week-no-place, kind: missing, confirmed: {origin: Indore, start: 2027-08-14, days: 3, people: 2},
    text: "long weekend trip chahiye", read: {none: [region, people, budget]}, asks: [origin]}
 - {id: cousins, kind: missing, confirmed: {origin: Jaipur, start: 2026-12-24, days: 5, people: 4}, states: [Goa],

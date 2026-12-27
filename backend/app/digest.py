@@ -88,6 +88,9 @@ def plan_digest(plan: TripPlan, max_chars: int = 6000) -> str:
         out.append("")
         out.append("# Warnings")
         out += [f"- {w}" for w in plan.warnings]
+    if plan.ideas:
+        out.append("")
+        out.append("# Ways to make it fit: " + " ".join(i.text for i in plan.ideas))
     if plan.group_trips:
         out.append("")
         out.append("# Joinable group trips: " + "; ".join(

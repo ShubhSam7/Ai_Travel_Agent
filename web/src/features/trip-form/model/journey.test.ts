@@ -33,6 +33,15 @@ describe("the guided journey", () => {
     j = understood(j)[0].without(j);
     expect(toJourneyRequest(j).brief?.region).toBeNull();
   });
+  it("shows the month, start city and budget they named, over the city it remembered", () => {
+    const words = "4 days in Spiti from Delhi in January on ₹20,000", brief = { ...ne, region: null, days_min: 4, days_max: 4, people: null, must_haves: [], avoid: [], month: 1 };
+    const d = { origin: "Delhi", stops: [{ place: "Spiti, Himachal Pradesh" }], start_date: "2027-01-01", days: 4, budget_inr: 20000 };
+    const j = applyReading({ ...EMPTY_JOURNEY, words, origin: "Pune" }, d, words, brief, [], "Pune");
+    expect(understood(j).map((u) => u.text)).toEqual(["Spiti", "4 days", "In January", "From Delhi", "Budget ₹20,000"]); // not "Starting 1 Jan", a day nobody named
+    expect(understood(j).find((u) => u.key === "month")!.without(j)).toMatchObject({ from: "", brief: { month: null } });
+    expect(toJourneyRequest(j).brief?.month).toBeNull(); // the dates picked are the last word
+    expect(applyReading({ ...j, words: "from Agra" }, { ...d, origin: "Agra", budget_inr: 9000 }, "from Agra", brief)).toMatchObject({ origin: "Agra", budget: "9000" });
+  });
   it("asks only which place was meant, and uses the answer", () => {
     const q = { field: "place", text: "Which Udaipur?", options: ["Udaipur, Rajasthan", "Udaipur, Tripura"] };
     const j = applyReading(typed, { stops: [{ place: "Udaipur" }] }, typed.words, null, [q, { field: "pace", text: "Pace?", options: ["slow"] }]);

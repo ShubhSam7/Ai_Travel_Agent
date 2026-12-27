@@ -15,7 +15,7 @@ interface Say { question: string; text: string; tool?: string; summary?: string;
 
 /** Ask about the trip or change it. Changes are planned for real, as a new version; the map follows. */
 export function Dock({ slug, plan, touring }: { slug: string; plan: TripPlan; touring?: boolean }) {
-  const [draft, setDraft] = useState(""), [busy, setBusy] = useState(false), [say, setSay] = useState<Say | null>(null);
+  const [draft, setDraft] = useState(""), [busy, setBusy] = useState(false), [say, setSay] = useState<Say | null>(null), [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), abort = useRef<AbortController | null>(null), planning = useRef(false);
   useEffect(() => { box.current?.scrollTo(0, 1e5); }, [say]);
   // Leaving the page stops an answer, but a change being planned still finishes as its own version.
@@ -57,7 +57,7 @@ export function Dock({ slug, plan, touring }: { slug: string; plan: TripPlan; to
 
   const working = busy && !say?.result && !say?.error;
   return (
-    <div className="a-ai a-glass">
+    <div className="a-ai a-glass" onFocus={() => setOpen(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
       {say && (
         <div className="a-say" ref={box} role="status" aria-live="polite">
           <button type="button" className="a-x" aria-label="Close answer" style={{ float: "right", justifySelf: "end" }} onClick={() => setSay(null)} disabled={busy}><Icon name="close" size={14} /></button>
@@ -74,9 +74,9 @@ export function Dock({ slug, plan, touring }: { slug: string; plan: TripPlan; to
           )}
         </div>
       )}
-      {!touring && <div className="a-chips">
-        {suggestions(plan).map((s) => <button key={s} type="button" className="a-chip" disabled={busy} onClick={() => send(s)}>{s}</button>)}
-        {plan.parent && <button type="button" className="a-chip" disabled={busy} onClick={() => { setSay(null); switchPlan(slug, plan.parent!); }}>Back to the previous version</button>}
+      {open && !busy && !touring && <div className="a-chips" onMouseDown={(e) => e.preventDefault()}>{/* only while asking, so the map stays in view; a tap keeps the focus here */}
+        {suggestions(plan).map((s) => <button key={s} type="button" className="a-chip" onClick={() => send(s)}>{s}</button>)}
+        {plan.parent && <button type="button" className="a-chip" onClick={() => { setSay(null); switchPlan(slug, plan.parent!); }}>Back to the previous version</button>}
       </div>}
       <form onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
         <Icon name="sparkle" />

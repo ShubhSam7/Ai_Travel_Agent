@@ -61,7 +61,7 @@ export function JourneyFlow() {
     setReading(true);
     setUnread(false);
     pending.current = readTrip([{ role: "user", content: said }], null)
-      .then((r) => setJ((s) => (s.words.trim() === said ? applyReading(s, r.request, said, r.brief ?? null, r.questions) : s)))
+      .then((r) => setJ((s) => (s.words.trim() === said ? applyReading(s, r.request, said, r.brief ?? null, r.questions, loadDna().homeCity ?? "") : s)))
       .catch(() => setUnread(true))
       .finally(() => setReading(false));
   }
@@ -105,7 +105,7 @@ export function JourneyFlow() {
       () => setLocating("We couldn’t get your location. Type your city instead."), { timeout: 9000, maximumAge: 600_000 });
   }
 
-  const days = tripLength(j), known = understood(j), winter = j.from && [12, 1, 2].includes(Number(j.from.slice(5, 7))), rains = j.from && [6, 7, 8, 9].includes(Number(j.from.slice(5, 7)));
+  const days = tripLength(j), known = understood(j), said = (k: string) => known.find((u) => u.key === k)?.text ?? "", when = [said("days"), said("month").replace(/^In/, "in")].filter(Boolean).join(" "), winter = j.from && [12, 1, 2].includes(Number(j.from.slice(5, 7))), rains = j.from && [6, 7, 8, 9].includes(Number(j.from.slice(5, 7)));
   const isRead = j.readWords !== "" && j.readWords === j.words.trim();
   const heard = (reading || unread || isRead) && (
     <section className="a-card a-glass a-heard" aria-label="What we understood" aria-live="polite">
@@ -168,8 +168,8 @@ export function JourneyFlow() {
     </>,
     <>
       <h2>When would you like to go?</h2>
-      <p>{known.some((u) => u.key === "days") ? `You mentioned ${known.find((u) => u.key === "days")!.text}. Pick your first and last day.` : "Pick your first and last day."}</p>
-      <Calendar from={j.from} to={j.to} onChange={(from, to) => set({ from, to })} />
+      <p>{when ? `You mentioned ${when}. Pick your first and last day.` : "Pick your first and last day."}</p>
+      <Calendar key={j.brief?.month ?? 0} from={j.from} to={j.to} month={j.brief?.month} onChange={(from, to) => set({ from, to })} />
       <p className="a-num" style={{ marginTop: 12, fontWeight: 600 }} aria-live="polite">
         {days ? `${niceDate(j.from)} – ${niceDate(j.to)} · ${days} day${days > 1 ? "s" : ""}` : j.from ? `${niceDate(j.from)} – now pick your last day` : "No dates yet"}
       </p>

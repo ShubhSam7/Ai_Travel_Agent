@@ -107,6 +107,14 @@ passes:
   - {name: Jalori Pass, at: [31.5353, 77.3725], closed: [12, 1, 2, 3], around: [[Shimla, 31.1016, 77.1674], [Mandi, 31.7080, 76.9318]], bypassed: true}
   - {name: Sach Pass, at: [33.0060, 76.2399], closed: [10, 11, 12, 1, 2, 3, 4, 5, 6]}
 
+# Places people ask about that are out of reach under snow. The assistant never suggests them in these months.
+snowed_in:
+  - {name: Chandratal, at: [32.4833, 77.6167], closed: [11, 12, 1, 2, 3, 4, 5]}
+  - {name: Chandra Taal, at: [32.4833, 77.6167], closed: [11, 12, 1, 2, 3, 4, 5]}
+  - {name: Parang La, at: [32.4490, 78.0660], closed: [10, 11, 12, 1, 2, 3, 4, 5, 6]}
+  - {name: Pin Parvati, at: [31.8600, 77.8300], closed: [10, 11, 12, 1, 2, 3, 4, 5, 6]}
+  - {name: Hampta Pass, at: [32.2700, 77.3600], closed: [11, 12, 1, 2, 3, 4, 5]}
+
 # Interest keywords the agents use -> canonical keys above
 interest_aliases:
   trek: trekking

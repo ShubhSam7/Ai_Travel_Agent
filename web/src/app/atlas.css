@@ -183,6 +183,9 @@ textarea:focus{border-color:var(--accent)}
 .a-dock{grid-template-columns:minmax(0,1fr);position:absolute;left:432px;right:20px;bottom:20px;display:grid;gap:10px;justify-items:center;pointer-events:none;transition:left .35s}
 .a-dock>*{pointer-events:auto;max-width:100%}
 .folded .a-dock{left:20px}
+@media (min-width:1200px){.a-dock{grid-template-columns:minmax(0,1fr) 360px;align-items:end;justify-items:end}
+.a-ai .a-chips{flex-wrap:wrap}
+}
 
 .a-line{display:flex;padding:8px 10px;border-radius:20px;overflow-x:auto;scrollbar-width:none}
 .a-line::-webkit-scrollbar{display:none}
@@ -336,13 +339,18 @@ textarea:focus{border-color:var(--accent)}
 .a-panel.up~.a-dock>*{pointer-events:none}
 .a-side{display:none}
 .a-feed{padding:36px 18px 70px}
-.a-cover .in{padding:0 18px 34px}
+.a-cover .in{padding:0 18px 54px}
+.a-cover .a-credit{left:18px;right:18px;bottom:10px}
 .a-cover{min-height:500px;height:70vh}
 .a-ride{grid-template-columns:44px 1fr}
 .a-ride .a-p{grid-column:2;text-align:left}
 .a-day h2{font-size:26px}
 .a-think div{grid-template-columns:1fr;gap:0}
 .a-day .a-dh{flex-direction:column;gap:0}
+}
+@media (max-width:350px){.a-top{gap:6px}
+.a-ctrls button{padding:0 8px}
+.a-top:has(.a-play) .a-logo{font-size:0;gap:0}
 }
 
 @media (prefers-reduced-motion:reduce){.a-root *{animation-duration:.01ms!important;transition-duration:.01ms!important}

@@ -6,13 +6,14 @@ import { useEffect } from "react";
 
 import type { StopPlan, TravelLeg, TripPlan } from "@/shared/api/types";
 import { usePlan } from "@/shared/api/usePlan";
-import { chosenIndex } from "@/shared/budget/budget";
+import { chosenIndex, overBudget } from "@/shared/budget/budget";
 import { useActiveSlug } from "@/shared/lib/activePlan";
 import { blockedReason } from "@/shared/lib/blocked";
-import { inr, MONTHS, niceDate, typical } from "@/shared/lib/format";
+import { inr, MONTH_NAMES, MONTHS, niceDate, typical } from "@/shared/lib/format";
 import { ensureTrip } from "@/shared/lib/myTrips";
 import { BlockedNotice } from "@/shared/ui/BlockedNotice";
 import { Icon } from "@/shared/ui/Icon";
+import { Ideas } from "@/shared/ui/Ideas";
 import { Credit, PlaceFigure, usePhoto } from "@/shared/ui/PlacePhoto";
 import { ProgressTimeline } from "@/shared/ui/ProgressTimeline";
 import { Shaping } from "@/shared/ui/Shaping";
@@ -44,7 +45,7 @@ export function PlanView({ slug: initialSlug }: { slug: string }) {
     { from_name: plan.destination, to_name: req.origin, date: plan.days.at(-1)?.date, options: plan.inbound },
   ];
   if (blockedReason(plan)) return <Blocked slug={record.slug} plan={plan} legs={legs} />;
-  return <Feed slug={record.slug} plan={plan} legs={legs} origin={record.extras?.origin} progress={<ProgressTimeline events={events} live={false} />} />;
+  return <Feed slug={record.slug} plan={plan} legs={legs} origin={record.extras?.origin} progress={events.length > 0 && <ProgressTimeline events={events} live={false} />} />;
 }
 
 /** A trip the final check stopped: why, what was found, and how to change it. No day plan, stays or total to follow. */
@@ -81,6 +82,7 @@ function Feed({ slug, plan, legs, origin, progress }: { slug: string; plan: Trip
   const sights = [...new Map(stops.flatMap((s) => s.activities.filter((a) => a.season_ok && a.category !== "food").slice(0, 3).map((a) => [a.name, { a, s }] as const))).values()].slice(0, 6);
   const reddit = [...new Map(stops.flatMap((s) => s.insights).filter((i) => i.source === "reddit" && i.source_url).map((i) => [i.text, i])).values()].slice(0, 4);
   const month = stops.find((s) => s.season)?.season?.month;
+  const choices = legs.filter((l) => l.options.length > 1), found = stops.filter((s) => s.stays.length || s.activities.length || s.insights.length || s.web_finds.length);
 
   return (
     <div className="a-root">
@@ -106,6 +108,7 @@ function Feed({ slug, plan, legs, origin, progress }: { slug: string; plan: Trip
           <p className="a-intro">{plan.ai?.overview ?? `${plan.days.length} days from ${from} to ${stops.map((s) => short(s.name)).join(", ")}.`}</p>
           {plan.parent && <p className="a-sm a-mut" style={{ marginTop: 14 }}>Updated from <Link href={`/p/${plan.parent}`}>the previous version</Link>.</p>}
           <div style={{ marginTop: 18 }}><CriticNote review={plan.review} /></div>
+          {(plan.ideas?.length ?? 0) > 0 && <div className="a-card a-ice" id="ideas"><div className="a-h"><Icon name="alert" /> {inr(overBudget(plan) ?? 0)} over your budget</div><Ideas ideas={plan.ideas} title="Ways to make it fit" /></div>}
           {(plan.warnings.length > 0 || (plan.ai?.watch_outs.length ?? 0) > 0) && (
             <div className="a-card a-ice"><div className="a-h"><Icon name="alert" /> Good to know before you go</div>
               <ul className="a-list">{[...new Set([...(plan.ai?.watch_outs ?? []), ...plan.warnings])].map((w) => <li key={w}>{w}</li>)}</ul></div>
@@ -113,7 +116,7 @@ function Feed({ slug, plan, legs, origin, progress }: { slug: string; plan: Trip
 
           {days.map((x) => <DayCard key={x.d.day} day={x.d} people={people} route={x.route} title={x.title} photo={x.photo} note={plan.ai?.day_notes.find((n) => n.day === x.d.day)?.note} />)}
 
-          <section className="a-blk" id="travel"><h2>Other ways to travel</h2><RouteOptions legs={legs} travelers={people} /></section>
+          {choices.length > 0 && <section className="a-blk" id="travel"><h2>Other ways to travel</h2><RouteOptions legs={choices} travelers={people} /></section>}
 
           {stops.some((s) => s.stays.length) && (
             <section className="a-blk" id="stays"><h2>Stays chosen for you</h2><div className="a-figs">
@@ -131,20 +134,20 @@ function Feed({ slug, plan, legs, origin, progress }: { slug: string; plan: Trip
           )}
 
           {stops.some((s) => s.season) && (
-            <section className="a-blk" id="weather"><h2>Weather{month ? ` in ${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month - 1]}` : ""}</h2><div className="a-wx">{stops.map((s) => s.season && <Weather key={s.name} stop={s} />)}</div></section>
+            <section className="a-blk" id="weather"><h2>Weather{month ? ` in ${MONTH_NAMES[month - 1]}` : ""}</h2><div className="a-wx">{stops.map((s) => s.season && <Weather key={s.name} stop={s} />)}</div></section>
           )}
 
           {(plan.ai?.top_tips.length ?? 0) > 0 && <section className="a-blk"><h2>Best tips</h2><ul className="a-list">{plan.ai!.top_tips.map((t) => <li key={t.text}>{t.text}{t.source_url && <> <a href={t.source_url} target="_blank" rel="noopener noreferrer">Source</a></>}</li>)}</ul></section>}
-          {(plan.ai?.savings.length ?? 0) > 0 && <section className="a-blk"><h2>Ways to save</h2><ul className="a-list">{plan.ai!.savings.map((t) => <li key={t}>{t}</li>)}</ul></section>}
+          {!plan.ideas && (plan.ai?.savings.length ?? 0) > 0 && <section className="a-blk"><h2>Ways to save</h2><ul className="a-list">{plan.ai!.savings.map((t) => <li key={t}>{t}</li>)}</ul></section>}
           {reddit.length > 0 && <section className="a-blk"><h2>From travellers on Reddit</h2>{reddit.map((t) => <blockquote key={t.text} className="a-quote">{t.text.length > 190 ? `${t.text.slice(0, 190).replace(/\s\S*$/, "")}…` : t.text} <a href={t.source_url!} target="_blank" rel="noopener noreferrer">Read the thread</a></blockquote>)}</section>}
 
           {stops.length > 0 && <section className="a-blk no-print" id="map"><h2>Street map</h2><PlanMap origin={origin} stops={stops} /></section>}
 
-          <section className="a-blk" id="places"><h2>Everything we found</h2>
-            {stops.map((s, i) => <details key={s.name} className="a-more"><summary>{short(s.name)}: all stays, sights and tips</summary><StopSection stop={s} index={i} multi={stops.length > 1} save={{ slug, tripTitle: trip.title }} /></details>)}
+          {(found.length > 0 || (plan.group_trips?.length ?? 0) > 0 || progress) && <section className="a-blk" id="places"><h2>Everything we found</h2>
+            {found.map((s) => <details key={s.name} className="a-more"><summary>{short(s.name)}: all stays, sights and tips</summary><StopSection stop={s} index={stops.indexOf(s)} multi={stops.length > 1} save={{ slug, tripTitle: trip.title }} /></details>)}
             {(plan.group_trips?.length ?? 0) > 0 && <details className="a-more"><summary>Group trips you could join</summary><GroupTrips trips={plan.group_trips!} budgetPerPerson={plan.request.budget_inr ? Math.round(plan.request.budget_inr / people) : null} /></details>}
-            <details className="a-more no-print"><summary>How this plan was made</summary>{progress}</details>
-          </section>
+            {progress && <details className="a-more no-print"><summary>How this plan was made</summary>{progress}</details>}
+          </section>}
         </div>
 
         {cost && <aside className="a-aside" id="budget"><div className="a-card" style={{ margin: 0, padding: "22px 24px" }}><PlanBudget slug={slug} plan={plan} legs={legs} /></div></aside>}
