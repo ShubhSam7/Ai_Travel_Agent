@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import calendar
 from collections.abc import Iterable
+from typing import Any
 
 from backend.app import money, planner, safety
 from backend.app.models import TripIdea, TripPlan
@@ -26,9 +27,13 @@ def _list(names: Iterable[str]) -> str:
     return f"{', '.join(most)} or {last}" if most else last
 
 
-def for_trip(plan: TripPlan, nights: list[int], fixed: set[int], origin: Place, stops: list[Place], month: int) -> list[TripIdea]:
-    """`nights`: as planned, before long journeys cut them. `fixed`: legs whose route the traveller chose themselves."""
-    if plan.review and plan.review.status == "blocked":
+def for_trip(plan: TripPlan, nights: list[int], fixed: set[int], origin: Place, stops: list[Place], month: int,
+             cannot: dict[str, Any] | None = None) -> list[TripIdea]:
+    """`nights`: as planned, before long journeys cut them. `fixed`: legs whose route the traveller chose themselves.
+    `cannot`: why it can't be done by road, when they asked for that (see roads.py)."""
+    if cannot:
+        found = [*_not_by_road(plan, nights), *_drive_later(plan, cannot, month)]
+    elif plan.review and plan.review.status == "blocked":
         found = [*_open_road(plan, month), *_longer(plan, nights, fixed), *_fewer_stops(plan, stops, origin)]
     elif plan.over_budget_inr:
         found = _cheaper(plan, nights)
@@ -126,6 +131,36 @@ def _longer(plan: TripPlan, nights: list[int], fixed: set[int]) -> list[TripIdea
                      text=f"Make it {need} days: the quickest way found needs {need - plan.request.days} more.")]
 
 
+def _not_by_road(plan: TripPlan, nights: list[int]) -> list[TripIdea]:
+    """The quickest way found that isn't the road, and the days it needs when it doesn't fit either."""
+    days = plan.request.days
+    if not days or not plan.legs or any(not lg.options for lg in plan.legs):
+        return []
+    quick = planner.ways(plan.legs, nights, plan.request.travelers)[0]
+    how = {planner.kind(lg.options[k]) for lg, k in zip(plan.legs, quick.picks)}
+    mode = next((m for m in ("flight", "train") if m in how), None)
+    if not mode:
+        return []
+    what, ask = f"{'Fly' if mode == 'flight' else 'Take the train'} instead of driving", f"Go by {mode} instead of by road"
+    if quick.days <= days:
+        return [TripIdea(kind="route", ask=ask, text=f"{what}: that fits your {days} day{'s' * (days > 1)}.")]
+    return [TripIdea(kind="route", ask=f"{ask} and make it {quick.days} days",
+                     text=f"{what}, and make it {quick.days} days: the quickest way found needs {quick.days - days} more.")]
+
+
+def _drive_later(plan: TripPlan, cannot: dict[str, Any], month: int) -> list[TripIdea]:
+    """What it would take to drive after all. Only said, not offered as a change: the plan can't book a drive this long."""
+    if not cannot["days"]:
+        return []
+    short = plan.request.days and cannot["days"] > plan.request.days
+    opens = _opens(cannot["shut"] or "", month)
+    if cannot["shut"] and not opens:
+        return []
+    what = " and ".join(filter(None, [f"allow at least {cannot['days']} days" if short else "",
+                                      f"go in {calendar.month_name[opens]}, when the road is usually open" if opens else ""]))
+    return [TripIdea(kind="later" if opens else "longer", text=f"To drive it, {what}.")]
+
+
 def _fewer_stops(plan: TripPlan, stops: list[Place], origin: Place) -> list[TripIdea]:
     if len(stops) < 2:
         return []
@@ -133,14 +168,17 @@ def _fewer_stops(plan: TripPlan, stops: list[Place], origin: Place) -> list[Trip
     return [TripIdea(kind="shorter", text=f"Leave out {far.title}, the stop farthest from {origin.title}.", ask=f"Drop {far.title}")]
 
 
+def _opens(names: str, month: int) -> int | None:
+    """The first month after `month` when every pass in `names` is usually open."""
+    shut = [p for p in load_yaml("seasons.yaml")["passes"] if p["name"] in names]
+    return next((m for k in range(1, 12) if not any((m := (month - 1 + k) % 12 + 1) in p["closed"] for p in shut)), None) if shut else None
+
+
 def _open_road(plan: TripPlan, month: int) -> list[TripIdea]:
     """The first month every pass that shuts these roads is usually open again."""
     names = " and ".join(lg.closed_pass for lg in plan.legs if lg.closed_pass and not lg.options)
     shut = [p for p in load_yaml("seasons.yaml")["passes"] if p["name"] in names]
-    if not shut:
-        return []
-    opens = next((m for k in range(1, 12) if not any((m := (month - 1 + k) % 12 + 1) in p["closed"] for p in shut)), None)
-    if opens is None:
+    if (opens := _opens(names, month)) is None:
         return []
     name, over = calendar.month_name[opens], " and ".join(dict.fromkeys(p["name"] for p in shut))
     return [TripIdea(kind="later", text=f"Go in {name}, when the road over {over} is usually open.",

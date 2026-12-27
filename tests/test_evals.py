@@ -174,6 +174,15 @@ def test_an_impossible_request_must_be_refused():
     case = {**CASE, "refuse": True}
     assert "says it can't be done" in failed(GOOD, case)
     assert "says it can't be done" not in failed({"draft": GOOD["draft"], "brief": GOOD["brief"], "route_error": "4 days isn't enough"}, case)
+    no = broken(plan__review={"status": "blocked", "summary": "Not possible in 4 days", "issues": []})
+    assert failed(no, case) == {"suggests what would fit"}  # why is not enough: what would work?
+    no["plan"]["ideas"] = [{"kind": "longer", "text": "Make it 6 days"}]
+    assert failed(no, case) == set()
+    assert "says it can't be done" in failed({**GOOD, "refused": "Not possible by road"}, case)  # said early, but the plan was offered anyway
+
+
+def test_a_trip_that_can_be_done_must_not_be_refused():
+    assert "doesn't refuse what can be done" in failed({**GOOD, "refused": "Not possible by road in 5 days"})
 
 
 def test_saved_trips_still_show_their_faults(capsys):

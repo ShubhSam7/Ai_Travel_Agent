@@ -61,8 +61,11 @@ async def one(case: dict[str, Any], full: bool) -> dict[str, Any]:
     if brief and "brief" in TripRequest.model_fields:
         body["brief"] = brief
     req, config = TripRequest.model_validate(body), {"configurable": {"emit": emit, "think": think}}
+    full = full or bool(case.get("refuse"))  # the app refuses with a reason and other ideas, after looking for a way
     try:
         got = await G.brain({"request": req}, config)
+        if no := got.get("cannot"):
+            t["refused"] = no["why"]
         t["origin_place"] = trace.place(got["origin_p"])
         t["route"] = [trace.place(p, s.place) for p, s in zip(got["stop_ps"], got["stop_reqs"])]
         req = got["request"]
@@ -133,7 +136,7 @@ async def run(cases: list[dict[str, Any]], label: str, app: Path, full: bool, fr
     s.railradar_api_key = s.serpapi_api_key = s.scrapecreators_api_key = None  # small monthly quotas: kept for real travellers
     out, ver = RUNS / label, version(app)
     out.mkdir(parents=True, exist_ok=True)
-    todo = [c for c in cases if fresh or not _done(out / f"{c['id']}.json", full)]
+    todo = [c for c in cases if fresh or not _done(out / f"{c['id']}.json", full or bool(c.get("refuse")))]
     if len(todo) < len(cases):
         print(f"{len(cases) - len(todo)} already done in runs/{label} (--fresh to repeat them)")
     for i, case in enumerate(todo):

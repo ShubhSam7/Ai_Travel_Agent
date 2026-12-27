@@ -2,10 +2,13 @@
 
 import datetime as dt
 
+import pytest
+from pydantic import ValidationError
+
 from backend.app import llm
 from backend.app.graph.agents import intake
 from backend.app.graph.agents.brain import _region, fallback_brief
-from backend.app.models import ChatMessage, IntakeQuestion, IntakeResult, TripBrief, TripRequest, TripRequestDraft
+from backend.app.models import ChatMessage, IntakeQuestion, IntakeResult, RefinePatch, TripBrief, TripRequest, TripRequestDraft
 from backend.app.regions import Region
 from tests.test_region_limit import ASKED
 
@@ -48,3 +51,58 @@ def test_a_checked_brief_is_final():
     b = fallback_brief(free)
     assert b.dealbreakers == ["crowds"] and b.must_haves == ["waterfalls"]
     assert TripBrief(days_min=10, days_max=8).days_min == 8
+
+
+NULLS = """{"request": {"origin": null, "stops": [{"place": "Hampi", "nights": null}, {"place": null, "nights": 2}], "start_date": null, "days": null,
+ "travelers": null, "interests": null, "pace": null}, "brief": {"region": null, "days_min": null, "who": null, "must_haves": null, "avoid": ["crowds", null],
+ "said": {"region": null, "days": null, "avoid": "no crowds"}}, "questions": [{"field": "origin", "text": null}, {"field": "days", "text": "How long?", "options": null}], "reply": null}"""
+
+
+async def test_null_and_missing_fields_mean_not_said(monkeypatch):
+    calls = []
+
+    async def answer(*a, **k):
+        calls.append(1)
+        return NULLS
+
+    async def none(name):
+        return []
+    monkeypatch.setattr(llm, "complete", answer)
+    monkeypatch.setattr(intake, "candidate_states", none)
+    r = await intake.intake([ChatMessage(role="user", content="hampi, no crowds")], today=dt.date(2026, 12, 20))
+    assert len(calls) == 1  # understood as it is: no second call to repair it
+    assert [s.place for s in r.request.stops] == ["Hampi"] and r.request.travelers is None and r.request.interests == []
+    assert (r.brief.who, r.brief.must_haves, r.brief.avoid, r.brief.said, r.reply) == ("", [], ["crowds"], {"avoid": "no crowds"}, "")
+    assert "days" in [q.field for q in r.questions] and all(q.text for q in r.questions)
+
+
+def test_an_answer_that_is_really_wrong_is_still_refused():
+    for text in ('{"request": {"days": "soon"}}', '{"request": {"stops": [{}], "days": 900}}', '[]'):
+        with pytest.raises(ValidationError):
+            llm.read_json(text, IntakeResult)
+    with pytest.raises(ValidationError):
+        llm.read_json('{"summary": null}', RefinePatch)  # a change nobody can name is no change
+
+
+async def test_a_wish_to_leave_something_out_is_kept_as_one(monkeypatch):
+    r = await read(monkeypatch, "Coorg, waterfalls but nothing tiring, without night buses",
+                   brief=TripBrief(must_haves=["waterfalls", "nothing tiring", "without night buses"], avoid=["no night buses"],
+                                   said={"must_haves": "waterfalls but nothing tiring, without night buses"}))
+    assert r.brief.must_haves == ["waterfalls"] and r.brief.avoid == ["night buses", "tiring"] and r.brief.said["avoid"]
+    r = await read(monkeypatch, "Hampi, sunrise not to be missed", brief=TripBrief(must_haves=["not to be missed sunrise"], said={}))
+    assert r.brief.must_haves == ["not to be missed sunrise"] and r.brief.avoid == []
+
+
+@pytest.mark.parametrize("words,n", [("honeymoon in Coorg", 2), ("me and my husband, Goa", 2), ("solo trip to Hampi", 1), ("main akela jaunga", 1),
+                                     ("me and my wife with our 4 year old", None), ("honeymoon with friends", None), ("a couple of days in Goa", None),
+                                     ("not alone", None), ("family ke saath", None)])
+def test_words_that_settle_how_many(words, n):
+    assert intake.party(words) == n
+
+
+async def test_nobody_is_asked_what_they_already_said(monkeypatch):
+    """"4 days is too short, make it 12?" kept the trip from being planned, on the AI's own guess. The plan works that out."""
+    r = await read(monkeypatch, "Delhi to Munnar and Shimla from 5 March, 4 days",
+                   request=TripRequestDraft(origin="Delhi", stops=[{"place": "Munnar"}, {"place": "Shimla"}], days=4, start_date=dt.date(2027, 3, 5)),
+                   questions=[IntakeQuestion(field="days", text="4 days is too short. Make it 12?"), IntakeQuestion(field="travelers", text="How many of you?")])
+    assert [q.field for q in r.questions] == ["travelers"] and r.ready

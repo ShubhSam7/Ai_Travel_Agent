@@ -360,7 +360,7 @@ class ReviewIssue(BaseModel):
 class TripIdea(BaseModel):
     """One way to make a trip fit, worked out in code (see ideas.py)."""
 
-    kind: str  # cheaper | shorter | longer | later | closer | budget
+    kind: str  # cheaper | shorter | longer | later | closer | budget | route
     text: str
     ask: str | None = None  # the chat message that makes this change; None = nothing the chat can do for them
 

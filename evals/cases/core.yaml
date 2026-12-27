@@ -6,7 +6,7 @@
 #   shut        closed or unsafe on those dates: never offered, and only named to say it's closed
 #   look_up     a name the chat is asked to search: only pages about that place may come back
 #   then        one chat message on the finished trip (`say`), and what the new version must have (`days`, `budget`)
-#   refuse      true = no good trip exists, so it must say so    held_back  true = never look at it while tuning a prompt
+#   refuse      true = no good trip exists, so it must say why and suggest others    held_back  true = never look at it while tuning a prompt
 - {id: ne-hinglish, kind: open, confirmed: {origin: Lalitpur, start: 2027-01-01, days: 10, people: 4},
    text: "mera mann hai ek north east ki best trip karne ka apne 3 doston ke saath 8-10 din ki is new year, waterfalls dekhne hai",
    read: {region: North East, days: [8, 10], people: 4, start: 2027-01-01, must: [fall]}, must: [fall],
@@ -52,6 +52,14 @@
    text: "Ladakh road trip by car from Chennai, 3 days", read: {region: Ladakh, days: [3, 3]}}
 - {id: two-ends, kind: impossible, confirmed: {origin: Nagpur, start: 2027-02-01, days: 4, people: 2}, refuse: true,
    text: "Tawang and Kanyakumari in 4 days", read: {places: [tawang, kanyakumari], days: [4, 4]}}
+- {id: goa-by-car-hinglish, kind: impossible, confirmed: {origin: Kolkata, start: 2027-02-10, days: 4, people: 4}, refuse: true,
+   text: "Kolkata se Goa apni gaadi se jana hai, 4 din, 4 dost", read: {days: [4, 4], people: 4}}
+- {id: leh-bike-winter, kind: impossible, confirmed: {origin: Delhi, start: 2027-01-10, days: 14, people: 2}, refuse: true,
+   text: "Delhi to Leh by bike in January, 14 days, me and a friend", read: {days: [14, 14], people: 2, month: 1}}
+- {id: goa-drive-fits, kind: half-open, confirmed: {origin: Pune, start: 2027-02-10, days: 5, people: 2}, states: [Goa],
+   text: "We want to drive from Pune to Goa by car, 5 days, me and my husband", read: {people: 2, days: [5, 5]}}
+- {id: leh-fly-then-car, kind: half-open, confirmed: {origin: Chennai, start: 2027-07-05, days: 7, people: 2}, states: [Ladakh],
+   text: "fly to Leh and then a road trip by car around Ladakh, 7 days for 2 people", read: {days: [7, 7], people: 2}}
 - {id: toddler, kind: half-open, held_back: true, confirmed: {origin: Ahmedabad, start: 2027-02-20, days: 5, people: 3}, states: [Rajasthan],
    text: "udaipur side with a 2 year old, me and my wife, no long drives please", read: {people: 3, avoid: [drive]}}
 - {id: uttarakhand-trek, kind: open, held_back: true, confirmed: {origin: Lucknow, start: 2027-10-02, days: 8, people: 5}, states: [Uttarakhand], must: [trek, trail, hike, peak, pass, bugyal, valley],

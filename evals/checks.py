@@ -114,11 +114,14 @@ def _hours(km: float) -> float:
 def design(case: dict, t: dict) -> list[Check]:
     route, days = t.get("route") or [], case["confirmed"]["days"]
     if case.get("refuse"):
-        said = t.get("route_error")
+        r = (t.get("plan") or {}).get("review") or {}
+        said = r.get("status") == "blocked" and r.get("summary") if t.get("plan") else t.get("refused") or t.get("route_error")
         return [Check("says it can't be done", "design", bool(said), "" if said else "no good trip exists, but it offered " + " → ".join(p["name"] for p in route), "unrealistic", True)]
     if not route:
         return [Check("gives a route", "design", False, t.get("route_error") or "no route", "missed-need", True)]
     out, names = [], [p["name"] for p in route]
+    if t.get("refused"):
+        out.append(Check("doesn't refuse what can be done", "design", False, t["refused"], "missed-need", True))
     if case.get("states"):
         bad = [f"{p['name']} ({p['state']})" for p in route if not _in(case["states"], p["state"])]
         out.append(Check("stays where asked", "design", not bad, f"outside {' / '.join(case['states'][:3])}: {', '.join(bad)}" if bad else "", "wrong-place", True))
@@ -228,6 +231,15 @@ def _dates(p: dict) -> list[str]:
     return out
 
 
+def suggests(p: dict) -> list[Check]:
+    """A trip that can't be done, or costs too much, comes with something to try instead."""
+    blocked = (p.get("review") or {}).get("status") == "blocked"
+    if not blocked and (_over(p) or 0) <= 0:
+        return []
+    gap = "it can't be done as asked" if blocked else f"it is ₹{_over(p):,} over the budget"
+    return [Check("suggests what would fit", "planning", bool(p.get("ideas")), f"{gap}, with nothing to try instead", "missed-need", True)]
+
+
 def planning(case: dict, t: dict) -> list[Check]:
     p, c = t["plan"], case["confirmed"]
     nights = sum(s["nights"] for s in p["stops"]) + _on_the_road(p)
@@ -252,10 +264,7 @@ def planning(case: dict, t: dict) -> list[Check]:
             out.append(links(s["links"], s["name"], [*(x for x in [case.get("read", {}).get("region")] if x), *case.get("states", [])]))
     if "found" in t:
         out.append(links(t["found"], case["look_up"], case.get("states", [])))
-    out += drawn(p, t.get("map"))
-    if blocked or (_over(p) or 0) > 0:
-        gap = "it can't be done as asked" if blocked else f"it is ₹{_over(p):,} over the budget"
-        out.append(Check("suggests what would fit", "planning", bool(p.get("ideas")), f"{gap}, with nothing to try instead", "missed-need", True))
+    out += drawn(p, t.get("map")) + suggests(p)
     return [c_ if not c_.ok else Check(**{**c_.dump(), "why": ""}) for c_ in out]
 
 
@@ -336,7 +345,9 @@ def run(case: dict, t: dict) -> list[Check]:
     out = [*reading(case, t), *asking(case, t)] if "draft" in t else []
     if "route" in t or "route_error" in t:
         out += design(case, t)
-    if t.get("plan"):
+    if case.get("refuse") and t.get("plan"):  # refused or not, there is no good trip here to judge
+        out += suggests(t["plan"])
+    elif t.get("plan"):
         out += transport(case, t) + planning(case, t)
         out += review(out, t) + narration(t)
         if case.get("then") and t.get("chat"):

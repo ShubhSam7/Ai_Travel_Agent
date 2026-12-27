@@ -24,7 +24,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
-from backend.app import ideas, llm, places, planner
+from backend.app import ideas, llm, places, planner, roads
 from backend.app.models import StopRequest, TripPlan, TripRequest
 from mcp_servers.common.geocode import geocode
 
@@ -82,9 +82,11 @@ async def brain(state: TripState, config: RunnableConfig) -> dict:
     nights = planner.allocate_nights(stop_reqs, req.days)
     await emit("destination", "done", suggestion or (f"{origin_p.label} → " + " → ".join(p.label for p in stop_ps)
                                                        + f" · {sum(nights)} nights"), "Choosing destination")
-    entry = await think(config, "brain", brain_agent.brief_thought(intent, [p.label for p in stop_ps]).rstrip(". ") + "." + brain_agent.region_note(stop_ps),
+    cannot = await roads.cannot(req, origin_p, stop_ps, nights, month)
+    entry = await think(config, "brain", brain_agent.brief_thought(intent, [p.label for p in stop_ps]).rstrip(". ") + "." + brain_agent.region_note(stop_ps)
+                        + (f" {cannot['why']}." if cannot else ""),
                         missions=intent.missions.model_dump())
-    return {"request": req, "month": month, "stop_reqs": stop_reqs, "nights": nights, "origin_p": origin_p, "stop_ps": stop_ps,
+    return {"request": req, "month": month, "stop_reqs": stop_reqs, "nights": nights, "origin_p": origin_p, "stop_ps": stop_ps, "cannot": cannot,
             "suggestion": suggestion, "traveler_dna": req.traveler_dna or {},
             "intent_brief": intent.model_dump(exclude={"missions", "route", "thought", "understood"}),
             "missions": intent.missions.model_dump(), "revision_count": 0, "adjustments": {},
@@ -181,7 +183,10 @@ async def critic(state: TripState, config: RunnableConfig) -> dict:
     critic_agent.block(plan.review, critic_agent.guard(plan))
     if plan.review.status == "blocked":
         plan.warnings = [plan.review.summary + ".", *(w for w in plan.warnings if not w.startswith("You get home about "))]
-    plan.ideas = ideas.for_trip(plan, state["nights"], critic_agent.asked_for(plan.legs, state), state["origin_p"], state["stop_ps"], state["month"])
+    elif said := roads.not_by_road(plan):
+        plan.warnings.append(said)
+    plan.ideas = ideas.for_trip(plan, state["nights"], critic_agent.asked_for(plan.legs, state), state["origin_p"], state["stop_ps"], state["month"],
+                                state.get("cannot"))
     entry = await think(config, "critic", plan.review.summary + ".", issues=len(plan.review.issues), verdict=plan.review.status)
     return {"plan": plan, "critic_feedback": issues if not revised else state.get("critic_feedback") or [],
             "reasoning_log": [entry]}
@@ -196,6 +201,7 @@ def after_critic(state: TripState) -> str:
 async def revise(state: TripState, config: RunnableConfig) -> dict:
     upd, done = await brain_agent.revise(state, geocode)
     if stops := upd.get("stop_ps"):  # the first line of the progress log named the old places
+        upd["cannot"] = await roads.cannot(upd["request"], state["origin_p"], stops, upd["nights"], state["month"])
         await _emit(config)("destination", "done", f"{state['origin_p'].label} → " + " → ".join(p.label for p in stops)
                             + f" · {sum(upd['nights'])} nights", "Choosing destination")
     entry = await think(config, "brain", ("Revising: " + "; ".join(done) + ".") if done else "Nothing I can change safely.")

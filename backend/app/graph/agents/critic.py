@@ -9,7 +9,8 @@ problem it can solve. Deterministic, so it's fast, testable and never invents a 
             two stops 700+ km apart on purpose are only a warning
   stay      the picked stay isn't a real stay (fix: swap it for the next one)
   dates     the journeys, with time to change and some waking hours at every stop, don't get the traveller home by the
-            last day (fix: the cheapest routes that do; when even the quickest don't, the plan is blocked)
+            last day (fix: the cheapest routes that do; when even the quickest don't, the plan is blocked). A trip
+            they asked to make by road, that can't be driven in those days or that month, is blocked too (roads.py)
 
 Last, `guard` blocks what must never reach the traveller: a sight or check-in before they can be there, a closed or
 unsafe place, a claim that an over-budget trip fits, an arrival time or free day the plan doesn't have, or a journey
@@ -170,7 +171,8 @@ def dates(plan: TripPlan, state: dict[str, Any]) -> list[dict[str, Any]]:
 
 def review(plan: TripPlan, state: dict[str, Any]) -> list[dict[str, Any]]:
     req, adj = plan.request, state.get("adjustments") or {}
-    issues: list[dict[str, Any]] = dates(plan, state)
+    cannot = state.get("cannot")  # the way they asked to travel can't work, whatever other routes were found
+    issues: list[dict[str, Any]] = [_issue("dates", "critical", cannot["why"], "road")] if cannot else dates(plan, state)
     for lg in plan.legs:  # an unknown time is not a time that fits
         if not lg.closed_pass and (not lg.pick or any(not x.duration_min for x in lg.pick.legs if x.mode.value != "walk")):
             issues.append(_issue("time", "warning", f"The travel time from {short(lg.from_name)} to {short(lg.to_name)} is unknown, "

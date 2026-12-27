@@ -29,6 +29,7 @@ class TripState(TypedDict, total=False):
     origin_p: Place
     stop_ps: list[Place]
     suggestion: str | None
+    cannot: dict[str, Any] | None          # why the way they asked to travel can't work (see roads.py); None = it can
     # research: tool results by cache key (parallel steps merge into it)
     results: Annotated[dict[str, Any], merge]
     reused: list[str]

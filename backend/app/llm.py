@@ -132,6 +132,31 @@ def parse_json(text: str) -> Any:
         raise
 
 
+def without_nulls(data: Any) -> Any:
+    """Models write null for "not said". Leave such fields out, so each gets its own empty value."""
+    if isinstance(data, dict):
+        return {k: without_nulls(v) for k, v in data.items() if v is not None}
+    return [without_nulls(v) for v in data if v is not None] if isinstance(data, list) else data
+
+
+def read_json(text: str, model: type[M]) -> M:
+    """The model's answer as a `model`. An entry inside it that misses what it needs (a question with no text, a stop
+    with no place) is dropped: one half-filled line must not lose the whole answer."""
+    data = without_nulls(parse_json(text))
+    try:
+        return model.model_validate(data)
+    except ValidationError as e:
+        half = {x["loc"][:-1] for x in e.errors() if x["type"] == "missing" and len(x["loc"]) > 1}
+        if not half or any(x["type"] != "missing" for x in e.errors()):
+            raise
+        for *path, last in sorted(half, key=lambda loc: [f"{k:09}" if isinstance(k, int) else k for k in loc], reverse=True):
+            at = data  # last entries first, so the places of the others don't shift
+            for k in path:
+                at = at[k]
+            del at[last]
+        return model.model_validate(data)
+
+
 async def complete_json(role: Role, messages: list[dict[str, Any]], model: type[M], **kwargs: Any) -> M:
     """Ask for JSON matching `model`; if it doesn't validate, show the model its error once and retry."""
     msgs = list(messages)
@@ -139,7 +164,7 @@ async def complete_json(role: Role, messages: list[dict[str, Any]], model: type[
     for _ in range(2):
         text = await complete(role, msgs, response_format={"type": "json_object"}, **kwargs)
         try:
-            return model.model_validate(parse_json(text))
+            return read_json(text, model)
         except (json.JSONDecodeError, ValidationError) as e:
             last = e
             msgs = [*msgs, {"role": "assistant", "content": text},
