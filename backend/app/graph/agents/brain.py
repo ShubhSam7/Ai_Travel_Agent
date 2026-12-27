@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from backend.app import places, prompts
+from backend.app import money, places, prompts
 from backend.app.regions import Region, settle
 from backend.app.models import TripRequest
 
@@ -147,9 +147,9 @@ def region_note(stops: list[Any]) -> str:
     return f" Using {' and '.join(picked)}." if picked else ""
 
 
-def brief_thought(brief: IntentBrief, stops: list[str]) -> str:
-    if brief.thought:
-        return brief.thought
+def brief_thought(brief: IntentBrief, stops: list[str], budget: int | None = None) -> str:
+    if thought := money.not_yet(brief.thought, budget):
+        return thought
     bits = [f"Reading this as {brief.vibe}" if brief.vibe else "Reading the request"]
     if stops:
         bits.append(f"via {' → '.join(short(s) for s in stops)}")

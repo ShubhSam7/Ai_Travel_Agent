@@ -169,17 +169,13 @@ async def test_chat_tool_loop_and_proposal(tools, no_llm, monkeypatch):
     turns = iter([
         [{"id": "1", "type": "function", "function": {"name": "plan_section", "arguments": '{"name": "day 2"}'}}],
         [{"id": "2", "type": "function", "function": {"name": "propose_change", "arguments": '{"instruction": "cheaper"}'}}],
-        [],
     ])
     seen_tools = []
 
     async def fake_stream(role, messages, tools=None, **kw):
         seen_tools.append(bool(tools))
         calls = next(turns)
-        if not calls:
-            yield {"type": "token", "text": "Done — press Apply."}
-        yield {"type": "message", "message": {"role": "assistant", "content": "" if calls else "Done — press Apply.",
-                                              **({"tool_calls": calls} if calls else {})}, "tool_calls": calls}
+        yield {"type": "message", "message": {"role": "assistant", "content": "", "tool_calls": calls}, "tool_calls": calls}
 
     async def fake_patch(p, instruction, said=None):
         assert said == "make it cheaper"
@@ -188,9 +184,9 @@ async def test_chat_tool_loop_and_proposal(tools, no_llm, monkeypatch):
     monkeypatch.setattr(chat, "make_patch", fake_patch)
     events = [e async for e in chat.chat_turn(plan, [], "make it cheaper")]
     kinds = [e["type"] for e in events]
-    assert kinds == ["tool", "tool", "proposal", "token", "done"]
+    assert kinds == ["tool", "tool", "proposal", "done"] and events[-1]["content"] == "Budget ₹30,000. Planning the new version now."
     assert events[-1]["proposal"]["request_changes"]["budget_inr"] == 30000
-    assert seen_tools == [True, True, False]  # after a proposal the model must just answer
+    assert seen_tools == [True, True]  # after a proposal the code answers: nothing about the new trip is known yet
 
 
 def test_digest_fits_and_sections(tools):

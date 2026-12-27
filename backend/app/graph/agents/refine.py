@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 
-from backend.app import llm, prompts
+from backend.app import llm, money, prompts
 from backend.app.digest import plan_digest
 from backend.app.models import RefinePatch, TripPlan, TripRequest
 
@@ -24,7 +24,9 @@ async def make_patch(plan: TripPlan, instruction: str, said: str | None = None) 
     patch = await llm.complete_json("reasoner", [{"role": "system", "content": system},
                                                  {"role": "user", "content": instruction[:500]}],
                                     RefinePatch, temperature=0.1, max_tokens=900)
-    return only_what_was_asked(patch, plan, f"{instruction} {said or ''}")
+    patch = only_what_was_asked(patch, plan, f"{instruction} {said or ''}")
+    patch.summary = say_change(patch, req.budget_inr)
+    return patch
 
 
 MONEY = re.compile(r"₹|\brs\.?\b|budget|cheap|cost|price|afford|expensive|spend|money|paisa|paise|sasta|sasti|mehng|kharch|\d+\s*k\b|\d{4,}", re.I)
@@ -45,6 +47,18 @@ def only_what_was_asked(patch: RefinePatch, plan: TripPlan, words: str) -> Refin
         travel = {i + 1 for i, d in enumerate(plan.days) if d.title.startswith(("Travel", "Return", "Head home"))} | {1, len(plan.days)}
         patch.day_overrides = [d for d in patch.day_overrides if d.day not in travel]
     return patch
+
+
+def say_change(patch: RefinePatch, budget: int | None) -> str:
+    """The summary is written before the new trip is priced ("6 days while keeping the budget under ₹20,000"), so what
+    it says about money goes. A new limit is named as a limit."""
+    c = patch.request_changes
+    limit = c.budget_inr or budget
+    if not money.mentions_budget(patch.summary, limit):
+        return patch.summary
+    said = money.only_the_change(patch.summary, limit) or (f"{c.days} days" if c.days else "")
+    new = f"budget limit: ₹{c.budget_inr:,}" if c.budget_inr else ""
+    return f"{said} ({new})" if said and new else said or new.capitalize() or "Your change"
 
 
 def learn(req: TripRequest, hints: list[dict]) -> TripRequest:

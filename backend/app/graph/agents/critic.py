@@ -69,7 +69,7 @@ def guard(plan: TripPlan) -> list[dict[str, Any]]:
             return None
         if _names(text, early[day]):
             return "time"
-        return "budget" if over and money.says_it_fits(text) else None
+        return "budget" if over and money.says_it_fits(text, plan.request.budget_inr) else None
 
     said = {"closed": "a closed or unsafe place", "time": "something before you can be there", "budget": "a false budget claim"}
     for i, d in enumerate(plan.days):
@@ -82,7 +82,7 @@ def guard(plan: TripPlan) -> list[dict[str, Any]]:
             issues.append(_issue(why, "warning", f"Day {d.day}: removed {said[why]}", f"{why}{d.day}", {"action": "removed"}))
 
     if notes := plan.ai:
-        ok = lambda text: not _names(text, closed) and not (over and money.says_it_fits(text))  # noqa: E731
+        ok = lambda text: not _names(text, closed) and not (over and money.says_it_fits(text, plan.request.budget_inr))  # noqa: E731
         right = lambda text: not timing.says_wrong_time(plan, text)  # noqa: E731
         kept = money.keep_sentences(notes.overview, right)
         if kept != notes.overview.strip():  # say it right instead

@@ -12,7 +12,7 @@ from typing import Any
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
-from backend.app import prompts
+from backend.app import money, prompts
 
 from .common import judge, short, think
 from .research import by_key
@@ -88,8 +88,9 @@ async def scout(state: dict[str, Any], config: RunnableConfig) -> dict[str, Any]
     j = await judge("scout", prompts.SCOUT, json.dumps({
         "vibe": brief.get("vibe"), "dealbreakers": brief.get("dealbreakers"), "mission": (state.get("missions") or {}).get("scout"),
         "month": calendar.month_name[state["month"]], "stops": facts}, ensure_ascii=False), ScoutJudgement)
-    j = ground(j, facts) if j else ScoutJudgement()
+    j, budget = ground(j, facts) if j else ScoutJudgement(), state["request"].budget_inr
+    j.warnings = [w for w in j.warnings if not money.says_it_fits(w, budget)]
     report = {"key": key, "stops": facts, "warnings": j.warnings, "rank": j.rank, "swaps": j.swaps}
-    entry = await think(config, "scout", j.thought or _summary(facts, state["month"]),
+    entry = await think(config, "scout", money.not_yet(j.thought, budget) or _summary(facts, state["month"]),
                         warnings=len(j.warnings), swaps=j.swaps[:2])
     return {"scout_report": report, "reasoning_log": [entry]}

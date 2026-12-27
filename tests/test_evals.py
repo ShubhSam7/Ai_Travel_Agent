@@ -121,6 +121,7 @@ DEAR = {"low_inr": 20000, "high_inr": 24140}
     ({"found": [{"title": "Top Hat | Learn anything", "url": "https://tophat.example", "text": "For classrooms"}]}, "web pages are about the trip"),
     ({"plan__total_cost": DEAR}, "budget words match the total"),
     ({"plan__total_cost": DEAR, "plan__overview": "The budget fits comfortably."}, "budget words match the total"),
+    ({"plan__total_cost": DEAR, "plan__overview": "6 days, keeping the budget under ₹20,000."}, "budget words match the total"),
     ({"plan__overview": "This is over your budget."}, "budget words match the total"),
     ({"plan__total_cost": DEAR, "plan__overview": "₹2,070 over your ₹20,000 budget."}, "suggests what would fit"),
     ({"plan__legs__0__arrive_day": 1}, "the dates can work"),

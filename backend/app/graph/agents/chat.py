@@ -72,6 +72,16 @@ CHANGE = re.compile(r"\b(change|make|add|drop|remove|replace|swap|instead|via|th
 QUESTION = re.compile(r"\?\s*$|^\s*(what|why|how|when|where|which|who|is|are|can|could|should|do|does|kya|kyu|kaise|kab|kaun|kitna)\b", re.I)
 
 
+SENTENCE = re.compile(r"(?<=[.!?।]\s)(?=\S)|(?<=\n)")
+NOW = {"hindi": "। नया प्लान अभी बन रहा है।", "hinglish": ". Naya plan ab ban raha hai."}
+
+
+def planning_now(summary: str, *said: str) -> str:
+    """What is being changed, in the traveller's language (`said`, newest first)."""
+    lang = next(filter(None, map(prompts.detect_language, said)), "english")
+    return summary.rstrip(". ।") + NOW.get(lang, ". Planning the new version now.")
+
+
 def claims_change(reply: str) -> bool:
     return bool(CLAIMS.search(reply or ""))
 
@@ -140,16 +150,23 @@ async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str, no
         digest=plan_digest(plan), notes=notes, language_rule=prompts.reply_language(user, *said))}]
     messages += [{"role": m["role"], "content": m["content"]} for m in history[-10:]]
     messages.append({"role": "user", "content": user})
-    proposal = None
+    proposal, budget, line = None, plan.request.budget_inr, money.budget_line(plan)
+    fine = lambda s: not safety.wrongly_open(s, shut) and not (line and money.mentions_budget(s, budget))  # noqa: E731
     for rnd in range(MAX_ROUNDS):
-        final_round = rnd == MAX_ROUNDS - 1 or proposal is not None
+        final_round = rnd == MAX_ROUNDS - 1
         message: dict[str, Any] = {}
         calls: list[dict] = []
+        held = ""  # a sentence is shown once it is whole and fit to stand behind
         async for ev in llm.stream("chat", messages, tools=None if final_round else TOOLS, temperature=0.4, max_tokens=900):
             if ev["type"] == "token":
-                yield ev
+                *whole, held = SENTENCE.split(held + ev["text"])
+                for sentence in whole:
+                    if fine(sentence):
+                        yield {"type": "token", "text": sentence}
             else:
                 message, calls = ev["message"], ev["tool_calls"]
+        if held and fine(held):
+            yield {"type": "token", "text": held}
         if not calls:
             content = message.get("content", "")
             if proposal is None and (claims_change(content) or asks_change(user)):
@@ -163,21 +180,16 @@ async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str, no
                 if patch is not None and not is_empty(patch):
                     proposal = patch.model_dump(mode="json")
                     yield {"type": "proposal", "patch": proposal}
-                    content = f"{patch.summary.rstrip('. ')}. Planning the new version now."
-                elif claims_change(content):
+                    yield {"type": "done", "content": planning_now(patch.summary, user, *said), "proposal": proposal}
+                    return
+                if claims_change(content):
                     content = "I haven't changed the plan: I couldn't turn that into a change. Could you say it another way?"
             content = money.keep_sentences(content, lambda s: not safety.wrongly_open(s, shut))
-            if proposal:  # the new total isn't known yet, so no verdict at all
-                content = money.without_claims(content)
-            elif money.mentions_budget(content) and (line := money.budget_line(plan)):
-                content = money.with_verdict(content, line)
+            if line and money.mentions_budget(content, budget):
+                content = money.with_verdict(content, line, budget)
             if not content.strip():  # the model said nothing we can stand behind
-                content = f"{summary}. Planning the new version now." if proposal and (summary := proposal["summary"].rstrip(". ")) \
-                    else "Planning the new version now." if proposal else "I don't have a reliable answer to that. Could you ask it another way?"
-            done = {"type": "done", "content": content}
-            if proposal:
-                done["proposal"] = proposal
-            yield done
+                content = "I don't have a reliable answer to that. Could you ask it another way?"
+            yield {"type": "done", "content": content}
             return
         messages.append(message)
         for call in calls:
@@ -192,9 +204,7 @@ async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str, no
                     patch = await make_patch(plan, str(args.get("instruction") or user), said=user)
                     proposal = patch.model_dump(mode="json")
                     yield {"type": "proposal", "patch": proposal}
-                    result = (f"Change accepted and being applied now: {patch.summary}. A new version is being planned "
-                              "and the page will switch to it in about a minute. Reply in ONE short sentence saying what "
-                              "you're changing. The new routes, prices, stays and dates aren't known yet, so don't state any.")
+                    result = "Accepted."
                 elif name == "remember_preference":
                     kind, value = str(args.get("kind") or "dislike"), str(args.get("value") or "").strip()[:80]
                     if value:
@@ -206,3 +216,6 @@ async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str, no
                 log.warning("chat tool %s failed: %s", name, e)
                 result = f"Tool failed: {str(e)[:200]}"
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": result[:TOOL_RESULT_CHARS]})
+        if proposal:  # the new trip isn't planned or priced yet, so the model gets no say about it
+            yield {"type": "done", "content": planning_now(proposal["summary"], user, *said), "proposal": proposal}
+            return

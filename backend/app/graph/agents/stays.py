@@ -12,7 +12,7 @@ from typing import Any
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
-from backend.app import prompts
+from backend.app import money, prompts
 from backend.app.models import Stay
 
 from .common import judge, short, strip_lead, think
@@ -90,16 +90,17 @@ async def curator(state: dict[str, Any], config: RunnableConfig) -> dict[str, An
             "mission": (state.get("missions") or {}).get("stays"),
             "stops": {k: {"stays": v, "local_tips": res_tips.get(k, [])} for k, v in ask.items()}}, ensure_ascii=False),
             StaysJudgement)
-    by_short = {short(k).lower(): k for k in ask}
+    by_short, budget = {short(k).lower(): k for k in ask}, state["request"].budget_inr
     for stop, picks in (j.stops if j else {}).items():
         full = by_short.get(short(stop).lower())
         if not full:
             continue
         real = {n.lower(): n for n in stops[full]["kept"]}
-        stops[full]["picks"] = [{"name": real[p.name.lower()], "why": strip_lead(p.why, real[p.name.lower()])[:140]}
+        stops[full]["picks"] = [{"name": real[p.name.lower()], "why": money.not_yet(strip_lead(p.why, real[p.name.lower()])[:140], budget)}
                                 for p in picks if p.name.lower() in real][:5]
     junk = sum(len(v["dropped"]) for v in stops.values())
-    thought = (j.thought if j and j.thought else
+    said = money.not_yet(j.thought, budget) if j else ""
+    thought = (said if said else
                f"Shortlisted stays for {len(stops)} stop(s)" + (f", dropped {junk} that aren't real stays (hostels of "
                                                                  "colleges, hospitals, offices or duplicates)" if junk else "") + ".")
     entry = await think(config, "stays", thought, dropped=junk)

@@ -83,7 +83,7 @@ async def brain(state: TripState, config: RunnableConfig) -> dict:
     await emit("destination", "done", suggestion or (f"{origin_p.label} → " + " → ".join(p.label for p in stop_ps)
                                                        + f" · {sum(nights)} nights"), "Choosing destination")
     cannot = await roads.cannot(req, origin_p, stop_ps, nights, month)
-    entry = await think(config, "brain", brain_agent.brief_thought(intent, [p.label for p in stop_ps]).rstrip(". ") + "." + brain_agent.region_note(stop_ps)
+    entry = await think(config, "brain", brain_agent.brief_thought(intent, [p.label for p in stop_ps], req.budget_inr).rstrip(". ") + "." + brain_agent.region_note(stop_ps)
                         + (f" {cannot['why']}." if cannot else ""),
                         missions=intent.missions.model_dump())
     return {"request": req, "month": month, "stop_reqs": stop_reqs, "nights": nights, "origin_p": origin_p, "stop_ps": stop_ps, "cannot": cannot,

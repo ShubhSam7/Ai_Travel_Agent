@@ -14,10 +14,11 @@ def state_budget(notes: AiNotes, plan: TripPlan) -> AiNotes:
     line = money.budget_line(plan)
     if not line:
         return notes
-    notes.overview = money.with_verdict(notes.overview, line)
-    notes.watch_outs = [w for w in notes.watch_outs if not money.mentions_budget(w)]
+    budget = plan.request.budget_inr
+    notes.overview = money.with_verdict(notes.overview, line, budget)
+    notes.watch_outs = [w for w in notes.watch_outs if not money.mentions_budget(w, budget)]
     for n in notes.day_notes:
-        n.note = money.without_claims(n.note)
+        n.note = money.without_claims(n.note, budget)
     notes.day_notes = [n for n in notes.day_notes if n.note]
     return notes
 

@@ -294,7 +294,7 @@ def review(before: list[Check], t: dict) -> list[Check]:
     return [Check("the Critic notices", "review", ok, "" if ok else f"passed a trip that fails: {', '.join(broken)}", "missed-need")]
 
 
-FITS = re.compile(r"(?<!not )(?<!n't )(?<!n’t )\b(?:within|under|inside|below|fits?(?: in| into| within)?)\s+(?:(?:your|the|a|that)\s+)?(?:₹\s?[\d,]+\s+)?budget\b|\bbudget (?:easily |comfortably )?(?:fits|covers|works)\b|₹\s?[\d,]+\s+(?:to )?spare\b", re.I)
+FITS = re.compile(r"(?<!not )(?<!n't )(?<!n’t )\b(?:within|under|inside|below|fits?(?: in| into| within)?)\s+(?:(?:your|the|a|that)\s+)?(?:₹\s?[\d,]+\s+)?budget\b|\bbudget (?:easily |comfortably )?(?:fits|covers|works)\b|\bbudget (?:under|within|below) ₹?\s?\d|₹\s?[\d,]+\s+(?:to )?spare\b", re.I)
 OVER = re.compile(r"\b(?:over|above|exceeds?|beyond)\s+(?:your|the)\s+(?:₹\s?[\d,]+\s+)?budget\b|\bover[- ]budget\b", re.I)
 
 

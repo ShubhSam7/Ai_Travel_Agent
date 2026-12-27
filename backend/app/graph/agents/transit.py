@@ -13,7 +13,7 @@ from typing import Any
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
-from backend.app import planner, prompts
+from backend.app import money, planner, prompts
 from backend.app.models import Mode, RouteOption
 from mcp_servers.common.geocode import norm
 
@@ -129,9 +129,8 @@ async def transit(state: dict[str, Any], config: RunnableConfig) -> dict[str, An
         x["choose"], x["notes"] = default_choice(x, avoid), []
     todo = [x for x in legs if x["key"] not in prev and len(x["options"]) > 1]
     brief = state.get("intent_brief") or {}
-    j = None
+    j, req = None, state["request"]
     if todo:
-        req = state["request"]
         j = await judge("transit", prompts.TRANSIT, json.dumps({
             "pace": brief.get("pace"), "budget": brief.get("budget_note"), "dealbreakers": brief.get("dealbreakers"),
             "travelers": req.travelers, "mission": (state.get("missions") or {}).get("transit"),
@@ -146,7 +145,7 @@ async def transit(state: dict[str, Any], config: RunnableConfig) -> dict[str, An
                 x["choose"] = c.choose
             elif c.choose != x["choose"]:
                 overruled = True
-            x["notes"] = [strip_lead(n, o["label"])[:160] for n, o in zip(c.notes, x["options"])]
+            x["notes"] = [money.not_yet(strip_lead(n, o["label"])[:160], req.budget_inr) for n, o in zip(c.notes, x["options"])]
     before = [x["choose"] for x in legs]
     apply_prefs(legs, state["request"].route_prefs)
     overruled = overruled or before != [x["choose"] for x in legs]
@@ -156,7 +155,8 @@ async def transit(state: dict[str, Any], config: RunnableConfig) -> dict[str, An
     vias = [("" if i == x["choose"] else "A faster option if the budget allows: ") + o["why"]
             for x in legs for i, o in enumerate(x["options"])
             if o.get("via") and (i == x["choose"] or o["hours"] < x["options"][x["choose"]]["hours"])]
-    thought = (j.thought if j and j.thought and not overruled and not unmet else
+    said = money.not_yet(j.thought, req.budget_inr) if j else ""
+    thought = (said if said and not overruled and not unmet else
                "Routes set — " + "; ".join(picked[:4]) + (f". {len(hard)} long, tiring leg(s) to watch." if hard else ".")
                + (f" Asked for, but {'; '.join(unmet)}." if unmet else ""))
     if vias and not any(o["via"] in thought for x in legs for o in x["options"] if o.get("via")):
