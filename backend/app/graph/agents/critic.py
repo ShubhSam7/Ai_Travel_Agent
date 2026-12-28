@@ -14,7 +14,8 @@ problem it can solve. Deterministic, so it's fast, testable and never invents a 
 
 Last, `guard` blocks what must never reach the traveller: a sight or check-in before they can be there, a closed or
 unsafe place, a claim that an over-budget trip fits, an arrival time or free day the plan doesn't have, or a journey
-that leaves before the previous one lands.
+that leaves before the previous one lands. The summary's words follow the season too (season_text.py): no hike or
+unlisted village in a mountain winter, and no sleeper bus where the plan has an ordinary one.
 
 The graph allows one revision: issues found → revise → compose again → critic again → approve."""
 
@@ -24,7 +25,7 @@ import datetime as dt
 import re
 from typing import Any
 
-from backend.app import money, places, planner, timing
+from backend.app import money, places, planner, rides, season_text, timing
 from backend.app.models import PlanReview, ReviewIssue, TripPlan
 from mcp_servers.common.geocode import haversine_km
 
@@ -46,6 +47,7 @@ def guard(plan: TripPlan) -> list[dict[str, Any]]:
     issues: list[dict[str, Any]] = []
     closed = [n for s in plan.stops for n in s.left_out]
     over = bool(plan.over_budget_inr)
+    out_of_season = season_text.checker(plan)
     travel = {line for lg in plan.legs if lg.pick for label in ("Travel home", *(f"Travel to {short(s.name)}" for s in plan.stops))
               for line in planner._leg_text(lg.pick, label)}
 
@@ -69,6 +71,8 @@ def guard(plan: TripPlan) -> list[dict[str, Any]]:
             return None
         if _names(text, early[day]):
             return "time"
+        if out_of_season(text, day):
+            return "closed"
         return "budget" if over and money.says_it_fits(text, plan.request.budget_inr) else None
 
     said = {"closed": "a closed or unsafe place", "time": "something before you can be there", "budget": "a false budget claim"}
@@ -83,19 +87,24 @@ def guard(plan: TripPlan) -> list[dict[str, Any]]:
 
     if notes := plan.ai:
         ok = lambda text: not _names(text, closed) and not (over and money.says_it_fits(text, plan.request.budget_inr))  # noqa: E731
+        safe = lambda text, day=None: not out_of_season(text, day)  # noqa: E731
         right = lambda text: not timing.says_wrong_time(plan, text)  # noqa: E731
         kept = money.keep_sentences(notes.overview, right)
         if kept != notes.overview.strip():  # say it right instead
             kept = f"{kept} {timing.line(plan)}".strip()
-        notes.overview = money.keep_sentences(kept, lambda s: s.startswith("Budget check:") or ok(s))
-        notes.watch_outs = [x for x in notes.watch_outs if ok(x) and right(x)]
-        notes.savings = [x for x in notes.savings if ok(x)]
+        notes.overview = money.keep_sentences(kept, lambda s: s.startswith("Budget check:") or (ok(s) and safe(s)))
+        notes.overview = rides.name_bus_right(notes.overview, rides.picked(plan))
+        notes.watch_outs = [x for x in notes.watch_outs if ok(x) and right(x) and safe(x)]
+        notes.savings = [x for x in notes.savings if ok(x) and safe(x)]
         for n in notes.day_notes:
-            n.note = money.keep_sentences(n.note, lambda s, n=n: right(s) and not timing.too_early(plan, n.day - 1, s))
+            n.note = money.keep_sentences(n.note, lambda s, n=n: right(s) and safe(s, n.day - 1) and not timing.too_early(plan, n.day - 1, s))
+            n.note = rides.name_bus_right(n.note, rides.picked(plan, n.day - 1))
         notes.day_notes = [n for n in notes.day_notes if n.note and ok(n.note)]
-        notes.top_tips = [t for t in notes.top_tips if ok(t.text)]
+        notes.top_tips = [t for t in notes.top_tips if ok(t.text) and safe(t.text)]
 
     for lg in plan.legs:
+        for o in lg.options:
+            o.note = rides.name_bus_right(o.note, o.legs) if o.note else o.note
         if lg.closed_pass and not lg.options:
             issues.append(_issue("closed", "critical", f"Not possible: no open road from {short(lg.from_name)} to {short(lg.to_name)} "
                                  f"because {lg.closed_pass} {'are' if ' and ' in lg.closed_pass else 'is'} usually shut on these dates", f"road-{lg.from_name}"))

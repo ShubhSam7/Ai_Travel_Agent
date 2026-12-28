@@ -19,7 +19,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from backend.app import llm, prompts
-from backend.app import money, safety
+from backend.app import money, safety, season_text
 from backend.app.digest import plan_digest, section
 from backend.app.models import TripPlan
 from mcp_servers.common.geocode import geocode
@@ -151,7 +151,9 @@ async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str, no
     messages += [{"role": m["role"], "content": m["content"]} for m in history[-10:]]
     messages.append({"role": "user", "content": user})
     proposal, budget, line = None, plan.request.budget_inr, money.budget_line(plan)
-    fine = lambda s: not safety.wrongly_open(s, shut) and not (line and money.mentions_budget(s, budget))  # noqa: E731
+    looked_up: list[str] = []  # open places the tools found: fine to suggest
+    risky = season_text.checker(plan, looked_up)
+    fine = lambda s: not safety.wrongly_open(s, shut) and not risky(s) and not (line and money.mentions_budget(s, budget))  # noqa: E731
     for rnd in range(MAX_ROUNDS):
         final_round = rnd == MAX_ROUNDS - 1
         message: dict[str, Any] = {}
@@ -185,6 +187,10 @@ async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str, no
                 if claims_change(content):
                     content = "I haven't changed the plan: I couldn't turn that into a change. Could you say it another way?"
             content = money.keep_sentences(content, lambda s: not safety.wrongly_open(s, shut))
+            in_season = money.keep_sentences(content, lambda s: not risky(s))
+            if in_season != content and (why := season_text.season_line(plan)):
+                in_season = f"{in_season}{chr(10) * 2 if in_season else ''}{why}"
+            content = in_season
             if line and money.mentions_budget(content, budget):
                 content = money.with_verdict(content, line, budget)
             if not content.strip():  # the model said nothing we can stand behind
@@ -212,6 +218,8 @@ async def chat_turn(plan: TripPlan, history: list[dict[str, str]], user: str, no
                     result = "Saved: their future plans will take this into account." if value else "Nothing to save."
                 else:
                     result = await run_tool(plan, name, args)
+                    if name == "nearby_places":  # only what is open on these dates
+                        looked_up += re.findall(r"^(.+?) \(", result, re.M)
             except Exception as e:
                 log.warning("chat tool %s failed: %s", name, e)
                 result = f"Tool failed: {str(e)[:200]}"

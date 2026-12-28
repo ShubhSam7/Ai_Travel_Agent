@@ -210,7 +210,8 @@ async def transport_options(origin: str, origin_p: Place, dest: str, dest_p: Pla
     if road["bus_options"] and road["distance_km"] < 1200:
         overnight = road["distance_km"] > 350 and not detour
         bus = _leg(road["bus_options"][-1 if overnight else 0])
-        bus.notes = (f"Overnight AC sleeper likely · {road['distance_km']:.0f} km" if overnight
+        bus.notes = (f"Overnight AC sleeper likely · {road['distance_km']:.0f} km" if overnight and bus.operator == "ac_sleeper"
+                     else f"Ordinary state bus, through the night · likely a change on the way · {road['distance_km']:.0f} km" if overnight
                      else f"State or private bus{'' if detour else ', daytime'} · {road['distance_km']:.0f} km, ~{road['drive_hours']} h{detour}")
         candidates.append(RouteOption(label="bus", legs=[bus]))
     if road["cab_options"] and road["distance_km"] < 700:

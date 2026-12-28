@@ -6,7 +6,7 @@ what the narrator/chat/refine need to reason (and to cite) in a few thousand cha
 
 from __future__ import annotations
 
-from backend.app import money
+from backend.app import money, season_text
 from backend.app.models import CostBand, RouteOption, StopPlan, TripPlan, TripRequest
 
 
@@ -84,6 +84,8 @@ def plan_digest(plan: TripPlan, max_chars: int = 6000) -> str:
     for d in plan.days:
         out.append(f"Day {d.day}" + (f" ({d.date.isoformat()})" if d.date else "") + f": {d.title} — " + "; ".join(d.items)
                    + f" [~₹{d.est_cost_inr:,}]")
+    if line := season_text.season_line(plan):
+        out.append(f"{line} Never suggest any of that, or an outing to a place not listed here.")
     if plan.warnings:
         out.append("")
         out.append("# Warnings")

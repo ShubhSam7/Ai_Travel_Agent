@@ -12,7 +12,7 @@ from typing import Any
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
-from backend.app import money, prompts
+from backend.app import money, prompts, season_text
 from backend.app.models import Stay
 
 from .common import judge, short, strip_lead, think
@@ -96,7 +96,9 @@ async def curator(state: dict[str, Any], config: RunnableConfig) -> dict[str, An
         if not full:
             continue
         real = {n.lower(): n for n in stops[full]["kept"]}
-        stops[full]["picks"] = [{"name": real[p.name.lower()], "why": money.not_yet(strip_lead(p.why, real[p.name.lower()])[:140], budget)}
+        ok = lambda s, at=[season_text.spot(full, state["month"])]: not season_text.unsafe(s, at)  # noqa: E731, B006
+        stops[full]["picks"] = [{"name": real[p.name.lower()], "why": money.keep_sentences(
+            money.not_yet(strip_lead(p.why, real[p.name.lower()])[:140], budget), ok)}
                                 for p in picks if p.name.lower() in real][:5]
     junk = sum(len(v["dropped"]) for v in stops.values())
     said = money.not_yet(j.thought, budget) if j else ""

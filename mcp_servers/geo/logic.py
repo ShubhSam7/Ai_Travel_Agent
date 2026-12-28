@@ -169,6 +169,8 @@ async def road_route(origin: Place, dest: Place, month: int | None = None) -> di
             booking_url=f"https://www.redbus.in/bus-tickets/{_slug(origin.name)}-to-{_slug(dest.name)}")
         for kind in ("ordinary", "ac_sleeper")
     ] if km > 30 else []
+    if any(haversine_km(p.lat, p.lon, *x["at"]) <= x["km"] for p in (origin, dest) for x in bus_cfg["no_sleeper"]):
+        bus = bus[:1]
     detour = None
     if through:
         detour = (f"Longer way round through {_and([p.name for p in through])}: {_and(shut)} "

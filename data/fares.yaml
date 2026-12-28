@@ -16,6 +16,10 @@ bus:
   ac_seater: {per_km: [1.8, 2.8], min: 200}
   ac_sleeper: {per_km: [2.2, 4.0], min: 400}   # private Volvo/sleeper
   speed_kmph: 40
+  # High roads with ordinary state buses only: no sleeper coach is offered to or from a place within `km` of `at`.
+  no_sleeper:
+    - {name: Spiti, at: [32.226, 78.072], km: 70}    # beyond Reckong Peo; Manali is 83 km away and has Volvos
+    - {name: Ladakh, at: [34.1526, 77.5771], km: 150}
 
 cab:                        # outstation, per km incl. driver allowance; one-way often billed as return
   hatchback: {per_km: [11, 14], seats: 4}

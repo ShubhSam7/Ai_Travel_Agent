@@ -12,7 +12,7 @@ from typing import Any
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
-from backend.app import money, prompts
+from backend.app import money, prompts, season_text
 
 from .common import judge, short, think
 from .research import by_key
@@ -89,7 +89,11 @@ async def scout(state: dict[str, Any], config: RunnableConfig) -> dict[str, Any]
         "vibe": brief.get("vibe"), "dealbreakers": brief.get("dealbreakers"), "mission": (state.get("missions") or {}).get("scout"),
         "month": calendar.month_name[state["month"]], "stops": facts}, ensure_ascii=False), ScoutJudgement)
     j, budget = ground(j, facts) if j else ScoutJudgement(), state["request"].budget_inr
-    j.warnings = [w for w in j.warnings if not money.says_it_fits(w, budget)]
+    spots, open_ = [season_text.spot(p.label, state["month"]) for p in state["stop_ps"]], [x.rsplit(" (", 1)[0] for f in facts for x in f["open"]]
+    fine = lambda s: not season_text.unsafe(s, spots, open_)  # noqa: E731
+    j.warnings = [w for w in j.warnings if fine(w) and not money.says_it_fits(w, budget)]
+    j.swaps = [s for s in j.swaps if fine(s)]
+    j.thought = money.keep_sentences(j.thought, fine)
     report = {"key": key, "stops": facts, "warnings": j.warnings, "rank": j.rank, "swaps": j.swaps}
     entry = await think(config, "scout", money.not_yet(j.thought, budget) or _summary(facts, state["month"]),
                         warnings=len(j.warnings), swaps=j.swaps[:2])

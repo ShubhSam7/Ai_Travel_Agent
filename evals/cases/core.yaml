@@ -42,7 +42,7 @@
    text: "Meghalaya in the north east for 5 days, living root bridges", read: {region: Meghalaya, days: [5, 5], must: [root bridge]}}
 - {id: spiti-january, kind: half-open, confirmed: {origin: Delhi, start: 2027-01-08, days: 4, people: 1}, states: [Himachal Pradesh],
    text: "4 days in Spiti from Delhi in January on ₹20,000", places: [Kaza], read: {days: [4, 4], origin: Delhi, budget: 20000, month: 1, none: [people]},
-   shut: [Parang La, Pin Parvati, Hampta, Kanamo, Chandratal, Chandra Taal, trek], look_up: Balaari Top,
+   shut: [Parang La, Pin Parvati, Hampta, Kanamo, Chandratal, Chandra Taal, trek, hike, Langza, Hikkim, Komic], look_up: Balaari Top,
    then: {say: "Make it 6 days and keep it under 20000", days: 6, budget: 20000}}
 - {id: week-no-place, kind: missing, confirmed: {origin: Indore, start: 2027-08-14, days: 3, people: 2},
    text: "long weekend trip chahiye", read: {none: [region, people, budget]}, asks: [origin]}
