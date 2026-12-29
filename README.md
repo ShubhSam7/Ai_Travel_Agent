@@ -4,7 +4,7 @@
 
 [![TripPlanner home page](https://raw.githubusercontent.com/ShubhSam7/portfolio/master/public/demo/ai-travel-agent.jpg)](https://tripplanner-sand-six.vercel.app/)
 
-An India-first multi-agent travel planner, built only on free tiers: LangGraph agents, MCP tool servers, a FastAPI backend, a fine-tuned small model, and a Next.js page for sharing plans.
+An India-first multi-agent travel planner, built only on free tiers: LangGraph agents, MCP tool servers, a FastAPI backend, and a Next.js page for sharing plans.
 
 Describe a trip in English, Hindi or Hinglish. The planner works out routes, fares, stays and weather, then lets you refine the plan by chatting.
 
@@ -90,7 +90,7 @@ With no `GROQ_API_KEY`/`GEMINI_API_KEY`, or with `AI_ENABLED=false`, plans still
 - **Not used:** instagrapi and twikit need real account logins and break those sites' terms. RailKit's free tier is 50 calls a month through obfuscated code.
 
 ## MCP servers
-Each server is a standalone process that speaks MCP over stdio. The agents connect to them, and so can Claude Desktop or the MCP Inspector.
+Each server is a standalone process that speaks MCP over stdio. MCP clients such as Claude Desktop or the MCP Inspector can connect to them. The planner's own agents call the same functions directly in Python.
 
 ```bash
 npx @modelcontextprotocol/inspector uv run python -m mcp_servers.weather.server
@@ -117,7 +117,7 @@ All HTTP goes through [mcp_servers/common/http.py](mcp_servers/common/http.py), 
 | 4 | API: `/api/plans`, share slugs, SSE progress, `/api/suggest` | ✅ |
 | 5 | Next.js web app: trip form, live progress, plan page with map, share link, PDF | ✅ |
 | 6 | Traveller insights: Reddit, Instagram, X, web ✅ · RAG + YouTube transcripts | in progress |
-| 7 | Fine-tune Qwen2.5-1.5B (Unsloth, Colab) → HF Space | — |
+| 7 | Fine-tune Qwen2.5-1.5B (Unsloth, Colab) → HF Space | planned |
 | 8 | Deploy (Vercel + Render/HF + Neon) | — |
 
 ## Layout
@@ -125,7 +125,7 @@ All HTTP goes through [mcp_servers/common/http.py](mcp_servers/common/http.py), 
 backend/app/   models.py (shared contracts) · llm.py (role-based LLM router) · prompts.py · digest.py · planner.py (deterministic helpers) · main.py · graph/ (LangGraph graph + agents)
 mcp_servers/   one folder per MCP server (logic.py = testable core, server.py = MCP tools)
 data/          seasons.yaml (curated India season rules) · raw/ (downloaded open datasets)
-finetune/      dataset, Colab notebook, eval, HF Space serving   (phase 7)
+finetune/      planned: dataset, Colab notebook, eval, HF Space serving   (phase 7)
 web/           Next.js app                                       (phase 5)
 ```
 
