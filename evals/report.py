@@ -39,8 +39,9 @@ def score(cases: list[dict[str, Any]], run: Path, repeat: int = 1) -> dict[str, 
         shows = next(t for t, xs in zip(done.values(), each) if first is None or first in xs)  # the run the blame is about
         ai, tools = [a for t in done.values() for a in t.get("ai", [])], [x for t in done.values() for x in t.get("tools", [])]
         mine = [q for n in done if (q := quality["trips"].get(trace.file(run, c["id"], n).stem))]
+        wrote = {frozenset(a["model"] for a in t.get("ai", []) if a.get("model") and a["role"] in ("reasoner", "extractor")) for t in done.values()}
         rows.append({
-            "case": c["id"], "kind": c["kind"], "text": c["text"], "ok": verdict == "pass", "verdict": verdict, "passed": passed, "runs": len(done), "wanted": repeat,
+            "case": c["id"], "kind": c["kind"], "text": c["text"], "ok": verdict == "pass", "verdict": verdict, "passed": passed, "runs": len(done), "wanted": repeat, "mixed": len(wrote) > 1,
             "quality": round(sum(mine) / len(mine), 1) if mine else None, "judged": len(mine), "checks": [x.dump() for x in found],
             "blame": first.dump() if first else None, "route": [p["name"] for p in shows.get("route", [])] or shows.get("route_error", ""),
             "decisions": [f"{d['agent']}: {d['decision']}" for d in shows.get("decisions", [])][:8], "evidence": len(shows.get("evidence", [])),
@@ -117,6 +118,8 @@ def _table(now: dict, then: dict | None) -> str:
     rows += "".join(f"<tr><td>{e(c)}</td><td class=bad>Not run</td>{'<td class=n>–</td>' if then else ''}<td class=n>0/{now['repeat']}</td>{'<td class=n>–</td>' if then else ''}<td class=n>–</td></tr>" for c in now["missing"])
     head = "<th class=n>Kept before</th><th class=n>Kept now</th><th class=n>Quality before</th><th class=n>Quality now</th>" if then else "<th class=n>Kept its limits</th><th class=n>Quality of 5</th>"
     why = f"<p class=m>The judge's scores are hidden until the owner has scored the set “{e(now['judge_hidden'])}”.</p>" if now["judge_hidden"] else ""
+    if mixed := [r["case"] for r in now["rows"] if r["mixed"]]:
+        why += f"<p class=m>A free limit ran out on the way, so another AI model wrote some of the runs of {e(', '.join(mixed))}. Part of what looks unsteady may be that change.</p>"
     return f"<h2>How steady each request is</h2><p class=m>A release needs every hard limit kept every time. Quality comes from the AI judge and only warns.</p>{why}<div class=x><table><tr><th>Request</th><th>Result</th>{head}</tr>{rows}</table></div>"
 
 

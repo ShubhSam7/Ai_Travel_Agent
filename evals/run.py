@@ -22,7 +22,7 @@ from .world import world
 
 TODAY = dt.date(2026, 12, 20)  # "new year" must mean the same thing next month
 PAUSE_S = 6                    # the free AI tiers count tokens per minute
-LIMIT_WAIT_S = 65              # one wait for a per-minute limit; still out after it means the daily one
+LIMIT_WAITS_S = (65, 180, 300)  # for a per-minute limit or a busy provider; still out after these, the round stops
 RUNS = ROOT / "runs"
 
 
@@ -158,7 +158,7 @@ async def run(cases: list[dict[str, Any]], label: str, app: Path, full: bool, fr
         if calls >= max_calls:
             print(f"Stopped after {calls} AI calls (--max-calls), {len(todo) - i} runs to go. The same command carries on.")
             break
-        for wait in (PAUSE_S if i else 0, LIMIT_WAIT_S):
+        for wait in (PAUSE_S if i else 0, *LIMIT_WAITS_S):
             await asyncio.sleep(wait)
             tools: list[dict] = []
             ai: list[dict] = []
@@ -169,7 +169,7 @@ async def run(cases: list[dict[str, Any]], label: str, app: Path, full: bool, fr
             if not trace.cut_short(t):
                 break
         else:
-            print(f"The free AI limits are used up, {len(todo) - i} runs to go. The same command carries on later (they reset within a day).")
+            print(f"The free AI is used up or too busy, {len(todo) - i} runs to go. The same command carries on later (daily limits come back within a day).")
             break
         trace.save(trace.file(out, case["id"], n), t)
         bad = [c for c in checks.run(case, t) if not c.ok]

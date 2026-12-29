@@ -72,7 +72,7 @@ def rounds(tmp_path, monkeypatch):
     monkeypatch.setattr(run.trace, "ai_calls", Calls)
     monkeypatch.setattr(run, "RUNS", tmp_path)
     monkeypatch.setattr(run, "PAUSE_S", 0)
-    monkeypatch.setattr(run, "LIMIT_WAIT_S", 0)
+    monkeypatch.setattr(run, "LIMIT_WAITS_S", (0, 0, 0))
     monkeypatch.setattr(run, "version", lambda app: "v1")
     monkeypatch.setattr(run, "fingerprint", lambda app: "a")
     cases = [CASE, {**CASE, "id": "y"}]
@@ -98,9 +98,9 @@ def test_a_stopped_round_carries_on(rounds, capsys):
 
 def test_a_used_up_limit_stops_the_round_and_saves_nothing(rounds, capsys):
     go, asked, script, out = rounds
-    script += [GOOD, OUT, OUT]
+    script += [GOOD, OUT, OUT, OUT, OUT]
     go()
-    assert asked == ["x", "y", "y"] and [f.name for f in out.glob("*.json")] == ["x.json"] and "limits are used up" in capsys.readouterr().out
+    assert asked == ["x", "y", "y", "y", "y"] and [f.name for f in out.glob("*.json")] == ["x.json"] and "used up or too busy" in capsys.readouterr().out
 
 
 def test_a_short_wait_is_enough_for_a_per_minute_limit(rounds):
@@ -108,6 +108,14 @@ def test_a_short_wait_is_enough_for_a_per_minute_limit(rounds):
     script += [OUT]
     go(repeat=1)
     assert asked == ["x", "x", "y"] and not trace.cut_short(json.loads((out / "x.json").read_text()))
+
+
+def test_the_report_says_when_another_model_wrote_some_of_the_runs(tmp_path):
+    by = lambda m: {**GOOD, "ai": [{"role": "reasoner", "prompt": "p", "ok": True, "model": m}]}  # noqa: E731
+    put(tmp_path / "r", "x", by("a"), by("b"))
+    put(tmp_path / "s", "x", by("a"), by("a"))
+    assert "another AI model" in report.page(report.score([CASE], tmp_path / "r"), None)
+    assert "another AI model" not in report.page(report.score([CASE], tmp_path / "s"), None)
 
 
 def test_a_failed_run_is_kept_not_tried_again(rounds):
