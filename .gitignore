@@ -13,4 +13,5 @@ data/tiles/
 .next-verify/
 .ruff_cache/
 evals/runs/
+evals/scored/
 state/

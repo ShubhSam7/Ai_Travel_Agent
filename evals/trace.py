@@ -8,10 +8,31 @@ code can trace an older version of the app too.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import time
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
+
+NO_AI = {"RateLimitError", "ServiceUnavailableError", "InternalServerError"}  # both providers were out or busy: the app went on without AI
+
+
+def file(run: Path, case: str, n: int = 1) -> Path:
+    """Where one run of a case is kept. The first keeps the plain name, so older runs still count."""
+    return run / (f"{case}.json" if n == 1 else f"{case}.{n}.json")
+
+
+def save(f: Path, data: Any) -> None:
+    """Whole or not at all: stopping halfway must not leave a broken file."""
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1, default=str))
+    tmp.replace(f)
+
+
+def cut_short(t: dict[str, Any]) -> bool:
+    """A free limit ran out on the way, so this says nothing about how good the planner is."""
+    return any(a.get("error") in NO_AI for a in t.get("ai", []))
 
 
 @contextmanager
@@ -96,7 +117,7 @@ def slim(plan: dict[str, Any]) -> dict[str, Any]:
                    "links": [{"title": w.get("title"), "url": w.get("url"), "text": w.get("snippet") or ""} for w in s.get("web_finds") or []]} for s in plan["stops"]],
         "legs": [{"from_name": g["from_name"], "to_name": g["to_name"], "date": g.get("date"), "chosen": g.get("chosen") or 0,
                   "depart_day": g.get("depart_day"), "arrive_day": g.get("arrive_day"),
-                  "options": [{"label": o["label"], "legs": [{"mode": x["mode"], "duration_min": x.get("duration_min"), "cost": x.get("cost")} for x in o["legs"]]}
+                  "depart_time": g.get("depart_time"), "arrive_time": g.get("arrive_time"), "options": [{"label": o["label"], "group_cost": o.get("group_cost"), "legs": [{"mode": x["mode"], "from": x.get("from_place"), "to": x.get("to_place"), "operator": x.get("operator"), "notes": x.get("notes"), "duration_min": x.get("duration_min"), "cost": x.get("cost")} for x in o["legs"]]}
                               for o in g["options"]]} for g in plan["legs"]],
         "days": [{"date": d.get("date"), "title": d["title"], "items": d["items"]} for d in plan["days"]],
         "total_cost": plan["total_cost"], "review": plan.get("review"), "warnings": plan.get("warnings") or [],
@@ -104,4 +125,6 @@ def slim(plan: dict[str, Any]) -> dict[str, Any]:
         "notes": [str(x.get("note") or x.get("text") or "") if isinstance(x, dict) else str(x)
                   for k in ("day_notes", "top_tips", "watch_outs", "savings") for x in ai.get(k) or []],
         "ideas": [i["text"] for i in plan.get("ideas") or []],
+        "day_notes": {str(n["day"]): n["note"] for n in ai.get("day_notes") or []}, "tips": [x["text"] for x in ai.get("top_tips") or []],
+        "watch_outs": ai.get("watch_outs") or [], "language": ai.get("language"),
     }

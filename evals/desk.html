@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Score the trips</title>
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--ink:#131a26;--mut:#5a6577;--line:#dde2ea;--bad:#b4232f;--ok:#12734a;--acc:#1d5fd0;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0b101b;--card:#141b2a;--ink:#edf1f8;--mut:#9aa6ba;--line:#283247;--bad:#ff8c95;--ok:#62d3a0;--acc:#7cb3ff;--on:#0b101b}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:1;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header b{flex:1;min-width:150px}h1{font-size:22px;line-height:1.35;margin:0 0 6px;overflow-wrap:anywhere}h2{font-size:17px;margin:26px 0 8px}p{margin:4px 0}.m{color:var(--mut)}.bad{color:var(--bad)}
+main{max-width:1240px;margin:auto;padding:22px 16px 90px;display:grid;gap:28px;grid-template-columns:minmax(0,1fr) 390px}
+#trip{min-width:0;overflow-wrap:anywhere}ul,ol{margin:4px 0;padding-left:22px}li{margin:3px 0}.day{border-left:3px solid var(--line);padding:2px 0 2px 12px;margin:12px 0}.day h3{font-size:15px;margin:0}
+form{position:sticky;top:74px;align-self:start;max-height:calc(100vh - 90px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+fieldset{border:0;padding:0;margin:0 0 18px}legend{font-weight:600;padding:0}.five{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}
+.five label{position:relative;border:1px solid var(--line);border-radius:8px;text-align:center;padding:8px 0;cursor:pointer}.five input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width:100%;height:100%}
+.five label:has(:checked){background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}.five label:has(:focus-visible),button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=text],select{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}select{width:auto}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:8px;padding:8px 14px;cursor:pointer}button.go{background:var(--acc);border-color:var(--acc);color:var(--on)}button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px}.row .go{flex:1}.scale{font-size:14px}a{color:var(--acc)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}form{position:static;max-height:none}}
+</style>
+<header><b id="count" role="status">Loading…</b><label>Trip <select id="jump"></select></label><span id="saved" class="m" role="status"></span></header>
+<main><section id="trip" aria-label="The trip"></section>
+<form id="form" autocomplete="off" hidden><p class="m scale" id="scale"></p><div id="qs"></div><p id="left" class="m" role="status"></p><div class="row"><button type="button" id="back">Back</button><button class="go" id="next">Next trip</button></div></form></main>
+<script>
+const $ = id => document.getElementById(id), rs = n => "₹" + n.toLocaleString("en-IN");
+let S, at = 0, timer, line = Promise.resolve();
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const list = (to, title, rows) => { if (!rows.length) return; to.append(el("h2", title)); const ul = el("ul"); rows.forEach(r => ul.append(r instanceof Node ? r : el("li", r))); to.append(ul); };
+const nice = d => d ? new Date(d + "T00:00").toLocaleDateString("en-IN", {weekday: "short", day: "numeric", month: "short", year: "numeric"}) : "";
+
+function draw() {
+  const row = S.trips[at], t = row.trip, a = t.asked, out = $("trip");
+  out.replaceChildren(el("p", "They asked:", "m"), el("h1", "“" + a.words + "”"),
+    el("p", `From ${a.from} · starts ${nice(a.start)} · ${a.days} days · ${a.people} ${a.people > 1 ? "people" : "person"}${a.budget_inr ? " · budget " + rs(a.budget_inr) + " for all" : ""}`, "m"));
+  if (t.cannot) out.append(el("p", "The app told them this can't be done as asked: " + t.cannot, "bad"));
+  out.append(el("h2", "The trip" + (t.total_inr ? ", about " + rs(t.total_inr) + " for all" : "")), el("p", t.overview || "No summary was written."));
+  list(out, "Getting around", t.journeys.map(j => { const li = el("li"); li.append(el("b", `${j.from} → ${j.to}`), el("div", `${j.how}${j.hours != null ? " · " + j.hours + " hours" : ""}${j.fare_for_all_inr ? " · " + rs(j.fare_for_all_inr) + " for all" : ""}`));
+    if (j.times) li.append(el("div", j.times, "m")); (j.notes || []).forEach(n => li.append(el("div", n, "m"))); return li; }));
+  out.append(el("h2", "Day by day"));
+  t.days.forEach((d, i) => { const b = el("div", null, "day"), ul = el("ul"); d.items.forEach(x => ul.append(el("li", x))); b.append(el("h3", `Day ${i + 1}${d.date ? ", " + nice(d.date) : ""}: ${d.title}`), ul); if (d.note) b.append(el("p", d.note, "m")); out.append(b); });
+  list(out, "Where they stay", t.stays.map(s => `${s.place}: ${s.nights} ${s.nights === 1 ? "night" : "nights"}${s.stay ? ", " + s.stay : ", no stay picked"}`));
+  list(out, "Tips", t.tips); list(out, "Watch out for", t.watch_outs); list(out, "Other ideas", t.ideas);
+  list(out, "Web pages it used", t.sources.map(s => { const li = el("li"), ok = /^https?:\/\//.test(s.url), x = el(ok ? "a" : "span", s.text || s.url); if (ok) { x.href = s.url; x.target = "_blank"; x.rel = "noopener noreferrer"; } li.append(x); return li; }));
+
+  $("qs").replaceChildren(...S.questions.map(q => {
+    const f = el("fieldset"), five = el("div", null, "five"), why = el("input");
+    f.append(el("legend", q.name), el("p", q.what, "m scale"));
+    for (const [n, word] of Object.entries(S.scale)) { const l = el("label", n), i = el("input"); i.type = "radio"; i.name = q.id; i.value = n; i.checked = row.mine.scores[q.id] == n; i.setAttribute("aria-label", `${n}, ${word}`); l.title = word; l.append(i); five.append(l); }
+    why.type = "text"; why.maxLength = 500; why.value = row.mine.why[q.id] || ""; why.placeholder = "Why, in one line"; why.dataset.why = q.id; why.setAttribute("aria-label", `Why this score for: ${q.name}`);
+    f.append(five, why); return f; }));
+  $("back").disabled = !at; $("next").textContent = at === S.trips.length - 1 ? "Finish" : "Next trip"; $("form").hidden = false; $("saved").textContent = ""; count(); scrollTo(0, 0); $("form").scrollTop = 0;
+}
+function count() {
+  const n = S.trips.filter(t => t.done).length, row = S.trips[at], left = S.questions.filter(q => !row.mine.scores[q.id] || !(row.mine.why[q.id] || "").trim()).length;
+  $("count").textContent = n === S.trips.length ? `All ${n} trips scored. Thank you!` : `${n} of ${S.trips.length} trips scored`;
+  $("left").textContent = left ? `${left} of 4 questions still need a score or a reason.` : "This trip is complete.";
+  $("jump").replaceChildren(...S.trips.map((t, i) => { const o = el("option", `${i + 1}${t.done ? " ✓" : ""}`); o.value = i; o.selected = i === at; return o; }));
+}
+function note() {  // what's on screen belongs to this trip: read it now, send it in order
+  const row = S.trips[at], m = {scores: {}, why: {}};
+  for (const i of $("qs").querySelectorAll(":checked")) m.scores[i.name] = Number(i.value);
+  for (const i of $("qs").querySelectorAll("[data-why]")) if (i.value.trim()) m.why[i.dataset.why] = i.value;
+  if (JSON.stringify(m) === JSON.stringify(row.mine) && !row.unsaved) return line;
+  row.mine = m; row.unsaved = true; $("saved").textContent = "Saving…"; $("saved").className = "m";
+  return line = line.then(async () => {
+    try {
+      const r = await fetch("/score", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({no: row.no, ...m})});
+      if (!r.ok) throw 0; row.done = (await r.json()).done; row.unsaved = false; $("saved").textContent = "Saved"; count(); return true;
+    } catch { $("saved").textContent = "Not saved. Is the scoring page still running in the terminal?"; $("saved").className = "bad"; return false; }
+  });
+}
+const go = async i => { clearTimeout(timer); if (await note() === false) { $("jump").value = at; return; } at = i; draw(); };
+$("form").addEventListener("input", e => { clearTimeout(timer); timer = setTimeout(note, e.target.type === "radio" ? 0 : 500); });
+$("form").addEventListener("submit", e => { e.preventDefault(); const open = S.trips.findIndex(t => !t.done); go(at < S.trips.length - 1 ? at + 1 : open < 0 ? at : open); });
+$("back").onclick = () => go(at - 1); $("jump").onchange = e => go(Number(e.target.value));
+addEventListener("beforeunload", e => { if (S && S.trips.some(t => t.unsaved)) e.preventDefault(); });
+fetch("/trips").then(r => r.json()).then(s => { S = s; $("scale").textContent = Object.entries(s.scale).map(([n, w]) => `${n} = ${w.toLowerCase()}`).join(" · "); at = Math.max(0, S.trips.findIndex(t => !t.done)); draw(); }).catch(() => { $("count").textContent = "The trips could not be loaded. Is the scoring page still running in the terminal?"; });
+</script></html>
