@@ -90,6 +90,8 @@ def test_a_stopped_round_carries_on(rounds, capsys):
     go, asked, _, _ = rounds
     go(max_calls=2)
     assert asked == ["x", "y"] and "4 runs to go" in capsys.readouterr().out
+    go(max_calls=2)
+    assert asked == ["x", "y"]  # the cap is for the day, not for one command: the live site needs the rest
     go()
     assert asked == ["x", "y"] * 3  # nothing twice
     go()

@@ -136,7 +136,17 @@ async def _then(plan: Any, extras: dict[str, Any], say: str, emit: Any, think: A
     return out
 
 
-async def run(cases: list[dict[str, Any]], label: str, app: Path, full: bool, fresh: bool, save_world: Path, repeat: int = 1, max_calls: int = 300) -> Path:
+def _spent(add: int = 0) -> int:
+    """AI calls these evals made in the last 24 hours, over every command. The live site uses the same free daily limits."""
+    f, now = RUNS / "calls.json", dt.datetime.now().timestamp()
+    rows = [r for r in (json.loads(f.read_text()) if f.exists() else []) if r[0] > now - 86400]
+    if add:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        trace.save(f, rows := [*rows, [now, add]])
+    return sum(n for _, n in rows)
+
+
+async def run(cases: list[dict[str, Any]], label: str, app: Path, full: bool, fresh: bool, save_world: Path, repeat: int = 1, max_calls: int = 150) -> Path:
     """Trace every case into runs/<label>/, `repeat` times, each run in its own file. Every case gets its first run before any
     gets a second. Stopping is safe: the same command carries on with what's missing."""
     logging.disable(logging.CRITICAL)
@@ -153,19 +163,18 @@ async def run(cases: list[dict[str, Any]], label: str, app: Path, full: bool, fr
         raise SystemExit(f"runs/{label} holds trips made by another version ({other}). Use a new --label or --fresh, so one pass rate isn't about two versions.")
     if len(todo) < len(jobs):
         print(f"{len(jobs) - len(todo)} of {len(jobs)} runs already done in runs/{label} (--fresh to repeat them)")
-    calls = 0
     for i, (case, n) in enumerate(todo):
-        if calls >= max_calls:
-            print(f"Stopped after {calls} AI calls (--max-calls), {len(todo) - i} runs to go. The same command carries on.")
-            break
         for wait in (PAUSE_S if i else 0, *LIMIT_WAITS_S):
+            if (spent := _spent()) >= max_calls:
+                print(f"Stopped: {spent} AI calls in the last 24 hours (--max-calls {max_calls}), {len(todo) - i} runs to go. The rest is for the live site. The same command carries on later.")
+                return out
             await asyncio.sleep(wait)
             tools: list[dict] = []
             ai: list[dict] = []
             with world(save_world, tools), trace.ai_calls(ai):
                 t = await one(case, full)
             t |= {"version": ver, "app": app_is, "run": n, "when": dt.datetime.now().isoformat(timespec="seconds"), "tools": tools, "ai": ai}
-            calls += len(ai)
+            _spent(sum(1 if a.get("ok") else 2 for a in ai))  # a failed call was tried twice
             if not trace.cut_short(t):
                 break
         else:

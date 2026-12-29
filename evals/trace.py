@@ -51,7 +51,7 @@ def ai_calls(into: list[dict[str, Any]]):
             use = getattr(r, "usage", None)
             rec |= {"ok": True, "model": getattr(r, "model", None), "in": getattr(use, "prompt_tokens", None), "out": getattr(use, "completion_tokens", None)}
             return r
-        except Exception as e:
+        except BaseException as e:  # the app's own time limit cancels a slow call
             rec["error"] = type(e).__name__
             raise
         finally:

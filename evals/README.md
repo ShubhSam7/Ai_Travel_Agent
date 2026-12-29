@@ -14,7 +14,8 @@ uv run python -m evals report new --against before          # the same report ag
 
 AI answers differ, so one good trip proves little. `--repeat 3` makes each trip three times: **pass** is 3 of 3, **unsteady** is 1 or 2, **fail** is 0. A release needs every hard limit kept every time.
 
-- The free AI limits are shared with the live site, so a run stops after `--max-calls` (300) or when a limit is used up. A trip cut short is not counted. Give the same command again to go on where it stopped.
+- The live site uses the same free daily AI limits. When they are used up, its visitors get no AI either. So a run stops when the evals made `--max-calls` (150) AI calls in the last 24 hours, over all commands. Raise it only when the site can do without.
+- A trip cut short by a limit is not counted. Give the same command again to go on where it stopped.
 - A run holds one version of the app. After a change, use a new `--label`, or `--fresh` to start over.
 
 ## Is it a good trip? People first, then an AI judge

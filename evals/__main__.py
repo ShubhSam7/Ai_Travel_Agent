@@ -9,8 +9,8 @@
   python -m evals judge --set NAME [--check]   compare the judge with the owner: the tuning half, or once the check half (--again to repeat)
 
 Options for quick: --plan (the whole trip, not only reading and route), --held-back (before a deploy), --label NAME,
---repeat N (each case N times; stopping is safe, the same command carries on), --max-calls N (AI calls before it stops, 300 if
-not given: the live site shares the free daily limits), --app PATH (another version of the app), --fresh (repeat what's done), --against RUN.
+--repeat N (each case N times; stopping is safe, the same command carries on), --max-calls N (AI calls in 24 hours before it stops,
+150 if not given: the live site shares the free daily limits), --app PATH (another version of the app), --fresh (repeat what's done), --against RUN.
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ def main() -> int:
     ap.add_argument("--held-back", action="store_true")
     ap.add_argument("--fresh", action="store_true")
     ap.add_argument("--repeat", type=int, default=1, metavar="N")
-    ap.add_argument("--max-calls", type=int, default=300, metavar="N")
+    ap.add_argument("--max-calls", type=int, default=150, metavar="N")
     ap.add_argument("--label", default="now")
     ap.add_argument("--against")
     ap.add_argument("--app", type=Path, default=ROOT.parent)
