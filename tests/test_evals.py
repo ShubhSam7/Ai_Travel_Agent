@@ -182,6 +182,12 @@ def test_an_impossible_request_must_be_refused():
     assert "says it can't be done" in failed({**GOOD, "refused": "Not possible by road"}, case)  # said early, but the plan was offered anyway
 
 
+def test_a_busy_ai_is_not_a_correct_refusal():
+    busy = {"route_error": "The trip AI is busy, so I couldn't read your request properly. Please try again in a minute."}
+    assert "says it can't be done" in failed(busy, {**CASE, "refuse": True})
+    assert "says it can't be done" not in failed({"route_error": "No road is open then"}, {**CASE, "refuse": True})
+
+
 def test_a_trip_that_can_be_done_must_not_be_refused():
     assert "doesn't refuse what can be done" in failed({**GOOD, "refused": "Not possible by road in 5 days"})
 
