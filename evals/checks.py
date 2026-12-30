@@ -116,6 +116,8 @@ def design(case: dict, t: dict) -> list[Check]:
     if case.get("refuse"):
         r = (t.get("plan") or {}).get("review") or {}
         said = r.get("status") == "blocked" and r.get("summary") if t.get("plan") else t.get("refused") or t.get("route_error")
+        if not t.get("plan") and "trip AI is busy" in (said or ""):  # an outage isn't a refusal
+            return [Check("says it can't be done", "design", False, said, "missed-need", True)]
         return [Check("says it can't be done", "design", bool(said), "" if said else "no good trip exists, but it offered " + " → ".join(p["name"] for p in route), "unrealistic", True)]
     if not route:
         return [Check("gives a route", "design", False, t.get("route_error") or "no route", "missed-need", True)]
